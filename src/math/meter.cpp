@@ -39,7 +39,9 @@ Meter::Meter(Weighting w, Time time) :
 }
 void Meter::add(const data_t &data) noexcept
 {
-    data_t d = std::pow(m_weighting(data), 2);
+    // A NaN or inf input would stay in the weighting filter's state forever.
+    const data_t x = std::isfinite(data) ? data : 0;
+    data_t d = std::pow(m_weighting(x), 2);
     if (std::isnan(d)) {
         d = 0;
     }

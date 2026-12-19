@@ -225,12 +225,10 @@ void TestMeter::resetDiscardsHistory()
     QVERIFY2(std::abs(meter.value() / 0.25 - 1) <= 1e-12, qPrintable(QString::number(meter.value())));
 }
 
-// One NaN input sample must not disable an A/B/C-weighted meter. The NaN
-// enters the weighting IIR state, every later output is NaN, and Meter
-// counts NaN as 0, so the meter reads 0 until the sample rate is set again.
-// Expected: after the NaN has left the window, the level is back to the
-// pre-NaN value (tolerance: 1% of the mean square, far above float effects,
-// far below the 100% loss). Untracked U5.
+// One NaN input sample must not disable an A/B/C-weighted meter (it must
+// not reach the weighting IIR state). Expected: after the NaN has left the
+// window, the level is back to the pre-NaN value (tolerance: 1% of the mean
+// square, far above float effects, far below a 100% loss).
 void TestMeter::nanDoesNotLatchWeightedMeter()
 {
     Meter meter(Weighting::A, Meter::Fast);
@@ -245,7 +243,6 @@ void TestMeter::nanDoesNotLatchWeightedMeter()
         meter.add(sine(n, 1000, 0.5));
     }
     qInfo("A-weighted value before NaN %.6g, 1 s after %.6g", before, meter.value());
-    OSM_EXPECT_FAIL_UNTRACKED("", "U5");
     QVERIFY2(std::abs(meter.value() / before - 1) <= 0.01, qPrintable(QString::number(meter.value())));
 }
 

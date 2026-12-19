@@ -161,8 +161,16 @@ void FilterSource::update()
                 v = 0;
             }
             m_inverse.set(i, v.conjugate(), 0.f);
-            m_inverse.set(timeDomainSize() - i - 1, v, 0.f);
+            if (i > 0) {
+                // the mirror of bin i is bin N - i (bin 0 has none)
+                m_inverse.set(timeDomainSize() - i, v, 0.f);
+            }
         }
+        // Nyquist bin (its own mirror): real part only, as for any real
+        // signal. Set it explicitly: the transform is in place, so an unset
+        // bin would keep a value from the previous update.
+        auto nyquist = calculate(sampleRate() / 2.f);
+        m_inverse.set(timeDomainSize() / 2, std::isnan(nyquist.real) ? 0.f : nyquist.real, 0.f);
 
         m_inverse.transformSingleChannel();
 

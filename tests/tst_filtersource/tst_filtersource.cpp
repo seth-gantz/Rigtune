@@ -184,10 +184,7 @@ void TestFilterSource::binFrequencies()
 }
 
 // Impulse response (inverse FFT of H over all bins), Butterworth LPF order 4
-// at 1 kHz, against numpy irfft of the exact H. OSM fills the negative
-// frequencies at index N - i - 1 instead of N - i, i.e. shifted by one bin,
-// which leaves an error of the order of the bin-to-bin change of H
-// (measured ~1e-3 of the peak here). Untracked U8.
+// at 1 kHz, against numpy irfft of the exact H.
 void TestFilterSource::impulseResponse()
 {
     OSM_LOAD_REFERENCE(ref, "filtersource.json");
@@ -216,7 +213,6 @@ void TestFilterSource::impulseResponse()
     }
     qInfo("max |error| %.3g at n = %d (tolerance %.0e, peak %.4f)", worst, worstN, tolerance,
           *std::max_element(expect.begin(), expect.end()));
-    OSM_EXPECT_FAIL_UNTRACKED("", "U8");
     QVERIFY2(worst <= tolerance, qPrintable(QString("max |error| %1 at n = %2").arg(worst).arg(worstN)));
 }
 

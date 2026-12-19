@@ -270,7 +270,7 @@ Complex FilterSource::Bessel(bool hpf, Complex s) const
 
     switch (order()) {
     case 2:
-        orderK = 4 / 3.f;
+        orderK = 1.361654129;
         break;
     case 3:
         orderK = 1.755672389;

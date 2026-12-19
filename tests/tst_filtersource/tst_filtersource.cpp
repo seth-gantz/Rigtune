@@ -60,13 +60,6 @@ QString rowName(const QJsonObject &c)
     return name;
 }
 
-//! Untracked U7: Bessel order 2 uses a frequency normalisation of 4/3
-//! instead of 1.36165 (the -3 dB-at-fc constant; orders 3..6 are right).
-bool bessel2(const QJsonObject &c)
-{
-    return c["type"].toString().startsWith("Bessel") && c["order"].toInt() == 2;
-}
-
 } // namespace
 
 class TestFilterSource : public QObject
@@ -138,9 +131,6 @@ void TestFilterSource::responseMatchesScipy()
     }
     qInfo("%d bins compared; max finite errors: |H| %.3g relative, phase %.3g rad", compared, worstMag, worstPhase);
 
-    if (bessel2(c)) {
-        OSM_EXPECT_FAIL_UNTRACKED("", "U7");
-    }
     QVERIFY2(failures.isEmpty(), qPrintable(failures.join("; ")));
 }
 

@@ -404,10 +404,8 @@ void TestFourierTransform::frequencyToIndex()
 }
 
 // The DC removal in fast() subtracts one constant from every sample, which
-// can only change bin 0: all other bins must be untouched. The offset is
-// 1/N so that the constant actually subtracted (the windowed sum, ~1; see
-// U1) keeps max|x| at ~1.5. Tolerance as for exactBinCosine with that
-// max|x|.
+// can only change bin 0: all other bins must be untouched. Tolerance as for
+// exactBinCosine with max|x| = 1.5.
 void TestFourierTransform::dcRemovalLeavesOtherBins()
 {
     FourierTransform ft(kN);
@@ -434,10 +432,7 @@ void TestFourierTransform::dcRemovalLeavesOtherBins()
     QVERIFY2(worst <= tolerance, qPrintable(QString::number(worst)));
 }
 
-// Intended behaviour (the code integrates the windowed input and subtracts
-// it from every sample): remove the mean so bin 0 is ~0. Actual: the sum,
-// not the mean, is subtracted, so bin 0 = mean - sum = -(N - 1) * mean and
-// every sample is offset by N * mean before the transform. Untracked U1.
+// fast() removes the mean of the windowed input, so bin 0 is ~0.
 // Tolerance: the per-bin bound for max|x| = 0.25.
 void TestFourierTransform::dcRemovalZeroesDcBin()
 {
@@ -449,7 +444,6 @@ void TestFourierTransform::dcRemovalZeroesDcBin()
     ft.transform();
     const double dc = std::abs(toStd(ft.af(0)));
     qInfo("|bin 0| = %.6g for a constant 0.25 input (N = %u)", dc, kN);
-    OSM_EXPECT_FAIL_UNTRACKED("", "U1");
     QVERIFY2(dc <= fastBound(kN, kLog2N, 0.25), qPrintable(QString("|bin 0| = %1").arg(dc)));
 }
 

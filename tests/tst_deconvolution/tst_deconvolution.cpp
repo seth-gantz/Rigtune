@@ -8,7 +8,9 @@
  *  random phases, fixed seed), built in double. With a period equal to the
  *  transform size, a circular delay d and gain g give the exact impulse
  *  g * delta[n - d], so the expected result is known without a reference
- *  file. A flat spectrum keeps the division well conditioned in every bin,
+ *  file. FourierTransform::fast() removes the mean of each windowed input,
+ *  so 0 Hz carries no information and Deconvolution sets it to 0: the
+ *  recovered impulse is g * (delta[n - d] - 1/N), i.e. it loses its mean. A flat spectrum keeps the division well conditioned in every bin,
  *  which makes the result independent of where small noise bins fall.
  *
  *  Tolerance (requirement, not an error bound): peak within 1e-4 relative of
@@ -44,7 +46,7 @@ std::vector<double> multisine(unsigned int n, uint64_t seed)
         spectrum[k] = std::polar(1.0, 2 * M_PI * random.uniform());
         spectrum[n - k] = std::conj(spectrum[k]);
     }
-    spectrum[0] = 1.0;              // non-zero mean: bin 0 must divide cleanly too
+    spectrum[0] = 1.0;              // non-zero mean, like a DC offset at the input
     spectrum[n / 2] = 1.0;
     // inverse DFT via the forward FFT of the conjugate
     for (auto &x : spectrum) {
@@ -64,8 +66,8 @@ std::vector<double> multisine(unsigned int n, uint64_t seed)
 }
 
 struct Result {
-    double peakError = 0;       // |h[d] / g - 1|
-    double offPeak = 0;         // max |h[n]| / |g|, n != d
+    double peakError = 0;       // |h[d] / g - (1 - 1/N)|
+    double offPeak = 0;         // max |h[n] / g + 1/N|, n != d
 };
 
 //! Feed two periods of (measured = g * reference delayed by d, reference).
@@ -85,12 +87,13 @@ void feed(Deconvolution &deconvolution, FourierTransform *forward,
 Result evaluate(const Deconvolution &deconvolution, unsigned int delay, double gain)
 {
     Result result;
+    const double mean = 1.0 / kN;   // removed with the 0 Hz bin, see above
     for (unsigned int i = 0; i < kN; ++i) {
         const double h = deconvolution.get(i);
         if (i == delay) {
-            result.peakError = std::abs(h / gain - 1);
+            result.peakError = std::abs(h / gain - (1 - mean));
         } else {
-            result.offPeak = std::max(result.offPeak, std::abs(h / gain));
+            result.offPeak = std::max(result.offPeak, std::abs(h / gain + mean));
         }
     }
     return result;

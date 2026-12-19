@@ -1,0 +1,168 @@
+{
+ "meta": {
+  "generator": "tests/reference/generate.py",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1",
+  "description": "\nSpectra are estimated in the test with a Welch average (Hann, N = 4096, no\noverlap, M = 1024 segments = 2^22 samples at 48 kHz) and compared per\noctave band (centres 1000 * 2^k Hz, edges at centre * 2^(+-1/2)).\n\nWhite noise: uniform on [-1, 1), variance 1/3, so the one-sided PSD is\n2/(3 fs) at every frequency.\n\nPink noise: OSM implements the Voss-McCartney algorithm with 12 rows plus\none white term. Row k (k = 0..11) holds an independent uniform value for\nL_k = 2^(k+1) samples. A zero-order hold of length L has autocorrelation\nsigma^2 (1 - |m|/L)+, i.e. spectrum (sigma^2 / L) (sin(pi nu L)/sin(pi nu))^2.\nThe rows are independent, so the exact expected spectrum is\n    S(nu) = c^2 sigma^2 [1 + sum_k (1/L_k)(sin(pi nu L_k)/sin(pi nu))^2],\nsigma^2 = 2^48/12 (24-bit signed uniform), c = 1/(13 * 2^23). The expected\nWelch value per bin is S convolved with the Hann spectral window,\nintegrated numerically here.\n\nStatistical tolerance: each bin estimate is an average of M scaled\nchi^2(2) variables; adjacent Hann bins are correlated (rho_1 = 4/9,\nrho_2 = 1/36 for the power estimates). The variance of a band mean is\ncomputed exactly from these, and the test allows 4.5 standard deviations\n(two-sided false-alarm probability < 1e-5 per band).\n"
+ },
+ "sampleRate": 48000.0,
+ "fftSize": 4096,
+ "segments": 1024,
+ "samples": 4194304,
+ "white": {
+  "bands": [
+   {
+    "centre": 31.25,
+    "firstBin": 2,
+    "lastBin": 3,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.519
+   },
+   {
+    "centre": 62.5,
+    "firstBin": 4,
+    "lastBin": 7,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.3975
+   },
+   {
+    "centre": 125.0,
+    "firstBin": 8,
+    "lastBin": 15,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.2913
+   },
+   {
+    "centre": 250.0,
+    "firstBin": 16,
+    "lastBin": 30,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.2161
+   },
+   {
+    "centre": 500.0,
+    "firstBin": 31,
+    "lastBin": 60,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.1541
+   },
+   {
+    "centre": 1000.0,
+    "firstBin": 61,
+    "lastBin": 120,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.1095
+   },
+   {
+    "centre": 2000.0,
+    "firstBin": 121,
+    "lastBin": 241,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.07726
+   },
+   {
+    "centre": 4000.0,
+    "firstBin": 242,
+    "lastBin": 482,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.0548
+   },
+   {
+    "centre": 8000.0,
+    "firstBin": 483,
+    "lastBin": 965,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.03873
+   },
+   {
+    "centre": 16000.0,
+    "firstBin": 966,
+    "lastBin": 1930,
+    "psd": 1.38888888889e-05,
+    "toleranceDb": 0.02741
+   }
+  ],
+  "meanSquare": 0.333333333333,
+  "meanSquareToleranceDb": 0.008535
+ },
+ "pink": {
+  "bands": [
+   {
+    "centre": 31.25,
+    "firstBin": 2,
+    "lastBin": 3,
+    "psd": 0.000105698250037,
+    "toleranceDb": 0.5237
+   },
+   {
+    "centre": 62.5,
+    "firstBin": 4,
+    "lastBin": 7,
+    "psd": 4.60093163036e-05,
+    "toleranceDb": 0.4028
+   },
+   {
+    "centre": 125.0,
+    "firstBin": 8,
+    "lastBin": 15,
+    "psd": 2.18136399541e-05,
+    "toleranceDb": 0.2965
+   },
+   {
+    "centre": 250.0,
+    "firstBin": 16,
+    "lastBin": 30,
+    "psd": 1.08684184124e-05,
+    "toleranceDb": 0.2199
+   },
+   {
+    "centre": 500.0,
+    "firstBin": 31,
+    "lastBin": 60,
+    "psd": 5.45993868184e-06,
+    "toleranceDb": 0.1569
+   },
+   {
+    "centre": 1000.0,
+    "firstBin": 61,
+    "lastBin": 120,
+    "psd": 2.70926120202e-06,
+    "toleranceDb": 0.1115
+   },
+   {
+    "centre": 2000.0,
+    "firstBin": 121,
+    "lastBin": 241,
+    "psd": 1.32034009923e-06,
+    "toleranceDb": 0.07878
+   },
+   {
+    "centre": 4000.0,
+    "firstBin": 242,
+    "lastBin": 482,
+    "psd": 6.30738974104e-07,
+    "toleranceDb": 0.05595
+   },
+   {
+    "centre": 8000.0,
+    "firstBin": 483,
+    "lastBin": 965,
+    "psd": 2.95508175243e-07,
+    "toleranceDb": 0.03957
+   },
+   {
+    "centre": 16000.0,
+    "firstBin": 966,
+    "lastBin": 1930,
+    "psd": 1.45547181938e-07,
+    "toleranceDb": 0.02781
+   }
+  ],
+  "meanSquare": 0.025641025641,
+  "meanSquareToleranceDb": 0.1468,
+  "slopeDbPerOctave": -3.10608,
+  "slopeSd": 0.008706,
+  "idealSlope": -3.0103,
+  "deviationFromLineDb": [0.008559,-0.1265,-0.04607,0.07023,0.1329,0.1174,0.0151,-0.1716]
+ }
+}

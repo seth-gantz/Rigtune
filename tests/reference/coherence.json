@@ -1,0 +1,18 @@
+{
+ "meta": {
+  "generator": "tests/reference/generate.py",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1",
+  "description": "\nFor D averaged frames of independent complex-Gaussian bins with true\ncoherence 0, gamma^2 follows Beta(1, D-1) (Carter 1987), so\n    E[gamma] = Gamma(D) Gamma(3/2) / Gamma(D + 1/2),  E[gamma^2] = 1/D.\nFor two signals A and B = A + N with independent N of equal power, the true\ngamma = sqrt(1/2); the expected estimate for D averages is computed by\nMonte Carlo (fixed seed, 50 000 trials; Monte Carlo error ~3e-4).\nThe test averages gamma over many bins and allows +-4 standard errors.\n"
+ },
+ "depth": 64,
+ "null": {
+  "mean": 0.110994938903,
+  "sd": 0.057490203844
+ },
+ "halfPower": {
+  "true": 0.707106781187,
+  "mean": 0.708582,
+  "sd": 0.0441531
+ }
+}

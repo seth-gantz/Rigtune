@@ -265,10 +265,8 @@ void TestMeter::leqSteadyLevel_data()
 }
 
 // A steady 94 dB over twice the window (so the circular buffer wraps) must
-// read 94 dB. 120 min: the tree has 4096 leaves, so seconds 4097..7200 of
-// the window are dropped while the sum is still divided by 7200, and the
-// result is 10 log10(4096 / 7200) = -2.45 dB low. 120 min is the default
-// window (Leq() uses the largest). Untracked U6.
+// read 94 dB, for every window including the default 120 min (7200 s,
+// more leaves than 2^12).
 void TestMeter::leqSteadyLevel()
 {
     QFETCH(QString, time);
@@ -281,9 +279,6 @@ void TestMeter::leqSteadyLevel()
     }
     const double value = leq.value();
     qInfo("Leq %.6f dB (tolerance %.2g dB)", value, leqTolerance(94));
-    if (seconds > 4096) {
-        OSM_EXPECT_FAIL_UNTRACKED("120 min", "U6");
-    }
     QVERIFY2(std::abs(value - 94) <= leqTolerance(94), qPrintable(QString::number(value, 'f', 6)));
 }
 

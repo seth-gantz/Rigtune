@@ -19,7 +19,8 @@
 
 namespace math {
 
-Leq::Leq() : m_integration((*m_timeMap.rbegin()).first, 12)
+// 13 levels = 8192 leaves, enough for the longest time (120 min = 7200 s)
+Leq::Leq() : m_integration((*m_timeMap.rbegin()).first, 13)
 {
 
 }

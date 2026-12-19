@@ -312,15 +312,22 @@ def osm_weighting_sections(curve, fs):
         g *= wn
         return [0.0, g, -g], [1.0, -2 * k, k * k]
 
-    gains = {"A": 1.9997 + 0.8, "B": 0.1696 + 1.2, "C": 0.0619 + 1.3}
     # Same order as Weighting::operator(): filter1, filter4, then 2+3 (A) or 5 (B).
     secs = [section(20.598997, "texp", 12194.217), section(12194.217, "texp", 12194.217)]
     if curve == "A":
         secs += [section(107.65265, "exp"), section(737.86223, "exp")]
     if curve == "B":
         secs += [section(158.489032, "exp")]
-    gain = F32(math.pow(10.0, gains[curve] / 20))
     secs = [([F32(v) for v in b], [F32(v) for v in a]) for b, a in secs]
+    # Weighting::updateCoefficients(): gain for 0 dB at 1 kHz at this sample
+    # rate, from the float32 coefficients, computed in double, stored as float.
+    z1 = np.exp(-2j * np.pi * 1000.0 / fs)
+    mag = 1.0
+    for b, a in secs:
+        num = float(b[0]) + (float(b[1]) + float(b[2]) * z1) * z1
+        den = float(a[0]) + (float(a[1]) + float(a[2]) * z1) * z1
+        mag *= abs(num / den)
+    gain = F32(1.0 / mag)
     return gain, secs
 
 

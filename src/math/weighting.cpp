@@ -17,6 +17,7 @@
  */
 #include "weighting.h"
 #include <cmath>
+#include <complex>
 #include <numeric>
 #include <QDebug>
 
@@ -129,21 +130,30 @@ void Weighting::updateCoefficients()
     m_filter4.calculate(m_sampleRate);
     m_filter5.calculate(m_sampleRate);
 
+    // Normalise to 0 dB at 1 kHz for the current sample rate. (Fixed gains
+    // tuned at 48 kHz were 0.6..0.9 dB off at 96 kHz.)
+    auto magnitude = [this](const WeghtingFilter & f) {
+        const std::complex<double> z1 = std::polar(1.0, -2.0 * M_PI * 1000.0 / m_sampleRate);
+        const auto b = (double(f.m_b[0]) + (double(f.m_b[1]) + double(f.m_b[2]) * z1) * z1);
+        const auto a = (double(f.m_a[0]) + (double(f.m_a[1]) + double(f.m_a[2]) * z1) * z1);
+        return std::abs(b / a);
+    };
+    double gain = 1.0;
     switch (m_curve) {
     case A:
-        m_gain = std::pow(10.0, A_GAIN / 20);
+        gain = magnitude(m_filter1) * magnitude(m_filter4) * magnitude(m_filter2) * magnitude(m_filter3);
         break;
     case B:
-        m_gain = std::pow(10.0, B_GAIN / 20);
+        gain = magnitude(m_filter1) * magnitude(m_filter4) * magnitude(m_filter5);
         break;
     case C:
-        m_gain = std::pow(10.0, C_GAIN / 20);
+        gain = magnitude(m_filter1) * magnitude(m_filter4);
         break;
     case K:
     case Z:
-        m_gain = 1.0;
         break;
     }
+    m_gain = 1.0 / gain;
 }
 
 Weighting::WeghtingFilter::WeghtingFilter(double frequency, Mode mode, double numerator) :

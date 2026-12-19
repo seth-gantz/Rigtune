@@ -226,11 +226,7 @@ void TestPpoBands::countsMatchBins()
 }
 
 // With ppo "off" (0, offered by the RTA and spectrum plots) every bin is
-// its own band and should be drawn at its own frequency. iterate() reports
-// bin i's value with a band centred on bin i + 1 (it emits the previous bin
-// when it reaches the next one, using the new bin's frequency), so the RTA
-// bars are shifted up by one bin (2.9 Hz at FFT14/48 kHz, i.e. 15% at
-// 20 Hz), and the last band ends at +inf. Untracked U10.
+// its own band and must be drawn at its own frequency.
 void TestPpoBands::offModeCentresEachBin()
 {
     auto source = std::make_shared<FakeSource>(16384, 48000);
@@ -247,7 +243,6 @@ void TestPpoBands::offModeCentresEachBin()
         }
     }
     qInfo("%s", qPrintable(firstMismatch.isEmpty() ? QString("all bins centred") : firstMismatch));
-    OSM_EXPECT_FAIL_UNTRACKED("", "U10");
     QVERIFY2(firstMismatch.isEmpty(), qPrintable(firstMismatch));
 }
 

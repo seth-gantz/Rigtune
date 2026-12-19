@@ -32,10 +32,12 @@ void FrequencyBasedSeriesHelper::iterate(const unsigned int &pointsPerOctave,
 
     constexpr const float startFrequency = 24000.f / 2048.f;//pow(2, 11);
 
-    float _frequencyFactor = powf(2.f, 1.f / pointsPerOctave);
+    // pointsPerOctave == 0 ("off"): every bin is its own band
+    float _frequencyFactor = pointsPerOctave > 0 ? powf(2.f, 1.f / pointsPerOctave) : 2.f;
     float bandStart = startFrequency,
           bandEnd   = bandStart * _frequencyFactor,
           lastBandEnd = bandStart,
+          halfSpacing = 0,
           frequency;
 
     if (!source() || _frequencyFactor < 1) {
@@ -62,8 +64,9 @@ void FrequencyBasedSeriesHelper::iterate(const unsigned int &pointsPerOctave,
             }
         } else {
             if (count) {
-                auto delta = (frequency - lastBandEnd) / 2;
-                collected(frequency - delta, frequency + delta, count);
+                // the collected bin is the previous one, at lastBandEnd
+                halfSpacing = (frequency - lastBandEnd) / 2;
+                collected(lastBandEnd - halfSpacing, lastBandEnd + halfSpacing, count);
             }
             lastBandEnd = frequency;
             count = 0;
@@ -72,7 +75,11 @@ void FrequencyBasedSeriesHelper::iterate(const unsigned int &pointsPerOctave,
         accumulate(i);
     }
     if (count) {
-        collected(lastBandEnd, bandEnd, count);
+        if (pointsPerOctave > 0) {
+            collected(lastBandEnd, bandEnd, count);
+        } else {
+            collected(lastBandEnd - halfSpacing, lastBandEnd + halfSpacing, count);
+        }
     }
 }
 

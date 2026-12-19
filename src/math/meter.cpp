@@ -25,17 +25,20 @@ Meter::Meter(unsigned long size) :
     m_data(size), m_weighting(Weighting::Z), m_time(Fast),
     m_size(0),
     m_integrator(0.f),
-    m_peak(0.f)
+    m_peak(0.f),
+    m_peaks(size)
 {
+    resetPeak();
 }
 
 Meter::Meter(Weighting w, Time time) :
     m_data(DEFAULT_SIZE), m_weighting(w), m_time(time),
     m_size(0),
     m_integrator(0.f),
-    m_peak(0.f)
+    m_peak(0.f),
+    m_peaks(DEFAULT_SIZE)
 {
-
+    resetPeak();
 }
 void Meter::add(const data_t &data) noexcept
 {
@@ -62,10 +65,22 @@ void Meter::add(const data_t &data) noexcept
         m_integrator += d;
     }
 
-    if (qFuzzyCompare(m_peak, p)) {
-        m_peak = d;
+    // peak of the window: drop the oldest entry once it leaves the window,
+    // then every entry not larger than the new sample
+    const auto window = m_peaks.size();
+    if (window) {
+        ++m_sampleNumber;
+        if (m_peakCount && m_peaks[m_peakFront].first + window <= m_sampleNumber) {
+            m_peakFront = (m_peakFront + 1) % window;
+            --m_peakCount;
+        }
+        while (m_peakCount && m_peaks[(m_peakFront + m_peakCount - 1) % window].second <= d) {
+            --m_peakCount;
+        }
+        m_peaks[(m_peakFront + m_peakCount) % window] = {m_sampleNumber, d};
+        ++m_peakCount;
+        m_peak = m_peaks[m_peakFront].second;
     }
-    m_peak = std::max(m_peak, d);
 
     if (m_integrator < 0.f)
         m_integrator = 0.f;
@@ -103,6 +118,14 @@ void Meter::reset() noexcept
     m_integrator = 0.f;
     m_peak = 0.f;
     m_data.clear();
+    resetPeak();
+}
+
+void Meter::resetPeak() noexcept
+{
+    m_peakFront = 0;
+    m_peakCount = 0;
+    m_sampleNumber = 0;
 }
 
 void Meter::setSampleRate(unsigned int sampleRate)
@@ -115,6 +138,7 @@ void Meter::setSampleRate(unsigned int sampleRate)
         m_data.resize(1 * sampleRate);
         break;
     }
+    m_peaks.resize(m_data.size());
     m_weighting.setSampleRate(sampleRate);
     reset();
 }

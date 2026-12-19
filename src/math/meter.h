@@ -52,11 +52,18 @@ public:
     static Time timeByName(QString name);
 
 private:
+    void resetPeak() noexcept;
+
     Container::Circular<data_t> m_data;
     Weighting m_weighting;
     Time m_time;
     unsigned long m_size;
     data_t m_integrator, m_peak;
+
+    //! Sliding-window maximum: (sample number, value) pairs with decreasing
+    //! values, kept in a ring of the window size (no allocation in add()).
+    std::vector<std::pair<unsigned long, data_t>> m_peaks;
+    unsigned long m_peakFront, m_peakCount, m_sampleNumber;
 
     static const std::map<Time, QString> m_timeMap;
 };

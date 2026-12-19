@@ -194,9 +194,7 @@ void TestMeter::nanSampleCountsAsZero()
 }
 
 // When the peak sample leaves the window, the peak must become the largest
-// sample still in the window. Meter instead restarts from the newest
-// sample, so the peak under-reads until a larger sample arrives.
-// Untracked U3.
+// sample still in the window.
 void TestMeter::peakAfterPeakLeavesWindow()
 {
     Meter meter(4);                     // window of 4 samples, Z weighting
@@ -205,7 +203,6 @@ void TestMeter::peakAfterPeakLeavesWindow()
     }
     // window now holds 2, 1, 1, 0.5
     qInfo("peakSquared %.4g after the peak left the window; largest in window is 4", meter.peakSquared());
-    OSM_EXPECT_FAIL_UNTRACKED("", "U3");
     QCOMPARE(meter.peakSquared(), 4.0);
 }
 

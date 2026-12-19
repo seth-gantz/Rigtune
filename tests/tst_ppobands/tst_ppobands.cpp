@@ -3,14 +3,14 @@
  *  (src/chart/frequencybasedserieshelper.cpp), which every spectrum, RTA and
  *  spectrogram renderer uses to group FFT bins into fractional-octave bands.
  *
- *  Scope (#134): the reported bug is that the RTA/spectrum renderers SUM the
- *  bin powers of a band where an average is expected. That arithmetic lives
- *  in the OpenGL/Metal renderers (rtaseriesrenderer.cpp renderPPOLine /
- *  renderBars, rtaseriesnode.mm, spectrogram renderers) and cannot run
- *  without a GPU context, so it is not tested here; see tests/README.md for
- *  the refactor that would make it testable. What is tested is the banding
- *  those renderers rely on: which bins land in which band, the band edges,
- *  and the per-band bin count they would need to divide by.
+ *  Scope (#134): the RTA/spectrum renderers average the bin powers of a band
+ *  (before the #134 fix they summed them). That arithmetic lives in the
+ *  OpenGL/Metal renderers (rtaseriesrenderer.cpp renderPPOLine / renderBars,
+ *  rtaseriesnode.mm, spectrogram renderers) and cannot run without a GPU
+ *  context, so it is not tested here; see tests/README.md for the refactor
+ *  that would make it testable. What is tested is the banding those
+ *  renderers rely on: which bins land in which band, the band edges, and the
+ *  per-band bin count they divide by.
  *
  *  Input: a fake source with FFT bins at i * fs / N. Band grid: edges at
  *  11.71875 Hz * 2^(m / ppo). OSM builds the edges by repeated float
@@ -209,7 +209,7 @@ void TestPpoBands::countsMatchBins_data()
     addLayouts();
 }
 
-// The count passed to `collected` is what a renderer must divide by to
+// The count passed to `collected` is what the renderers divide by to
 // average a band (#134). It must equal the number of bins accumulated for
 // that band, and never be 0.
 void TestPpoBands::countsMatchBins()

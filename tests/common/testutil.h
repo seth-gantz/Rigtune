@@ -24,7 +24,8 @@ namespace osmtest {
 
 // ---------------------------------------------------------------- platform
 
-//! The app compiles separate NaN checks under WIN64 (see issue #138).
+//! qmake defines WIN64 for MSVC x64 builds. The app's Windows-only NaN checks
+//! (issue #138, since removed) were compiled under it.
 #if defined(WIN64)
 constexpr bool kWin64CodePath = true;
 #else

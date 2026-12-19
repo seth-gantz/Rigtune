@@ -12,7 +12,7 @@
  *  and accumulates squares in double with compensated summation.
  *
  *  Leq: energy mean of one-second dB values over a sliding window
- *  (1 .. 120 min), summed in float in a binary tree of 4096 leaves.
+ *  (1 .. 120 min), summed in float in a binary tree of 8192 leaves.
  */
 #include <cmath>
 #include <limits>
@@ -266,7 +266,7 @@ void TestMeter::leqSteadyLevel_data()
 
 // A steady 94 dB over twice the window (so the circular buffer wraps) must
 // read 94 dB, for every window including the default 120 min (7200 s,
-// more leaves than 2^12).
+// more than the 2^12 leaves the tree had before the U6 fix).
 void TestMeter::leqSteadyLevel()
 {
     QFETCH(QString, time);

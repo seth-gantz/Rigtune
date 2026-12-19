@@ -185,7 +185,7 @@ void TestDeconvolution::windowedPeakPosition()
 
 // A NaN sample spreads to every bin; get() is meant to return 0 for NaN
 // (Measurement feeds get() into averaging and the impulse plot).
-// #138: on Windows the check is `x / 0.f == x`, which is false for NaN.
+// #138 (fixed): on Windows the check was `x / 0.f == x`, false for NaN.
 void TestDeconvolution::nanSampleIsReadAsZero()
 {
     const auto reference = multisine(kN, 24);

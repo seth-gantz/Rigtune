@@ -30,9 +30,10 @@ private slots:
     void nanLeavesWindowCleanly();
 };
 
-// The #138 expected failures depend on the WIN64 macro, which qmake's MSVC
-// x64 mkspec defines. If a toolchain stopped defining it, the Windows code
-// path would silently go untested and the expected failure would vanish.
+// qmake's MSVC x64 mkspec defines WIN64, and the app's Windows-only NaN
+// checks (#138, since removed) were compiled under it. If a toolchain stopped
+// defining it, any future WIN64-only code would silently go untested. CI
+// checks this test's output line on Windows.
 void TestAveraging::win64MacroOnMsvcX64()
 {
 #if defined(_MSC_VER) && defined(_WIN64) && !defined(WIN64)

@@ -52,8 +52,9 @@ jobs:
             build_app: false
             tests_config: debug sanitizer sanitize_address sanitize_undefined
             allow_failure: false
-          # Generator and audio-client threading. Allowed to fail: it reports
-          # the known races in src/generator (see tests/README.md).
+          # Generator and audio-client threading. Allowed to fail until it has
+          # passed on CI; before the U11 fix it reported races in
+          # src/generator (see tests/README.md).
           - name: generator threads with TSan (allowed to fail)
             variant: tsan
             build_app: false
@@ -204,8 +205,8 @@ jobs:
           cache: true
 
       # Must come before qmake: Qt's msvc-desktop.conf only defines WIN64
-      # (the app's Windows code paths, #138) when it detects an x64 target
-      # from this environment.
+      # (the macro for the app's Windows-only code; the #138 NaN checks were
+      # under it) when it detects an x64 target from this environment.
       - name: Set up MSVC x64 environment
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:

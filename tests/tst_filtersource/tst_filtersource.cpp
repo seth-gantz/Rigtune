@@ -164,11 +164,6 @@ void TestFilterSource::magnitudeIsFinite()
     if (bad) {
         qInfo("%d of %u bins not finite, from %.1f Hz", bad, filter.frequencyDomainSize(), double(firstBad));
     }
-    if (c["type"].toString() == "BesselHPF") {
-        // Bessel() maps s -> 1/s for the high-pass, which divides by zero at
-        // 0 Hz (bin 0) and gives NaN where the response is 0.
-        OSM_EXPECT_FAIL_UNTRACKED("", "U9");
-    }
     QVERIFY2(bad == 0, qPrintable(QString("%1 bins not finite from %2 Hz").arg(bad).arg(firstBad)));
 }
 

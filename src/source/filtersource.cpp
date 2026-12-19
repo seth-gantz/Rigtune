@@ -295,7 +295,18 @@ Complex FilterSource::Bessel(bool hpf, Complex s) const
     }
 
     if (hpf) {
-        s = Complex{1, 0} / s;
+        // H_lp(orderK / s), multiplied through by s^n so that s = 0 (0 Hz)
+        // gives 0 instead of dividing by zero:
+        //   a_0 s^n / sum_k a_k orderK^k s^(n - k)
+        Complex s_n = 1;
+        for (unsigned int k = 0; k < n; ++k) {
+            s_n *= s;
+        }
+        for (unsigned int k = 0; k <= n; ++k) {
+            denominator += s_k * (a(n - k) * std::pow(orderK, n - k));
+            s_k *= s;
+        }
+        return numerator * s_n / denominator;
     }
     s *= orderK;
 

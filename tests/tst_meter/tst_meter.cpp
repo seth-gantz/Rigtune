@@ -209,14 +209,7 @@ void TestMeter::peakAfterPeakLeavesWindow()
     QCOMPARE(meter.peakSquared(), 4.0);
 }
 
-// After reset() the meter must only reflect new samples. Circular::clear()
-// (used by reset()) empties the vector but replace() keeps writing into its
-// old storage, so the samples from before the reset are subtracted again
-// during the first window and the level reads low (here 0, i.e. -inf dB).
-// Measurement resets its level meters on activation, on error and on
-// reset. Untracked U4. (Circular::resize() also ends in clear(), so every
-// Circular accesses elements past size(): ASan with -D_GLIBCXX_SANITIZE_VECTOR
-// reports container-overflow in Circular::replace() on the first add().)
+// After reset() the meter must only reflect new samples.
 void TestMeter::resetDiscardsHistory()
 {
     Meter meter(Weighting::Z, Meter::Fast);
@@ -229,7 +222,6 @@ void TestMeter::resetDiscardsHistory()
         meter.add(0.5);
     }
     qInfo("value after reset and 1000 samples of 0.5: %.6g (expected 0.25)", meter.value());
-    OSM_EXPECT_FAIL_UNTRACKED("", "U4");
     QVERIFY2(std::abs(meter.value() / 0.25 - 1) <= 1e-12, qPrintable(QString::number(meter.value())));
 }
 

@@ -234,10 +234,9 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           nmake -K check 2>&1 | Tee-Object -FilePath check.log
 
-      # #138 is Windows-only (the `#ifdef WIN64` NaN check). Make sure this
-      # build really exercises the app's WIN64 code and that the tests report
-      # #138 as XFAIL here. (Once #138 is fixed, drop the XFAIL loop.)
-      - name: Check that #138 is reported as an expected failure
+      # Make sure the Windows build exercises the app's WIN64 code paths
+      # (the former #138 NaN checks lived there).
+      - name: Check that the WIN64 code paths were built
         if: success() || failure()
         working-directory: build-tests
         run: |
@@ -246,10 +245,3 @@ jobs:
             Write-Output "::error::The tests were not built with WIN64 defined, so the app's Windows code paths are untested. Is the MSVC x64 environment active before qmake?"
             exit 1
           }
-          foreach ($test in 'TestAveraging', 'TestDeconvolution') {
-            if (-not ($log | Select-String -Pattern "^XFAIL\s*:\s*${test}::.*#138")) {
-              Write-Output "::error::${test} did not report the #138 expected failure. Was WIN64 defined (MSVC x64 environment active before qmake)?"
-              exit 1
-            }
-          }
-          $log | Select-String -Pattern '^XFAIL.*#138'

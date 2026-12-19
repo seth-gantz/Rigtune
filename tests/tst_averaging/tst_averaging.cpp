@@ -145,7 +145,6 @@ void TestAveraging::nanIsSkippedOnAppend()
     avg.append(0, std::numeric_limits<float>::quiet_NaN());
     avg.append(0, 3.f);
     const float value = avg.value(0);
-    OSM_EXPECT_FAIL_138("");
     QVERIFY2(value == 2.f, qPrintable(QString("mean of finite values should be 2, got %1").arg(value)));
 }
 
@@ -162,7 +161,6 @@ void TestAveraging::nanLeavesWindowCleanly()
     avg.append(0, 2.f);
     avg.append(0, 3.f);                         // the NaN leaves the window here
     const float value = avg.value(0);
-    OSM_EXPECT_FAIL_138("");
     QVERIFY2(value == 2.f, qPrintable(QString("expected 2 after the NaN left the window, got %1").arg(value)));
 }
 

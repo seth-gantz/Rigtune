@@ -193,7 +193,6 @@ void TestDeconvolution::nanSampleIsReadAsZero()
     deconvolution.transform(nullptr);
 
     const float value = deconvolution.get(5);
-    OSM_EXPECT_FAIL_138("");
     QVERIFY2(value == 0.f, qPrintable(QString("get() returned %1").arg(double(value))));
 }
 

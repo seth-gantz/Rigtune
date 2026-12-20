@@ -111,8 +111,7 @@ set(ENGINE_INCLUDE_DIRS
 )
 target_include_directories(engine_core PUBLIC ${ENGINE_INCLUDE_DIRS})
 
-# Qt6::Qml only until T2 removes the QML macros from meta/ and source/.
-target_link_libraries(engine_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml)
+target_link_libraries(engine_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
 app_warnings(engine_core)
 
 

@@ -20,7 +20,8 @@
 #define META_WINDOWING_H
 
 #include <QObject>
-#include <QtQml>
+#include <QObject>
+#include <QVariant>
 
 #include "metabase.h"
 #include "abstract/source.h"
@@ -31,7 +32,6 @@ namespace Meta {
 class Windowing : public Base
 {
     Q_GADGET
-    //QML_ELEMENT
 
     //Q_PROPERTY(float wide READ wide WRITE setWide NOTIFY wideChanged)
     //Q_PROPERTY(float offset READ offset WRITE setOffset NOTIFY offsetChanged)

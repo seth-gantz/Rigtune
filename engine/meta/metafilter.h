@@ -27,7 +27,6 @@ namespace Meta {
 class Filter : public Base
 {
     Q_GADGET
-    //QML_ELEMENT
 
 public:
     enum Type {

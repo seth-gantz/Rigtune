@@ -16,6 +16,8 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include <set>
+#include <QFile>
+#include <QJsonArray>
 
 #include "equalizer.h"
 #include "source/filtersource.h"

@@ -19,6 +19,8 @@
 #define SOURCE_EQUALIZER_H
 
 #include <QObject>
+#include <QThread>
+#include <QTimer>
 #include "abstract/source.h"
 #include "sourcelist.h"
 #include "meta/metaequalizer.h"

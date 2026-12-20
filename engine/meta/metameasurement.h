@@ -19,7 +19,8 @@
 #define META_MEASUREMENT_H
 
 #include <QObject>
-#include <QtQml>
+#include <QObject>
+#include <QVariant>
 #include "metabase.h"
 #include "math/bessellpf.h"
 #include "math/meter.h"
@@ -31,7 +32,6 @@ namespace Meta {
 class Measurement : public Base
 {
     Q_GADGET
-    //QML_ELEMENT
     //Q_PROPERTY(InputFilter inputFilter READ inputFilter WRITE setInputFilter NOTIFY inputFilterChanged)
 
 public:

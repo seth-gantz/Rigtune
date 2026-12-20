@@ -28,7 +28,6 @@
 class Windowing : public Abstract::Source, public Meta::Windowing
 {
     Q_OBJECT
-    QML_ELEMENT
 
     Q_PROPERTY(float wide READ wide WRITE setWide NOTIFY wideChanged)
     Q_PROPERTY(float offset READ offset WRITE setOffset NOTIFY offsetChanged)

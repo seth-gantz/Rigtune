@@ -18,7 +18,8 @@
 #ifndef FILTERSOURCE_H
 #define FILTERSOURCE_H
 
-#include <QtQml>
+#include <QObject>
+#include <QVariant>
 #include "meta/metafilter.h"
 #include "abstract/source.h"
 #include "math/fouriertransform.h"
@@ -26,7 +27,6 @@
 class FilterSource : public Abstract::Source, public Meta::Filter
 {
     Q_OBJECT
-    QML_ELEMENT
     Q_PROPERTY(QVariant modes READ getAvailableModes CONSTANT)
     Q_PROPERTY(QVariant types READ getAvailableTypes CONSTANT)
 

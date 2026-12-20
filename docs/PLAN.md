@@ -12,7 +12,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 | Phase | Content | State |
 |---|---|---|
 | 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
-| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 5 reference captured (§1.2); engine moved and building with CMake and Qt 6.12, tests 447/33/2 (tests-ci's 418 plus the new `tst_remoteapi`, `tst_levels` and `tst_context`), parity bit-identical; T2, T6, T7, T15, T19, T20, T21, T22–T24 untangled; T3 moved to Phase 3 (D26) (§1.3 steps 1, 2, 4, 5, 6) |
+| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | **Done, awaiting review.** Engine in `engine/`, built with CMake and Qt 6.12; tests 447 pass, 0 XFAIL, 2 skips since `fixes` was merged (447/33/2 before); offline runner bit-identical to the Qt 5 build of the same sources before and after the merge; `.osm` fixtures from OSM 1.5.2; warnings baseline, dependency check, CI for three platforms (written, not yet run: nothing is pushed). Open: question 12. |
 | 2 | Chart components and a test page | Not started |
 | 3 | App shell, Setup assistant, main workspace | Not started |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
@@ -45,6 +45,7 @@ These need your answer. Each says what happens until it is answered.
 | 9 | Linux packaging: linuxdeploy + linuxdeploy-plugin-qt + appimagetool, each pinned to a release and a SHA-256? | Yes. | Planned that way. |
 | 10 | The fork's public URL, for About ▸ Source code (the GPL source offer) and for the CI badge. | — | Placeholder in About; blocks Phase 5. |
 | 11 | Copyright line for new files ("Copyright (C) 2026 *name*"). | Your name or "[APP NAME] contributors". | "[APP NAME] contributors". |
+| 12 | Approve fix 15: initialise `Measurement::m_resetDelay` to `false` in the constructor? It is read on the first `transform()` before anything sets it, which UBSan reports when a Measurement is opened from a file (tests/README.md). | Approve. `false` is what the runner's zeroed memory gives, so every result stays bit-identical; a test opens a session under UBSan. | CI runs the fixture check under UBSan as allowed to fail. |
 
 ---
 
@@ -137,7 +138,7 @@ This happens before any engine code changes, so the reference is the code as it 
 * **Parity on macOS and Windows** (different compilers, and arm64 on Apple Silicon, where the compiler may fuse multiply-adds): differences are reported per quantity. They must be within the tolerances already justified in the tests-ci suite for the same quantity. Any difference outside them is investigated and explained before acceptance, and no tolerance is loosened to pass.
 * The engine has no Qt Quick or QML dependency (the check from 1.3 step 8).
 * The Windows build includes ASIO, and the SDK files' checksums verify.
-* No new warnings against the baseline. ASan+UBSan are clean.
+* No new warnings against the baseline. ASan+UBSan are clean. *Met for the tests and the runner's cases (also with `_GLIBCXX_SANITIZE_VECTOR`); opening a saved session is not clean until fix 15 (open question 12).*
 * **Report:** what moved, every non-mechanical change with its reason, parity results, and test counts.
 
 ---

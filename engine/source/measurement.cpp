@@ -34,7 +34,6 @@ Measurement::Measurement(QObject *parent) : Abstract::Source(parent), Meta::Meas
     m_input(this),
     m_deviceId(audio::Client::defaultInputDeviceId()),
     m_audioStream(nullptr),
-    m_settings(nullptr),//TODO: alean and remove
     m_currentMode(Mode::FFT10),
     m_workingDelay(0), m_delayFinderCounter(0),
     m_estimatedDelay(0),
@@ -45,34 +44,6 @@ Measurement::Measurement(QObject *parent) : Abstract::Source(parent), Meta::Meas
     setName("Measurement");
     setObjectName(name());
 
-    if (m_settings) {
-        setMode(        m_settings->reactValue<Measurement, Mode>(              "mode",         this,
-                                                                                &Measurement::modeChanged,          mode()));
-        setName(        m_settings->reactValue<Measurement, QString>(           "name",         this,
-                                                                                &Measurement::nameChanged,          name()).toString());
-        setColor(       m_settings->reactValue<Measurement, QColor>(            "color",        this,
-                                                                                &Measurement::colorChanged,         color()).value<QColor>());
-        setDelay(       m_settings->reactValue<Measurement, int>(      "delay",        this,
-                                                                       &Measurement::delayChanged,         delay()).toInt());
-        setGain(        m_settings->reactValue<Measurement, float>(             "gain",         this,
-                                                                                &Measurement::gainChanged,          gain()).toFloat());
-        setAverageType( m_settings->reactValue<Measurement, AverageType>(       "average/type", this,
-                                                                                &Measurement::averageTypeChanged,   averageType()));
-        setAverage(     m_settings->reactValue<Measurement, unsigned int>(      "average/fifo", this,
-                                                                                &Measurement::averageChanged,       average()).toUInt());
-        setFiltersFrequency(m_settings->reactValue<Measurement, Filter::Frequency>("average/lpf", this,
-                                                                                   &Measurement::filtersFrequencyChanged, filtersFrequency()));
-        setWindowFunctionType( m_settings->reactValue<Measurement, WindowFunction::Type>("window",     this,
-                                                                                         &Measurement::windowFunctionTypeChanged,    m_windowFunctionType));
-        setDataChanel(  m_settings->reactValue<Measurement, unsigned int>(      "route/data",   this,
-                                                                                &Measurement::dataChanelChanged,    dataChanel()).toUInt());
-        setReferenceChanel(m_settings->reactValue<Measurement, unsigned int>(   "route/reference", this,
-                                                                                &Measurement::referenceChanelChanged, referenceChanel()).toUInt());
-        setPolarity(    m_settings->reactValue<Measurement, bool>(              "polarity",     this,
-                                                                                &Measurement::polarityChanged,      polarity()).toBool());
-        selectDevice(   m_settings->reactValue<Measurement, QString>(           "device",       this,
-                                                                                &Measurement::deviceNameChanged,        deviceName()).toString());
-    }
     setTimeDomainSize(static_cast<unsigned int>(pow(2, 12)));
 
     updateFftPower();

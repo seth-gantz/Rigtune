@@ -26,7 +26,6 @@
 #include "audio/deviceinfo.h"
 #include "audio/stream.h"
 #include "inputdevice.h"
-#include "chart/type.h"
 #include "abstract/source.h"
 #include "stored.h"
 #include "math/meter.h"
@@ -36,7 +35,6 @@
 #include "math/bessellpf.h"
 #include "math/coherence.h"
 #include "math/filter.h"
-#include "common/settings.h"
 #include "container/circular.h"
 
 class Measurement : public Abstract::Source, public Meta::Measurement
@@ -148,7 +146,6 @@ private:
     audio::DeviceInfo::Id m_deviceId;
     audio::Stream *m_audioStream;
 
-    Settings *m_settings;
     Mode m_currentMode;
 
     bool m_resetDelay;

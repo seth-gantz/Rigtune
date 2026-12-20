@@ -22,7 +22,8 @@
 
 Windowing::Windowing(QObject *parent) : Abstract::Source(parent), Meta::Windowing(),
     m_sampleRate(1), m_source(nullptr),
-    m_window(WindowFunction::Type::Rectangular, this)
+    m_window(WindowFunction::Type::Rectangular, this),
+    m_usedMode(Mode::FFT10), m_resize(true)
 {
     setName("Windowing");
     setObjectName("Windowing");

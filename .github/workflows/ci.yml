@@ -338,10 +338,9 @@ jobs:
             --signals signals --out runner.json
           python3 tools/offline-runner/parity.py compare "$REFERENCE" runner.json
 
-      # Allowed to fail until Windowing::m_usedMode is initialised (proposed
-      # fix 16, docs/PLAN.md open question 13): UBSan reports the
-      # uninitialised enum on a loaded Windowing's first update().
-      - name: .osm fixtures under the sanitizers (allowed to fail)
+      # Opening a session builds every item type with its own constructor
+      # (the runner's cases zero a Measurement first). UBSan found the
+      # uninitialised members U12 and U13 here (tests/README.md).
+      - name: .osm fixtures under the sanitizers
         if: matrix.variant == 'asan'
-        continue-on-error: true
         run: build/tools/offline-runner/offline-runner --check-fixtures tests/fixtures/osm-1.5.2

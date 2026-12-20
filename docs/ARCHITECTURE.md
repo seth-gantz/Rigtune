@@ -238,7 +238,7 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
   * `offline-runner`: a CLI that feeds WAV files through a Measurement (Phase 1);
   * one test executable per area, as today, run by `ctest`.
 * **Options:**
-  * `APP_ENABLE_ASIO` (Windows; needs `ASIO_SDK_DIR`);
+  * `APP_ENABLE_ASIO` (Windows; on by default; compiles the SDK files in `third_party/asiosdk/`);
   * `APP_WARNINGS_AS_ERRORS` (on in CI);
   * `APP_SANITIZE=address;undefined | thread`.
 * **No new compiler warnings.** CI builds with `-Wall -Wextra` (GCC/Clang) and `/W4` (MSVC). Phase 1 records the existing warnings from the inherited code (for example `windowfunction.cpp:94`, `sinburst.cpp:52`, `metafilter.cpp` maybe-uninitialized, `fouriertransform.h:135`) in a baseline. CI fails on any warning that is not in the baseline.
@@ -250,7 +250,7 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 |---|---|---|
 | macOS (universal) | CoreAudio (`src/audio/plugins/coreaudio.cpp`) | Kept. Needs the sample-rate and buffer-size additions (T25). |
 | Windows | WASAPI shared mode (`wasapi.cpp`) | Kept. In shared mode the sample rate is the Windows mix format; the app shows it and explains how to change it. |
-| Windows | ASIO (`asioplugin.cpp`, already in OSM, built only when `../asiosdk` exists) | Enabled with Steinberg's ASIO SDK **2.3.5**, used under its GPLv3 option. Downloaded with your approval on 2026-12-20 from `https://www.steinberg.net/asiosdk` (→ `download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip`, SHA-256 `ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6`). See "ASIO SDK" below. How CI gets the files is PLAN.md open question 6. |
+| Windows | ASIO (`asioplugin.cpp`, already in OSM, built only when `../asiosdk` exists) | Enabled with Steinberg's ASIO SDK **2.3.5**, used under its GPLv3 option. Downloaded with your approval on 2026-12-20 from `https://www.steinberg.net/asiosdk` (→ `download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip`, SHA-256 `ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6`). The files the build needs are committed unchanged in `third_party/asiosdk/` (PLAN.md open question 6). See "ASIO SDK" below. |
 | Linux | ALSA (`alsa.cpp`) | Kept. PipeWire and JACK are v1.1. PipeWire's ALSA compatibility layer works meanwhile. |
 
 ### ASIO SDK
@@ -258,7 +258,7 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 What the SDK 2.3.5 package says, read on 2026-12-20:
 
 * **Licence.** `LICENSE.txt` offers the SDK under the proprietary Steinberg ASIO License *or* under GPL version 3. We use the GPLv3 option, which needs no signed agreement. The proprietary option's restrictions (no redistribution of the SDK, a signed agreement before publishing) do not apply to the GPLv3 route.
-* **Licence per file.** Only these SDK files are compiled; they are the ones OSM's ASIO plugin already uses:
+* **Licence per file.** Only these SDK files are compiled; they are the ones OSM's ASIO plugin already uses. They are committed unchanged in `third_party/asiosdk/` with the SDK's `LICENSE.txt`, the logo artwork, a `SHA256SUMS` file and a README covering where they came from:
 
 | Files | Licence in the file |
 |---|---|

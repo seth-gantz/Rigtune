@@ -1,0 +1,5 @@
+# Keep Steinberg's files byte-for-byte as shipped (CRLF line endings
+# included), so SHA256SUMS can verify them on any platform.
+* -text
+README.md text
+.gitattributes text

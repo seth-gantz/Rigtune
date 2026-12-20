@@ -39,7 +39,7 @@ These need your answer. Each says what happens until it is answered.
 | 3 | `docs/` also holds the Open Sound Meter website (Jekyll, with a `CNAME` for opensoundmeter.com). Move it, delete it on `v2`, or leave it? | Delete it on `v2`: it is OSM's branding and is served from upstream. Git history keeps it. | Left alone; the new docs sit next to it. |
 | 4 | Qt 6.12 in this container: `download.qt.io` and its mirrors are blocked by the network policy, and Ubuntu's apt has only Qt 6.4.2. | Allow `download.qt.io` (and one mirror) for this environment, so `aqtinstall` from PyPI can fetch Qt 6.12. I will ask through the environment's approval prompt at the start of Phase 1. The alternative is building Qt 6 only in CI, which makes every iteration a CI round trip. | Phase 1 cannot build anything with Qt 6 locally. |
 | 5 | Music-Noise: the licence of `audio/Music-Noise_*.wav` is not stated. Ask the upstream author, or leave it out? | Leave it out of v1 unless you get a written yes. | Not offered. |
-| 6 | **How should CI get the ASIO SDK?** *Download approved and done: SDK 2.3.5, findings in ARCHITECTURE.md §8.* (a) Commit only the ten files the build compiles, plus `LICENSE.txt` and the logo artwork, under `third_party/asiosdk/`. The GPLv3 option and the BSD-style licence of the `host/` files both allow this. (b) Have CI download the zip from steinberg.net and check its SHA-256. | (a). The GPL source of a Windows release must include the SDK files compiled into it anyway, so committing them keeps the source complete. CI then does not depend on a dated download URL that Steinberg replaces with each release. | The Windows build has no ASIO; WASAPI only. |
+| 6 | ~~How should CI get the ASIO SDK?~~ **Answered: (a), committed in `third_party/asiosdk/`.** *Download approved and done: SDK 2.3.5, findings in ARCHITECTURE.md §8.* (a) Commit only the ten files the build compiles, plus `LICENSE.txt` and the logo artwork, under `third_party/asiosdk/`. The GPLv3 option and the BSD-style licence of the `host/` files both allow this. (b) Have CI download the zip from steinberg.net and check its SHA-256. | (a). The GPL source of a Windows release must include the SDK files compiled into it anyway, so committing them keeps the source complete. CI then does not depend on a dated download URL that Steinberg replaces with each release. | The Windows build has no ASIO; WASAPI only. |
 | 7 | The performance bar names "a 2020-era laptop". Which machine should the numbers come from? | Your laptop. I add a `--benchmark` mode that runs the 4 × TF scenario with a simulated interface and prints the numbers (Phase 2 for charts, Phase 3 for the full app). CI runners give comparable numbers between runs, but they are not laptops. | I report CI-runner numbers and label them as such. |
 | 8 | Icon set: Lucide (ISC)? | Yes (DESIGN.md D12). | Lucide. |
 | 9 | Linux packaging: linuxdeploy + linuxdeploy-plugin-qt + appimagetool, each pinned to a release and a SHA-256? | Yes. | Planned that way. |
@@ -107,8 +107,9 @@ This happens before any engine code changes, so the reference is the code as it 
 4. Port Qt 5 APIs that Qt 6 removed. Examples: the `QVariant::Type` switch in the remote server becomes `QMetaType::Type`, and `QRegExp` becomes `QRegularExpression`. The full list is recorded as it is found. Each change is mechanical, with no math involved.
 5. Port the 12 test executables from qmake to CMake without touching test code, tolerances or reference data. Only the build files change.
 6. Add the remote-API snapshot test (T15): it lists the published properties per class and compares with a committed file.
-7. Add a dependency check: the `engine` target must link only Qt6::Core, Qt6::Gui and Qt6::Network, checked in CMake and in CI.
-8. **Old code stays in the tree as reference:** `qml/`, `src/chart/` and the remaining `src/` files the new app replaces. They are no longer built. They are deleted at the end of Phase 4, after the parity review.
+7. Build the ASIO plugin on Windows from `third_party/asiosdk/` (SDK root on the include path, ARCHITECTURE.md §8). CI checks `sha256sum -c third_party/asiosdk/SHA256SUMS`, so the files stay unchanged.
+8. Add a dependency check: the `engine` target must link only Qt6::Core, Qt6::Gui and Qt6::Network, checked in CMake and in CI.
+9. **Old code stays in the tree as reference:** `qml/`, `src/chart/` and the remaining `src/` files the new app replaces. They are no longer built. They are deleted at the end of Phase 4, after the parity review.
 
 ### 1.4 Warnings baseline
 
@@ -129,7 +130,8 @@ This happens before any engine code changes, so the reference is the code as it 
 * `ctest` passes locally on Linux and in CI on all three platforms, with exactly the tests-ci counts: **418 pass, 33 expected failures, 2 skips**. If open question 1 is answered "merge first", the counts are fixes' 418 pass, 0 expected failures, 2 skips.
 * **Parity on Linux x86-64 with GCC 13:** the Qt 6 engine's output is **bit-identical** to the Qt 5 reference for every recording and every setting.
 * **Parity on macOS and Windows** (different compilers, and arm64 on Apple Silicon, where the compiler may fuse multiply-adds): differences are reported per quantity. They must be within the tolerances already justified in the tests-ci suite for the same quantity. Any difference outside them is investigated and explained before acceptance, and no tolerance is loosened to pass.
-* The engine has no Qt Quick or QML dependency (the check from 1.3 step 7).
+* The engine has no Qt Quick or QML dependency (the check from 1.3 step 8).
+* The Windows build includes ASIO, and the SDK files' checksums verify.
 * No new warnings against the baseline. ASan+UBSan are clean.
 * **Report:** what moved, every non-mechanical change with its reason, parity results, and test counts.
 
@@ -283,7 +285,7 @@ Packaging runs only in CI release jobs, triggered by a tag or by hand. It never 
 | Platform | Steps |
 |---|---|
 | macOS | Universal build (`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"`, with universal Qt from install-qt-action) → `macdeployqt` → ad-hoc code signing, inside out (frameworks and plugins, then the app; `codesign -s -`) → `.dmg` with `hdiutil`. The README explains how to open an app that is not notarised. |
-| Windows | `windeployqt` → Inno Setup installer (version pinned and installed in the job, not taken from whatever the runner image has) → portable `.zip` of the same folder. ASIO is built in once open question 6 is settled. The installer's licence page and the zip's notices include the ASIO SDK licence and attribution. |
+| Windows | `windeployqt` → Inno Setup installer (version pinned and installed in the job, not taken from whatever the runner image has) → portable `.zip` of the same folder. ASIO is built in from `third_party/asiosdk/`. The installer's licence page and the zip's notices include the ASIO SDK licence and attribution. |
 | Linux | Build on the oldest supported Ubuntu runner (for glibc compatibility) → AppImage with `linuxdeploy` + `linuxdeploy-plugin-qt` + `appimagetool`. Each tool is downloaded from a fixed release URL and checked against a committed SHA-256. The job fails on mismatch. |
 
 Every package includes `LICENSE` (GPL-3.0) and the third-party notices (DESIGN.md §16.1).

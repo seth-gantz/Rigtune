@@ -1,0 +1,3 @@
+# Files as OSM 1.5.2 wrote them: never convert line endings, and no text diffs
+# of 1 MB one-line JSON.
+*.osm binary

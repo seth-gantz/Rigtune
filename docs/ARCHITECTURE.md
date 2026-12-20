@@ -231,7 +231,7 @@ The engine's existing `fromJSON()` code reads these. v1 loads every type, includ
 * `engine` is exactly the OSM session object. Old and new code therefore share one reader and writer for measurement data, and a user can extract a `.osm` file from a session.
 * `app` holds interface state only. Readers ignore unknown keys. `version` increases on incompatible changes.
 
-Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by OSM 1.5.2 (made in Phase 1 with the Qt 5 build) and compare the data arrays exactly.
+Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by OSM 1.5.2 (`tests/fixtures/osm-1.5.2/`, made in Phase 1 with the Qt 5 build) and compare the data arrays exactly. A snapshot's phase is kept as a complex number and saved as its angle, so a load-and-save can move a phase value by one float ulp; OSM 1.5.2 does this itself, and `roundtrip.json` there records which values. "Exactly" means: equal to what OSM 1.5.2 gives back.
 
 ## 7. Build
 

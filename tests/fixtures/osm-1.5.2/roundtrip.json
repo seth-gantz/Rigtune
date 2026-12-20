@@ -1,0 +1,58 @@
+{
+    "about": "Values that change when the engine that wrote these files opens and saves them again (tools/offline-runner/main.cpp, checkFixtures).",
+    "changed": {
+        "equalizer.osm": {
+        },
+        "session.osm": {
+            ".list[7].data.list[0].data.ftdata[106][3]": 0.34159883856773376,
+            ".list[7].data.list[0].data.ftdata[112][3]": -0.07954572141170502,
+            ".list[7].data.list[0].data.ftdata[113][3]": -0.24104072153568268,
+            ".list[7].data.list[0].data.ftdata[114][3]": -0.7053133845329285,
+            ".list[7].data.list[0].data.ftdata[11][3]": 1.882625937461853,
+            ".list[7].data.list[0].data.ftdata[12][3]": 1.8438540697097778,
+            ".list[7].data.list[0].data.ftdata[132][3]": 0.9303961396217346,
+            ".list[7].data.list[0].data.ftdata[133][3]": 0.6743111610412598,
+            ".list[7].data.list[0].data.ftdata[168][3]": 0.08642208576202393,
+            ".list[7].data.list[0].data.ftdata[173][3]": 1.8313754796981812,
+            ".list[7].data.list[0].data.ftdata[208][3]": -0.9810872673988342,
+            ".list[7].data.list[0].data.ftdata[210][3]": 0.8194819688796997,
+            ".list[7].data.list[0].data.ftdata[223][3]": -0.07335469871759415,
+            ".list[7].data.list[0].data.ftdata[228][3]": 0.7310326099395752,
+            ".list[7].data.list[0].data.ftdata[237][3]": -0.20186351239681244,
+            ".list[7].data.list[0].data.ftdata[240][3]": 0.5892622470855713,
+            ".list[7].data.list[0].data.ftdata[36][3]": 0.8929430842399597,
+            ".list[7].data.list[0].data.ftdata[42][3]": 0.6248744130134583,
+            ".list[7].data.list[0].data.ftdata[47][3]": 0.4329707622528076,
+            ".list[7].data.list[0].data.ftdata[57][3]": 0.036376725882291794,
+            ".list[7].data.list[0].data.ftdata[59][3]": -0.11566333472728729,
+            ".list[7].data.list[0].data.ftdata[64][3]": -0.5792139768600464,
+            ".list[7].data.list[0].data.ftdata[66][3]": -0.7303590178489685
+        },
+        "stored.osm": {
+            ".data.ftdata[106][3]": 0.34159883856773376,
+            ".data.ftdata[112][3]": -0.07954572141170502,
+            ".data.ftdata[113][3]": -0.24104072153568268,
+            ".data.ftdata[114][3]": -0.7053133845329285,
+            ".data.ftdata[11][3]": 1.882625937461853,
+            ".data.ftdata[12][3]": 1.8438540697097778,
+            ".data.ftdata[132][3]": 0.9303961396217346,
+            ".data.ftdata[133][3]": 0.6743111610412598,
+            ".data.ftdata[168][3]": 0.08642208576202393,
+            ".data.ftdata[173][3]": 1.8313754796981812,
+            ".data.ftdata[208][3]": -0.9810872673988342,
+            ".data.ftdata[210][3]": 0.8194819688796997,
+            ".data.ftdata[223][3]": -0.07335469871759415,
+            ".data.ftdata[228][3]": 0.7310326099395752,
+            ".data.ftdata[237][3]": -0.20186351239681244,
+            ".data.ftdata[240][3]": 0.5892622470855713,
+            ".data.ftdata[36][3]": 0.8929430842399597,
+            ".data.ftdata[42][3]": 0.6248744130134583,
+            ".data.ftdata[47][3]": 0.4329707622528076,
+            ".data.ftdata[57][3]": 0.036376725882291794,
+            ".data.ftdata[59][3]": -0.11566333472728729,
+            ".data.ftdata[64][3]": -0.5792139768600464,
+            ".data.ftdata[66][3]": -0.7303590178489685
+        }
+    },
+    "writtenBy": "Qt 5.15.13"
+}

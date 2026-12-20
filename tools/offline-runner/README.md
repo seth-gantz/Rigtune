@@ -67,6 +67,21 @@ through `getInstance()`; the Qt 5 project then defines
 `OFFLINE_RUNNER_SINGLETONS`, and `main.cpp` and `fakeclient.cpp` use that
 API.
 
+## `.osm` fixtures
+
+`--fixtures <dir>` runs two short measurements instead of the cases, builds a
+session with every item type from them, and writes `session.osm`, `stored.osm`
+and `equalizer.osm` the way the engine saves them, plus `roundtrip.json`.
+`--check-fixtures <dir>` opens the files again and requires the recorded
+round trip, bit for bit (tests/fixtures/osm-1.5.2/README.md). Built from
+`tests-ci`, the runner writes OSM 1.5.2's files; the Qt 6 build checks that it
+reads them the same way:
+
+```sh
+/tmp/build-runner-qt5/offline-runner --signals /tmp/signals --fixtures tests/fixtures/osm-1.5.2
+build/tools/offline-runner/offline-runner --check-fixtures tests/fixtures/osm-1.5.2
+```
+
 ## Comparing
 
 ```sh

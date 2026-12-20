@@ -226,6 +226,13 @@ jobs:
         if: matrix.parity == 'compare'
         run: ${{ matrix.python }} tools/offline-runner/parity.py compare "$REFERENCE" runner.json
 
+      # OSM 1.5.2's files open and save again exactly as OSM 1.5.2 does it
+      # (tests/fixtures/osm-1.5.2/README.md). The few values that move depend
+      # on the C library's sinf/cosf/atan2f, so this runs on Linux only.
+      - name: .osm fixtures round-trip as in OSM 1.5.2
+        if: runner.os == 'Linux'
+        run: build/tools/offline-runner/offline-runner --check-fixtures tests/fixtures/osm-1.5.2
+
       # Not bit-identical by design (another compiler and libm; NEON on
       # arm64). The differences per quantity go to the job summary, to be
       # judged against the tests' tolerances (docs/PLAN.md §1.6). Fails only
@@ -338,3 +345,12 @@ jobs:
           build/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
             --signals signals --out runner.json
           python3 tools/offline-runner/parity.py compare "$REFERENCE" runner.json
+
+      # Allowed to fail until Measurement::m_resetDelay is initialised (a
+      # proposed fix, tests/README.md): a Measurement read from a file is
+      # heap-allocated, and UBSan reports the uninitialised bool on its first
+      # transform().
+      - name: .osm fixtures under the sanitizers (allowed to fail)
+        if: matrix.variant == 'asan'
+        continue-on-error: true
+        run: build/tools/offline-runner/offline-runner --check-fixtures tests/fixtures/osm-1.5.2

@@ -82,6 +82,14 @@ OSM_UNITS = \
     math/notch math/weighting math/windowfunction math/leq math/integration_tree \
     math/equalloudnesscontour
 
+# SourceList's item types, for the .osm fixtures (--fixtures, docs/PLAN.md
+# §1.2 step 5).
+OSM_UNITS += \
+    source/union source/sourcewindowing source/standardline source/filtersource \
+    source/group source/equalizer \
+    meta/metafilter meta/metawindowing meta/metaequalizer \
+    remote/item remote/items/groupitem
+
 for (unit, OSM_UNITS) {
     SOURCES += $$OSM_ENGINE/$${unit}.cpp
     exists($$OSM_ENGINE/$${unit}.h): HEADERS += $$OSM_ENGINE/$${unit}.h
@@ -94,6 +102,15 @@ exists($$OSM_ENGINE/source/inputdevice.cpp) {
 } else {
     SOURCES += $$OSM_ENGINE/inputdevice.cpp
     HEADERS += $$OSM_ENGINE/inputdevice.h
+}
+
+# So does SourceList.
+exists($$OSM_ENGINE/source/sourcelist.cpp) {
+    SOURCES += $$OSM_ENGINE/source/sourcelist.cpp
+    HEADERS += $$OSM_ENGINE/source/sourcelist.h
+} else {
+    SOURCES += $$OSM_ENGINE/sourcelist.cpp
+    HEADERS += $$OSM_ENGINE/sourcelist.h
 }
 
 # Settings stays outside the engine; Measurement links to it until its dead

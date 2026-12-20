@@ -165,6 +165,8 @@ Also noticed, not tested:
 * `OpenSoundMeter.pro` (tests-ci; v2 builds with CMake): the Qt version guard `!isEqual(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 15)` is inverted. It errors on Qt 6.0–6.14 and accepts Qt 5.0–5.14.
 * `windowfunction.cpp:94` returns without a value on one path (GCC: `-Wreturn-type`).
 * The Exponential window's comment says −140 dB; its edge value is −60.8 dB.
+* `Measurement::clone()` (OSM's "clone" button) does not copy the offset or the input filter, so the copy measures with offset 0 dB and no input filter.
+* `Measurement` never initialises `m_resetDelay`. The first `transform()` reads it in `updateDelay()`, and UBSan reports "load of value 190, which is not a valid value for type 'bool'" when the offline runner opens a session (`--check-fixtures`, a heap-allocated Measurement). The runner's cases allocate the Measurement over zeroed memory, which is why their results do not depend on it.
 * K weighting is not implemented: `Weighting::operator()` passes K through unchanged, and K is hidden in the UI (`tst_weighting::kIsNotImplemented` skips).
 
 ### Platform notes

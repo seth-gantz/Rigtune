@@ -175,8 +175,14 @@ Also noticed, not tested:
 * On ARM (Apple Silicon) the SIMD code uses NEON reciprocal square-root
   estimates. `tst_coherence` derives its tolerance from the estimate's
   precision on each platform.
-* Homebrew's `qt@5` is deprecated and will be disabled on 2027-05-19. The
-  macOS CI job will need another Qt 5 source after that, or the Qt 6 port.
+* `SinBurst::sample()` (`generator/sinburst.cpp:52`) calls unqualified
+  `sin()` on a float. With libstdc++ that is the C `double sin(double)`, so
+  the envelope is computed in double and narrowed in the braced initialiser
+  (GCC warns, `-Wnarrowing`; Clang on Linux rejects it, so CI's Linux job
+  uses GCC). libc++ (macOS) has a float overload in the global namespace, so
+  there the envelope is computed in float. The burst's samples therefore
+  differ slightly between macOS and Linux. No test covers SinBurst yet
+  (`tst_generators` covers white, pink, sine and sweep).
 
 ## IEEE float division by zero
 
@@ -195,39 +201,62 @@ shifts, misaligned or null access, out-of-range enums and so on).
 ## Sanitizers
 
 ```sh
-# Address + undefined behaviour sanitizers (whole suite)
-cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAPP_SANITIZE="address;undefined" -DCMAKE_PREFIX_PATH=...
+# Address + undefined behaviour sanitizers: the suite and the offline runner
+cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DAPP_SANITIZE="address;undefined" -DCMAKE_PREFIX_PATH=...
 cmake --build build-asan
-ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 ctest --test-dir build-asan --output-on-failure
+export ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+ctest --test-dir build-asan --output-on-failure
+build-asan/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
+    --signals /tmp/signals --out /tmp/asan.json        # signals: tools/offline-runner/README.md
+python3 tools/offline-runner/parity.py compare tools/offline-runner/reference/qt5-linux-gcc13.json /tmp/asan.json
 
 # Thread sanitizer (generator and audio-client threading)
 cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAPP_SANITIZE=thread -DCMAKE_PREFIX_PATH=...
-cmake --build build-tsan --target tst_generators tst_threads
+cmake --build build-tsan --target tst_generators tst_threads tst_context
 QT_NO_GLIB=1 TSAN_OPTIONS=ignore_noninstrumented_modules=1 build-tsan/tests/tst_threads
 ```
 
 UBSan reports are fatal (`-fno-sanitize-recover=undefined`).
 
-Qt from distribution packages is not built with TSan, so TSan cannot see the
-synchronisation inside libQt5Core (Qt 5's QMutex and QSemaphore use futexes
-and Qt's own atomics). Without help, every queued call is reported as a race.
+The ASan build is RelWithDebInfo, not Debug. `cmake/CompilerSettings.cmake`
+gives RelWithDebInfo the release flags plus `-g`, and Qt6::Core defines
+`QT_NO_DEBUG` for it, so:
+
+* the offline runner's results stay bit-identical to the reference under the
+  sanitizers, which shows that the sanitized build computes what the release
+  build computes;
+* `Q_ASSERT` is off as in release. In a Debug build the runner aborts: it reads
+  the levels of every `Weighting` curve, K included, and `Measurement::level()`
+  and `peak()` assert for K because `Weighting::allCurves` leaves it out (its
+  meters are never created; release returns 0).
+
+LeakSanitizer runs too. The runner's fake audio client deletes each stream
+when it closes, as the real plugins do.
+
+Qt from the online installer is not built with TSan, so TSan cannot see the
+synchronisation inside libQt6Core (QMutex and QSemaphore use futexes and Qt's
+own atomics). Without help, every queued call is reported as a race.
 The tests handle this without a suppression file:
 
 * `common/threadutil.h`: `osmtest::post()` and `runIn()` queue a functor as
   `QMetaObject::invokeMethod(..., Qt::QueuedConnection)` does, and add a
   `std::mutex` hand-off that TSan can see. This models only the ordering
   Qt's queue already guarantees; races between a setter and other threads
-  are still reported.
+  are still reported. New tests that cross threads use them too, instead of
+  `invokeMethod` (`tst_context` does).
 * `QT_NO_GLIB=1`: Qt's own event dispatcher instead of glib's (glib is not
   instrumented either).
 * `TSAN_OPTIONS=ignore_noninstrumented_modules=1`: ignore `memcpy` and
-  `eventfd` interceptors called from inside libQt5Core.
+  `eventfd` interceptors called from inside libQt6Core.
 
 There is intentionally no `tsan.supp`. TSan matches a suppression against
 every frame of both stacks, and every setter runs under Qt's event loop, so
-an entry such as `race:libQt5Core` would also hide the real races (U11).
-What TSan reports with this setup is in OSM code. The CI TSan job is allowed
-to fail until U11 is fixed.
+an entry such as `race:libQt6Core` would also hide the real races (U11).
+What TSan reports with this setup is in OSM code: on `v2` before the fixes
+are merged, 12 reports in `tst_threads`, all of them U11 (`OutputDevice`
+gain, `GeneratorThread` settings and polarity, the sine, sweep and noise
+parameters read in `sample()`), and none in `tst_generators` or
+`tst_context`. The CI TSan job is allowed to fail until U11 is fixed.
 
 ## Not covered
 

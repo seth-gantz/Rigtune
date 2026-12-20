@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QSignalSpy>
 
+#include "threadutil.h"
 #include "abstract/source.h"
 #include "audio/client.h"
 #include "context/context.h"
@@ -164,14 +165,16 @@ void TestContext::removedSourcesAreNotForwarded()
 }
 
 // GeneratorThread lives in its own thread; its messages arrive queued.
+// runIn() is a blocking queued call that ThreadSanitizer can follow
+// (tests/README.md, Sanitizers).
 void TestContext::generatorMessagesReachTheContext()
 {
     engine::Context context;
     QSignalSpy spy(&context, &engine::Context::message);
-    GeneratorThread &thread = context.generator().thread();
-    QMetaObject::invokeMethod(&thread, [&thread]() {
-        emit thread.message(QStringLiteral("Generator"), QStringLiteral("test"));
-    }, Qt::BlockingQueuedConnection);
+    GeneratorThread *thread = &context.generator().thread();
+    osmtest::runIn(thread, [thread]() {
+        emit thread->message(QStringLiteral("Generator"), QStringLiteral("test"));
+    });
     QVERIFY(spy.wait(5000) || spy.count() == 1);
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.at(0).at(0).toString(), QStringLiteral("Generator"));

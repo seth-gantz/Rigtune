@@ -121,9 +121,15 @@ Format Client::deviceInputFormat(const DeviceInfo::Id &) const
 
 Stream *Client::openInput(const DeviceInfo::Id &, QIODevice *, const Format &format)
 {
-    // Measurement never deletes its stream (the real plugins own theirs); the
-    // runner process is short-lived, so the few streams it opens are left.
-    return new Stream(format);
+    // Measurement never deletes its stream: the plugins do, when the stream
+    // emits closeMe (~Measurement closes it through setActive(false)). Do it
+    // as the CoreAudio plugin does, so LeakSanitizer sees the runner clean.
+    // Not deleteLater(): this runs in a std::async thread with no event loop.
+    auto *stream = new Stream(format);
+    QObject::connect(stream, &Stream::closeMe, stream, [stream]() {
+        delete stream;
+    }, Qt::DirectConnection);
+    return stream;
 }
 
 } // namespace audio

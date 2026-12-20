@@ -38,7 +38,15 @@ If code and docs disagree, fix one of them in the same commit. If a design choic
 
 ## Build and test
 
-* **Until Phase 1 lands:** the Qt 5.15 qmake build. Test instructions are in `tests/README.md` (`qmake ../tests/tests.pro && make check`).
-* **After Phase 1:** CMake with Qt 6.12. The commands go here when Phase 1 lands.
+CMake ≥ 3.24 and Qt 6.12 (the qmake/Qt 5 build lives on `tests-ci` only):
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/opt/Qt/6.12.1/gcc_64   # this machine
+cmake --build build
+ctest --test-dir build --output-on-failure        # Qt Test totals: tests/README.md
+```
+
+* Release flags must stay qmake's (`cmake/CompilerSettings.cmake`); results are compared bit for bit.
+* Parity check after any engine change: `tools/offline-runner/README.md` (`parity.py compare` against `reference/qt5-linux-gcc13.json`).
 
 Commit messages explain why, and end with the trailers the session asks for.

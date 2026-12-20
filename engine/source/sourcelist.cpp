@@ -26,7 +26,6 @@
 #include "filtersource.h"
 #include "measurement.h"
 #include "sourcelist.h"
-#include "model/sourcemodel.h"
 #include "source/equalizer.h"
 #include "source/group.h"
 #include "source/sourcewindowing.h"

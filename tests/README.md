@@ -6,10 +6,10 @@ generators, the FilterSource transfer functions, and the points-per-octave
 band grouping. They exist so that refactoring (for example a Qt 6 port)
 cannot silently change measurement results.
 
-The tests use Qt Test, with one executable per area and a qmake `subdirs`
-project. Each test compiles only the engine files it needs, so a test failure
-points at a small amount of code. The tests need nothing beyond the Qt
-modules the app already uses.
+The tests use Qt Test, with one executable per area, run by CTest. On
+`tests-ci` each test compiled only the engine files it needed (qmake); on
+`v2` each links the engine library, built once with the same flags. The tests
+need nothing beyond the Qt modules the engine already uses.
 
 On branch `v2` the engine files moved from `src/` to `engine/` (same paths
 below it, except that `inputdevice`, `sourcelist` and `targettrace` went to
@@ -19,30 +19,38 @@ of `tests-ci`: the test code is not edited during the port.
 ## Running
 
 ```sh
-mkdir build-tests && cd build-tests
-qmake ../tests/tests.pro
-make -j4
-make check                      # or: make -k check, to run every test after a failure
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<platform>
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-On Windows (MSVC), run qmake from an x64 Developer Command Prompt and use
-`nmake` / `nmake check`. qmake defines `WIN64`, which enables the app's
-Windows-only code, only when it detects an x64 MSVC environment.
+CTest counts executables. The suite's own numbers are Qt Test's per-function
+totals; on `tests-ci` and on `v2` before `fixes` is merged they are 418 pass,
+33 expected failures (XFAIL), 2 skips:
+
+```sh
+for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
+```
+
+On Windows (MSVC), configure from an x64 Developer Command Prompt. qmake used
+to define `WIN64` for x64 MSVC, which enables the engine's Windows-only NaN
+checks (#138); `cmake/CompilerSettings.cmake` defines it in the same case,
+and `tst_averaging::win64MacroOnMsvcX64` fails if it is missing.
 
 To run one test, or one data row:
 
 ```sh
-./tst_meter/tst_meter                          # one test executable
-./tst_meter/tst_meter leqSteadyLevel           # one test function
-./tst_meter/tst_meter "leqSteadyLevel:120 min" # one data row
+build/tests/tst_meter                          # one test executable
+build/tests/tst_meter leqSteadyLevel           # one test function
+build/tests/tst_meter "leqSteadyLevel:120 min" # one data row
 ```
 
-On Linux CI, `QT_QPA_PLATFORM=offscreen` is set because some tests link QtGui.
+CTest sets `QT_QPA_PLATFORM=offscreen` because the tests link QtGui.
 
 `tst_threads::outputDeviceWhileChangingSettings` needs an audio output device
 and skips itself when there is none (on Linux, `modprobe snd-dummy` provides
-one). Music-Noise needs the app's `noises.qrc` resource. It is not linked by
-default; add `CONFIG+=osm_music_noise` to the qmake call to include it.
+one). Music-Noise needs `audio/noises.qrc`, which is not linked (its licence
+is open question 5 in docs/PLAN.md); no test uses it.
 
 ## Layout
 
@@ -60,7 +68,7 @@ default; add `CONFIG+=osm_music_noise` to the qmake call to include it.
 | `tst_filtersource` | `source/filtersource`: every filter type and order against scipy (#124), finiteness, impulse response |
 | `tst_ppobands` | `chart/frequencybasedserieshelper`: points-per-octave band edges and bin counts (#134, see below) |
 | `tst_threads` | generator threading as the app uses it, for ThreadSanitizer |
-| `common/` | `common.pri` (shared qmake setup), `generator.pri`, `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h` |
+| `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h` |
 | `reference/` | `generate.py` and the JSON reference data it writes |
 
 ## Reference data
@@ -146,7 +154,7 @@ the same change as the fix.
 
 Also noticed, not tested:
 
-* `OpenSoundMeter.pro`: the Qt version guard `!isEqual(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 15)` is inverted. It errors on Qt 6.0–6.14 and accepts Qt 5.0–5.14.
+* `OpenSoundMeter.pro` (tests-ci; v2 builds with CMake): the Qt version guard `!isEqual(QT_MAJOR_VERSION, 5):lessThan(QT_MINOR_VERSION, 15)` is inverted. It errors on Qt 6.0–6.14 and accepts Qt 5.0–5.14.
 * `windowfunction.cpp:94` returns without a value on one path (GCC: `-Wreturn-type`).
 * The Exponential window's comment says −140 dB; its edge value is −60.8 dB.
 * K weighting is not implemented: `Weighting::operator()` passes K through unchanged, and K is hidden in the UI (`tst_weighting::kIsNotImplemented` skips).
@@ -180,13 +188,14 @@ shifts, misaligned or null access, out-of-range enums and so on).
 
 ```sh
 # Address + undefined behaviour sanitizers (whole suite)
-qmake CONFIG+="debug sanitizer sanitize_address sanitize_undefined" ../tests/tests.pro
-make -j4 && ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 make -k check
+cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAPP_SANITIZE="address;undefined" -DCMAKE_PREFIX_PATH=...
+cmake --build build-asan
+ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 ctest --test-dir build-asan --output-on-failure
 
 # Thread sanitizer (generator and audio-client threading)
-qmake CONFIG+="debug sanitizer sanitize_thread" ../tests/tests.pro
-make -j4 sub-tst_generators sub-tst_threads
-QT_NO_GLIB=1 TSAN_OPTIONS=ignore_noninstrumented_modules=1 make -C tst_threads check
+cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAPP_SANITIZE=thread -DCMAKE_PREFIX_PATH=...
+cmake --build build-tsan --target tst_generators tst_threads
+QT_NO_GLIB=1 TSAN_OPTIONS=ignore_noninstrumented_modules=1 build-tsan/tests/tst_threads
 ```
 
 UBSan reports are fatal (`-fno-sanitize-recover=undefined`).

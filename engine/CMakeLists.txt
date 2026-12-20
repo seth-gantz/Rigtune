@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The measurement engine (docs/ARCHITECTURE.md §1-2).
+#
+#   engine_core   everything but the audio client: math, sources, generator...
+#   engine_audio  audio::Client and the platform backends
+#   engine        both, for anything that uses the engine with real audio
+#
+# engine_core and engine_audio are separate so that tools/offline-runner can
+# link its own audio::Client instead. They need each other (Measurement and
+# GeneratorThread call the client; the client uses the device and stream
+# types), so `engine` links them as one group.
+#
+# Not built yet, until their untangling commits (ARCHITECTURE.md §3):
+# generator/generator.cpp, source/targettrace.cpp, remote/server.cpp and
+# remote/remoteclient.cpp (QSettings through the app's Settings, T7;
+# QVariant::Type in the server, T15), and the rest of remote/ that only they
+# use. common/logger.cpp is the app's message handler (it writes to the
+# app's working folder); the engine keeps only log categories
+# (ARCHITECTURE.md §2).
+
+set(ENGINE_SOURCES
+    abstract/data.cpp
+    abstract/levelsdata.cpp
+    abstract/source.cpp
+
+    audio/deviceinfo.cpp
+    audio/format.cpp
+    audio/plugin.cpp
+    audio/stream.cpp
+
+    common/notifier.cpp
+    common/profiler.cpp
+    common/wavfile.cpp
+
+    generator/brownnoise.cpp
+    generator/burstnoise.cpp
+    generator/generatorthread.cpp
+    generator/mlsplus.cpp
+    generator/mnoise.cpp
+    generator/musicnoise.cpp
+    generator/outputdevice.cpp
+    generator/pinknoise.cpp
+    generator/sinburst.cpp
+    generator/sinnoise.cpp
+    generator/sinsweep.cpp
+    generator/wav.cpp
+    generator/whitenoise.cpp
+
+    math/averaging.cpp
+    math/bessellpf.h
+    math/bandpass.cpp
+    math/biquad.cpp
+    math/coherence.cpp
+    math/complex.cpp
+    math/deconvolution.cpp
+    math/equalloudnesscontour.cpp
+    math/fouriertransform.cpp
+    math/integration_tree.cpp
+    math/leq.cpp
+    math/lowpassfilter.cpp
+    math/meter.cpp
+    math/notch.cpp
+    math/weighting.cpp
+    math/windowfunction.cpp
+
+    meta/metabase.cpp
+    meta/metaequalizer.cpp
+    meta/metafilter.cpp
+    meta/metameasurement.cpp
+    meta/metastored.cpp
+    meta/metawindowing.cpp
+
+    remote/item.cpp
+    remote/items/groupitem.cpp
+    remote/items/measurementitem.cpp
+    remote/items/storeditem.cpp
+
+    shared/source_shared.cpp
+    shared/sourcelist_shared.cpp
+
+    source/equalizer.cpp
+    source/filtersource.cpp
+    source/group.cpp
+    source/inputdevice.cpp
+    source/measurement.cpp
+    source/sourcelist.cpp
+    source/sourcewindowing.cpp
+    source/standardline.cpp
+    source/stored.cpp
+    source/union.cpp
+)
+
+# SIMD: SSE on x86, NEON (header only, math/armmath.h) on ARM, as in
+# OpenSoundMeter.pro.
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|aarch64|ARM64)" AND NOT CMAKE_OSX_ARCHITECTURES MATCHES "arm64")
+    list(APPEND ENGINE_SOURCES math/ssemath.cpp)
+endif()
+
+add_library(engine_core STATIC ${ENGINE_SOURCES})
+
+# The inherited sources include each other by bare file name ("metabase.h",
+# "notifier.h") as well as by path from the engine root; keep both working.
+set(ENGINE_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/meta
+    ${CMAKE_CURRENT_SOURCE_DIR}/common
+    ${CMAKE_CURRENT_SOURCE_DIR}/generator
+    ${CMAKE_CURRENT_SOURCE_DIR}/remote
+    ${CMAKE_CURRENT_SOURCE_DIR}/source
+)
+target_include_directories(engine_core PUBLIC ${ENGINE_INCLUDE_DIRS})
+
+# Qt6::Qml only until T2 removes the QML macros from meta/ and source/.
+target_link_libraries(engine_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml)
+app_warnings(engine_core)
+
+
+# --- audio client and backends ---------------------------------------------
+
+add_library(engine_audio STATIC audio/client.cpp)
+target_include_directories(engine_audio PUBLIC ${ENGINE_INCLUDE_DIRS})
+target_link_libraries(engine_audio PUBLIC Qt6::Core Qt6::Gui)
+app_warnings(engine_audio)
+
+if(APPLE)
+    target_sources(engine_audio PRIVATE audio/plugins/coreaudio.cpp)
+    target_link_libraries(engine_audio PUBLIC "-framework CoreAudio" "-framework AudioToolbox")
+elseif(WIN32)
+    target_sources(engine_audio PRIVATE audio/plugins/wasapi.cpp)
+    target_link_libraries(engine_audio PUBLIC ole32)
+    if(APP_ENABLE_ASIO)
+        # Steinberg ASIO SDK 2.3.5 under its GPLv3 option, unchanged files in
+        # third_party/asiosdk (ARCHITECTURE.md §8). The SDK includes its own
+        # headers relative to its root ("host/asiodrivers.h") and to each
+        # folder ("asio.h"), so all of them go on the include path.
+        set(ASIOSDK ${PROJECT_SOURCE_DIR}/third_party/asiosdk)
+        target_sources(engine_audio PRIVATE
+            audio/plugins/asioplugin.cpp
+            ${ASIOSDK}/common/asio.cpp
+            ${ASIOSDK}/host/asiodrivers.cpp
+            ${ASIOSDK}/host/pc/asiolist.cpp)
+        target_include_directories(engine_audio PRIVATE
+            ${ASIOSDK} ${ASIOSDK}/common ${ASIOSDK}/host ${ASIOSDK}/host/pc)
+        target_compile_definitions(engine_audio PUBLIC USE_ASIO)
+        target_link_libraries(engine_audio PUBLIC advapi32)
+    endif()
+elseif(UNIX)
+    find_package(ALSA REQUIRED)
+    target_sources(engine_audio PRIVATE audio/plugins/alsa.cpp)
+    target_link_libraries(engine_audio PUBLIC ALSA::ALSA)
+endif()
+
+
+# --- the engine as a whole ---------------------------------------------------
+
+add_library(engine INTERFACE)
+add_library(engine::engine ALIAS engine)
+target_link_libraries(engine INTERFACE "$<LINK_GROUP:RESCAN,engine_core,engine_audio>")

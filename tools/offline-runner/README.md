@@ -45,6 +45,21 @@ make -j4
 also writes every array, in full, to `<dir>/<case>.f32` (69 MB for all cases);
 the run's JSON gives each array's offset.
 
+## Qt 6 build
+
+Part of the CMake build (target `offline-runner`):
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/path/to/Qt/6.12.1/<platform>
+cmake --build build --target offline-runner
+build/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
+    --signals /tmp/signals --out /tmp/qt6.json --dump /tmp/qt6-dump
+```
+
+The Qt 5 project also builds v2's layout (`OSM_ROOT` pointing at a v2
+checkout), but only up to the commit before the CMake port: from there the
+engine uses Qt 6-only API (`Q_MOC_INCLUDE`).
+
 ## Comparing
 
 ```sh

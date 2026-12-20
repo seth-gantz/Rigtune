@@ -81,14 +81,18 @@ QJsonObject Item::metaJsonObject(QString propertyName) const
             continue;
         }
 
-        switch (static_cast<int>(property.type())) {
+        // QMetaProperty::type() is deprecated in Qt 6. This is what it
+        // returned: the type id, or UserType for every user type (Q_ENUM
+        // enums included).
+        const int typeId = property.metaType().id();
+        switch (typeId >= QMetaType::User ? static_cast<int>(QMetaType::User) : typeId) {
 
-        case QVariant::Type::Bool:
+        case QMetaType::Bool:
             object[property.name()]  = property.read(this).toBool();
             break;
 
-        case QVariant::Type::UInt:
-        case QVariant::Type::Int:
+        case QMetaType::UInt:
+        case QMetaType::Int:
         case QMetaType::Long:
             object[property.name()]  = property.read(this).toInt();
             break;
@@ -97,15 +101,15 @@ QJsonObject Item::metaJsonObject(QString propertyName) const
             object[property.name()]  = property.read(this).toFloat();
             break;
 
-        case QVariant::Type::Double:
+        case QMetaType::Double:
             object[property.name()]  = property.read(this).toDouble();
             break;
 
-        case QVariant::Type::String:
+        case QMetaType::QString:
             object[property.name()]  = property.read(this).toString();
             break;
 
-        case QVariant::Type::Color: {
+        case QMetaType::QColor: {
             QJsonObject color;
             color["red"]     = this->color().red();
             color["green"]   = this->color().green();
@@ -114,7 +118,7 @@ QJsonObject Item::metaJsonObject(QString propertyName) const
             object[property.name()]  = color;
             break;
         }
-        case QVariant::Type::UserType: {
+        case QMetaType::User: {
             object[property.name()] = property.read(this).toInt();
         }
         default:

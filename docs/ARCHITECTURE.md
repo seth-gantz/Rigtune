@@ -103,7 +103,7 @@ Each item says what is wrong, what the fix is, and which phase does it. "Phase" 
 | T23 | `src/audio/client.*` | Singleton (`QSharedPointer<Client> getInstance()`). | Owned by `engine::Context`. The plugin list and the device-change signals stay the same. | 1 |
 | T24 | `src/generator/generatorthread.*` | Singleton, used by `Measurement` for the loopback reference ("Loop" channel). | Owned by `engine::Context`, injected into Measurements. | 1 |
 | T25 | `src/audio/*` | The audio API has no way to choose a sample rate (it uses each device's default format) and no way to report the buffer size. The Setup assistant and status bar need both. | Add `Format Plugin::supportedSampleRates(id)`, `bool setSampleRate(id, rate)` and `Stream::bufferSize()`, implemented per backend (CoreAudio nominal rate, ASIO `ASIOSetSampleRate`, ALSA `set_rate_near`, WASAPI shared mode: report only, because the rate is the Windows mix format). Audio I/O, not measurement math. | 3 |
-| T26 | `OpenSoundMeter.pro` | One qmake project builds everything. It needs `quick`, `quickcontrols2`, `qml` for the engine sources, enables ASIO when `../asiosdk` exists, and runs `linuxdeployosm.sh` (AppImage) as a post-link step of every Linux release build. | CMake: `engine` (static library), `app`, `tests`, `tools/offline-runner`, and a `packaging` stage that only CI runs (PLAN Phase 5). | 1 |
+| T26 | `OpenSoundMeter.pro` | One qmake project builds everything. It needs `quick`, `quickcontrols2`, `qml` for the engine sources, enables ASIO when `../asiosdk` exists, and runs `linuxdeployosm.sh` (AppImage) as a post-link step of every Linux release build. | CMake: `engine` (static library), `app`, `tests`, `tools/offline-runner`, and a `packaging` stage that only CI runs (PLAN Phase 5). *Engine, tests and runner done; qmake projects removed (they remain on `tests-ci`).* | 1 |
 | T27 | `src/source/measurement.cpp`, `stored.cpp`, `src/math/meter.cpp` | User-facing labels are compiled into the engine ("Measurement" default name, meter time names "Fast"/"Slow", Leq names "  1 min", window names). | Stay for `.osm` compatibility where they are saved (names, mode strings). New display text comes from view models. | 3 |
 
 Not a tangle, but the ports have to handle it:
@@ -235,7 +235,7 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 
 * **CMake ≥ 3.24 and Qt 6.12** (Core, Gui, Network, Quick, QuickControls2, Qml, QuickDialogs2, Test). C++17 everywhere; C++20 is allowed in the app if Qt 6.12's minimum toolchains accept it (check in Phase 1).
 * **Targets:**
-  * `engine`: a static library;
+  * `engine`: the engine as a whole. It is the static libraries `engine_core` (everything but the audio client) and `engine_audio` (`audio::Client` and the platform backends), linked as one group because they call each other. The offline runner links `engine_core` with its own fake client;
   * `app`: the executable, with `qt_add_qml_module` for `app/ui` and QML ahead-of-time compilation (`qmlcachegen`) for the startup target;
   * `offline-runner`: a CLI that feeds WAV files through a Measurement (Phase 1);
   * one test executable per area, as today, run by `ctest`.

@@ -29,6 +29,8 @@ class SourceList : public std::shared_ptr<::SourceList>
 {
     Q_GADGET
     Q_PROPERTY(::SourceList *data READ get CONSTANT)
+    // Qt 6's moc needs the complete type of a pointer property.
+    Q_MOC_INCLUDE("source/sourcelist.h")
 
 public:
     SourceList(std::shared_ptr<::SourceList> ptr = nullptr);

@@ -12,7 +12,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 | Phase | Content | State |
 |---|---|---|
 | 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
-| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 6.12.1 installed; Qt 5 reference captured (§1.2) |
+| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 5 reference captured (§1.2); engine moved and building with CMake and Qt 6.12, tests 418/33/2, parity bit-identical (§1.3 steps 1, 2, 4, 5) |
 | 2 | Chart components and a test page | Not started |
 | 3 | App shell, Setup assistant, main workspace | Not started |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
@@ -100,11 +100,13 @@ This happens before any engine code changes, so the reference is the code as it 
 
 ### 1.3 Restructure and port
 
-1. Add the CMake skeleton (ARCHITECTURE.md §7): `engine` as a static library, the tests via CTest, and `offline-runner`. The CMake build uses the same optimisation flags as qmake (`-O2`, no fast-math, the same floating-point contraction setting), so results can be compared exactly.
+*Progress: steps 1, 2, 4 and 5 done (commits "engine: move…", "build: CMake…"). The Qt 6 API changes so far: `QList` iterators are no longer pointers (`group.cpp`); a pointer property needs its complete type in moc (`Q_MOC_INCLUDE`, `sourcelist_shared.h`); `QMetaProperty::type()` and `QByteArray::count()` are deprecated (`remote/item.cpp`, `wavfile.cpp`). The calibration loader's `QTextStream` now reads UTF-8 on every platform instead of the locale's encoding; calibration files are ASCII numbers, so nothing changes.*
+
+1. Add the CMake skeleton (ARCHITECTURE.md §7): `engine` as a static library, the tests via CTest, and `offline-runner`. The CMake build uses the same optimisation flags as qmake (`-O2`, no fast-math, the same floating-point contraction setting), so results can be compared exactly. It also keeps qmake's defines where the engine depends on them: `WIN64` on x64 MSVC (the #138 NaN checks) and `NDEBUG` in MSVC release builds.
 2. `git mv` the engine sources from `src/` into `engine/` (ARCHITECTURE.md §2), in a commit of their own.
 3. Untangle, one commit each: T2, T3 (engine side), T6, T7, T15, T19, T20 (engine side), T21–T24 and T26 (ARCHITECTURE.md §3).
 4. Port Qt 5 APIs that Qt 6 removed. Examples: the `QVariant::Type` switch in the remote server becomes `QMetaType::Type`, and `QRegExp` becomes `QRegularExpression`. The full list is recorded as it is found. Each change is mechanical, with no math involved.
-5. Port the 12 test executables from qmake to CMake without touching test code, tolerances or reference data. Only the build files change.
+5. Port the 12 test executables from qmake to CMake without touching test code, tolerances or reference data. Only the build files change. *Each test now links the engine library instead of compiling a hand-picked file list; same objects, same flags.*
 6. Add the remote-API snapshot test (T15): it lists the published properties per class and compares with a committed file.
 7. Build the ASIO plugin on Windows from `third_party/asiosdk/` (SDK root on the include path, ARCHITECTURE.md §8). CI checks `sha256sum -c third_party/asiosdk/SHA256SUMS`, so the files stay unchanged.
 8. Add a dependency check: the `engine` target must link only Qt6::Core, Qt6::Gui and Qt6::Network, checked in CMake and in CI.

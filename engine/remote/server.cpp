@@ -20,6 +20,7 @@
 #include "meta/metabase.h"
 #include "remote/server.h"
 #include "remote/item.h"
+#include "remote/apiproperty.h"
 
 namespace remote {
 
@@ -48,10 +49,9 @@ Server::Server(std::shared_ptr<Generator> generator, QObject *parent) : QObject(
     for (int i = 0 ; i < m_generator->metaObject()->propertyCount(); ++i) {
         auto property = m_generator->metaObject()->property(i);
         auto signal = property.notifySignal();
-        auto revision = property.revision();
         auto normalizedSignature = QMetaObject::normalizedSignature("sendGeneratorNotify()");
         auto slotId = metaObject()->indexOfMethod(normalizedSignature);
-        if (signal.isValid() && revision != NO_API_REVISION) {
+        if (signal.isValid() && isApiProperty(property)) {
             connect(m_generator.get(), signal, this, metaObject()->method(slotId));
         }
     }
@@ -94,10 +94,9 @@ void Server::connectSourceList(SourceList *list, const Shared::Source &group)
         for (int i = 0 ; i < source->metaObject()->propertyCount(); ++i) {
             auto property = source->metaObject()->property(i);
             auto signal = property.notifySignal();
-            auto revision = property.revision();
             auto normalizedSignature = QMetaObject::normalizedSignature("sendSouceNotify()");
             auto slotId = metaObject()->indexOfMethod(normalizedSignature);
-            if (signal.isValid() && revision != NO_API_REVISION) {
+            if (signal.isValid() && isApiProperty(property)) {
                 connect(source.get(), signal, this, metaObject()->method(slotId));
             }
         }
@@ -248,14 +247,14 @@ QByteArray Server::tcpCallback([[maybe_unused]] const QHostAddress &&address, co
         for (int i = 0 ; i < targetQObject->metaObject()->propertyCount(); ++i) {
             auto property = targetQObject->metaObject()->property(i);
 
-            switch (static_cast<int>(property.type())) {
+            switch (propertyTypeId(property)) {
 
-            case QVariant::Type::Bool:
+            case QMetaType::Bool:
                 object[property.name()]  = property.read(targetQObject).toBool();
                 break;
 
-            case QVariant::Type::UInt:
-            case QVariant::Type::Int:
+            case QMetaType::UInt:
+            case QMetaType::Int:
             case QMetaType::Long:
                 object[property.name()]  = property.read(targetQObject).toInt();
                 break;
@@ -264,15 +263,15 @@ QByteArray Server::tcpCallback([[maybe_unused]] const QHostAddress &&address, co
                 object[property.name()]  = property.read(targetQObject).toFloat();
                 break;
 
-            case QVariant::Type::Double:
+            case QMetaType::Double:
                 object[property.name()]  = property.read(targetQObject).toDouble();
                 break;
 
-            case QVariant::Type::String:
+            case QMetaType::QString:
                 object[property.name()]  = property.read(targetQObject).toString();
                 break;
 
-            case QVariant::Type::Color: {
+            case QMetaType::QColor: {
                 QJsonObject color;
                 if (source) {
                     color["red"]     = source->color().red();
@@ -283,7 +282,7 @@ QByteArray Server::tcpCallback([[maybe_unused]] const QHostAddress &&address, co
                 object[property.name()]  = color;
                 break;
             }
-            case QVariant::Type::UserType: {
+            case QMetaType::User: {
                 object[property.name()] = property.read(targetQObject).toInt();
             }
             default:
@@ -331,28 +330,28 @@ QByteArray Server::tcpCallback([[maybe_unused]] const QHostAddress &&address, co
             }
             auto property = metaObject->property(index);
 
-            switch (static_cast<int>(property.type())) {
-            case QVariant::Type::Bool:
+            switch (propertyTypeId(property)) {
+            case QMetaType::Bool:
                 property.write(targetQObject, itemData[field].toBool());
                 break;
 
-            case QVariant::Type::UInt:
-            case QVariant::Type::Int:
+            case QMetaType::UInt:
+            case QMetaType::Int:
             case QMetaType::Long:
                 property.write(targetQObject, itemData[field].toInt());
                 break;
 
 
             case QMetaType::Float:
-            case QVariant::Type::Double:
+            case QMetaType::Double:
                 property.write(targetQObject, itemData[field].toDouble());
                 break;
 
-            case QVariant::Type::String:
+            case QMetaType::QString:
                 property.write(targetQObject, itemData[field].toString());
                 break;
 
-            case QVariant::Type::Color: {
+            case QMetaType::QColor: {
                 auto colorObject = itemData[field].toObject();
                 QColor color(
                     colorObject["red"  ].toInt(0),
@@ -362,7 +361,7 @@ QByteArray Server::tcpCallback([[maybe_unused]] const QHostAddress &&address, co
                 property.write(targetQObject, color);
                 break;
             }
-            case QVariant::Type::UserType:
+            case QMetaType::User:
                 property.write(targetQObject, itemData[field].toInt());
                 break;
             default:

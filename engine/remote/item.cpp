@@ -16,7 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "item.h"
-#include "propertytype.h"
+#include "apiproperty.h"
 #include <QJsonArray>
 #include <QMetaProperty>
 

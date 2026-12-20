@@ -12,7 +12,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 | Phase | Content | State |
 |---|---|---|
 | 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
-| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 5 reference captured (§1.2); engine moved and building with CMake and Qt 6.12, tests 418/33/2, parity bit-identical (§1.3 steps 1, 2, 4, 5) |
+| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 5 reference captured (§1.2); engine moved and building with CMake and Qt 6.12, tests 423/33/2 (tests-ci's 418 plus `tst_remoteapi`), parity bit-identical; T2, T6 (part), T7, T15, T21 untangled (§1.3 steps 1, 2, 4, 5, 6) |
 | 2 | Chart components and a test page | Not started |
 | 3 | App shell, Setup assistant, main workspace | Not started |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
@@ -100,7 +100,7 @@ This happens before any engine code changes, so the reference is the code as it 
 
 ### 1.3 Restructure and port
 
-*Progress: steps 1, 2, 4 and 5 done (commits "engine: move…", "build: CMake…"). The Qt 6 API changes so far: `QList` iterators are no longer pointers (`group.cpp`); a pointer property needs its complete type in moc (`Q_MOC_INCLUDE`, `sourcelist_shared.h`); `QMetaProperty::type()` and `QByteArray::count()` are deprecated (`remote/item.cpp`, `wavfile.cpp`). The calibration loader's `QTextStream` now reads UTF-8 on every platform instead of the locale's encoding; calibration files are ASCII numbers, so nothing changes.*
+*Progress: steps 1, 2, 4 and 5 done (commits "engine: move…", "build: CMake…"). The Qt 6 API changes so far: `QList` iterators are no longer pointers (`group.cpp`); a pointer property needs its complete type in moc (`Q_MOC_INCLUDE`, `sourcelist_shared.h`); `QMetaProperty::type()` and `QByteArray::count()` are deprecated (`remote/`, `wavfile.cpp`); `QByteArray::data_ptr()` changed and `QUuid`'s string constructor is explicit (`remote/`). Qt 6 moc stores `REVISION 1` as `0xFF01`, which would have published the properties marked `NO_API_REVISION` (`remote::isApiProperty()`, tested by `tst_remoteapi`). CMake's AUTOMOC compiles all moc files in one unit, so a stale forward declaration in `server.h` broke `moc_group.cpp`; it is removed. The calibration loader's `QTextStream` now reads UTF-8 on every platform instead of the locale's encoding; calibration files are ASCII numbers, so nothing changes.*
 
 1. Add the CMake skeleton (ARCHITECTURE.md §7): `engine` as a static library, the tests via CTest, and `offline-runner`. The CMake build uses the same optimisation flags as qmake (`-O2`, no fast-math, the same floating-point contraction setting), so results can be compared exactly. It also keeps qmake's defines where the engine depends on them: `WIN64` on x64 MSVC (the #138 NaN checks) and `NDEBUG` in MSVC release builds.
 2. `git mv` the engine sources from `src/` into `engine/` (ARCHITECTURE.md §2), in a commit of their own.
@@ -128,7 +128,7 @@ This happens before any engine code changes, so the reference is the code as it 
 
 ### 1.6 Acceptance
 
-* `ctest` passes locally on Linux and in CI on all three platforms, with exactly the tests-ci counts: **418 pass, 33 expected failures, 2 skips**. If open question 1 is answered "merge first", the counts are fixes' 418 pass, 0 expected failures, 2 skips.
+* `ctest` passes locally on Linux and in CI on all three platforms, with exactly the tests-ci counts: **418 pass, 33 expected failures, 2 skips**, plus the 5 passes of the new `tst_remoteapi` (423 in all). After `fixes` is merged: 423 pass, 0 expected failures, 2 skips.
 * **Parity on Linux x86-64 with GCC 13:** the Qt 6 engine's output is **bit-identical** to the Qt 5 reference for every recording and every setting.
 * **Parity on macOS and Windows** (different compilers, and arm64 on Apple Silicon, where the compiler may fuse multiply-adds): differences are reported per quantity. They must be within the tolerances already justified in the tests-ci suite for the same quantity. Any difference outside them is investigated and explained before acceptance, and no tolerance is loosened to pass.
 * The engine has no Qt Quick or QML dependency (the check from 1.3 step 8).

@@ -11,9 +11,8 @@
 # GeneratorThread call the client; the client uses the device and stream
 # types), so `engine` links them as one group.
 #
-# Not built yet: remote/server.cpp, until T15 ports its QVariant::Type switch.
-# common/logger.cpp is the app's message handler (it writes to the app's
-# working folder); the engine keeps only log categories
+# Not built: common/logger.cpp is the app's message handler (it writes to
+# the app's working folder); the engine keeps only log categories
 # (ARCHITECTURE.md §2).
 
 set(ENGINE_SOURCES
@@ -71,12 +70,13 @@ set(ENGINE_SOURCES
 
     remote/generatorremote.cpp
     remote/item.cpp
-    remote/propertytype.h
+    remote/apiproperty.h
     remote/items/groupitem.cpp
     remote/items/measurementitem.cpp
     remote/items/storeditem.cpp
     remote/network.cpp
     remote/remoteclient.cpp
+    remote/server.cpp
     remote/tcpreciever.cpp
 
     shared/source_shared.cpp

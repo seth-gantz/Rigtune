@@ -42,3 +42,8 @@ app_add_test(tst_threads)
 # moves it into the engine; this test compiles it directly, as on tests-ci.
 app_add_test(tst_ppobands ${PROJECT_SOURCE_DIR}/src/chart/frequencybasedserieshelper.cpp)
 target_include_directories(tst_ppobands PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/chart)
+
+# The remote protocol's properties against a committed list (ARCHITECTURE T15).
+app_add_test(tst_remoteapi)
+target_compile_definitions(tst_remoteapi PRIVATE
+    REMOTEAPI_SNAPSHOT="${CMAKE_CURRENT_SOURCE_DIR}/tst_remoteapi/remoteapi.txt")

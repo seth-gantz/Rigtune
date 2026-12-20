@@ -18,7 +18,7 @@
 #include "remoteclient.h"
 #include "sourcelist.h"
 #include "item.h"
-#include "propertytype.h"
+#include "apiproperty.h"
 #include "remote/items/storeditem.h"
 #include "remote/items/measurementitem.h"
 #include "remote/items/groupitem.h"

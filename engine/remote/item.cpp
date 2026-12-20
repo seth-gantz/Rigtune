@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "item.h"
+#include "propertytype.h"
 #include <QJsonArray>
 #include <QMetaProperty>
 
@@ -81,11 +82,7 @@ QJsonObject Item::metaJsonObject(QString propertyName) const
             continue;
         }
 
-        // QMetaProperty::type() is deprecated in Qt 6. This is what it
-        // returned: the type id, or UserType for every user type (Q_ENUM
-        // enums included).
-        const int typeId = property.metaType().id();
-        switch (typeId >= QMetaType::User ? static_cast<int>(QMetaType::User) : typeId) {
+        switch (propertyTypeId(property)) {
 
         case QMetaType::Bool:
             object[property.name()]  = property.read(this).toBool();

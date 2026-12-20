@@ -21,10 +21,10 @@
 #include <QObject>
 #include <QDebug>
 #include <QUuid>
+#include <QVariant>
 
 #include "generatorthread.h"
 #include "sinsweep.h"
-#include "common/settings.h"
 #include "audio/deviceinfo.h"
 
 class Generator : public QObject
@@ -57,12 +57,10 @@ class Generator : public QObject
 
 private:
     GeneratorThread m_thread;
-    Settings *m_settings;
 
-    void loadSettings();
 
 public:
-    explicit Generator(Settings *settings, QObject *parent = nullptr);
+    explicit Generator(QObject *parent = nullptr);
     ~Generator();
 
     bool getEnabled() const

@@ -44,12 +44,11 @@ const QList<std::pair<QString, std::vector<QPointF>>> TargetTrace::m_presets = {
     },
 };
 
-TargetTrace::TargetTrace(Settings *settings, QObject *parent) : QObject(parent),
-    m_points{ m_presets[0].second }, m_settings(settings), m_preset(0)
+TargetTrace::TargetTrace(QObject *parent) : QObject(parent),
+    m_points{ m_presets[0].second }, m_preset(0)
 {
     Q_ASSERT(!m_instance);
 
-    loadSettings();
     m_instance = this;
 }
 
@@ -146,44 +145,6 @@ void TargetTrace::setShow(bool show)
     if (m_show != show) {
         m_show = show;
         emit showChanged(m_show);
-    }
-}
-
-void TargetTrace::loadSettings()
-{
-    if (m_settings) {
-        setWidth(m_settings->reactValue<TargetTrace, qreal>(
-                     "width", this, &TargetTrace::widthChanged, width()
-                 ).toFloat());
-
-        setShow(m_settings->reactValue<TargetTrace, bool>(
-                    "show", this, &TargetTrace::showChanged, show()
-                ).toBool());
-
-        setActive(m_settings->reactValue<TargetTrace, bool>(
-                      "active", this, &TargetTrace::activeChanged, active()
-                  ).toBool());
-
-        setColor(m_settings->reactValue<TargetTrace, QColor>(
-                     "color", this, &TargetTrace::colorChanged, color()
-                 ).value<QColor>());
-
-        setPreset(m_settings->reactValue<TargetTrace, unsigned>(
-                      "preset", this, &TargetTrace::presetChanged, preset()
-                  ).toUInt());
-
-        for (size_t i = 0; i < m_points.size(); ++i) {
-            setFrequency(i, m_settings->value(QString("frequency") + QString::number(i), frequency(i)).toFloat());
-            setGain(i, m_settings->value(QString("gain") + QString::number(i), gain(i)).toFloat());
-        }
-
-        connect(this, &TargetTrace::changed, this, [this]() {
-            for (size_t i = 0; i < m_points.size(); ++i) {
-                m_settings->setValue(QString("frequency") + QString::number(i), frequency(i));
-                m_settings->setValue(QString("gain") + QString::number(i),   gain(i));
-            }
-        });
-
     }
 }
 

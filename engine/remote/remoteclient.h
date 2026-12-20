@@ -21,7 +21,6 @@
 #include <QObject>
 #include <QList>
 #include "network.h"
-#include "settings.h"
 #include "remote/generatorremote.h"
 
 class SourceList;
@@ -41,7 +40,7 @@ class Client : public QObject
     const static int TIMER_INTERVAL = 250;
 
 public:
-    explicit Client(Settings *settings, QObject *parent = nullptr);
+    explicit Client(QObject *parent = nullptr);
     ~Client();
     void setSourceList(const std::shared_ptr<SourceList> &list);
 
@@ -92,7 +91,6 @@ private:
                        Network::errorCallback errorCallback = 0, QJsonObject itemData = {});
 
     Network m_network;
-    Settings *m_settings;
     QThread m_thread;
     QTimer m_timer;
     std::shared_ptr<SourceList> m_sourceList;

@@ -121,10 +121,10 @@ void Network::newTCPConnection()
             auto header = TCPReciever::makeHeader(answer);
             clientConnection->write(header.data(), header.size());
 
-            auto data_ptr = answer.data_ptr()->data();
-            int sent = 0, len;
+            auto data_ptr = answer.constData();
+            qsizetype sent = 0, len;
             while (sent < answer.size() && clientConnection->isWritable()) {
-                len = std::min(answer.size() - sent, 32767);
+                len = std::min<qsizetype>(answer.size() - sent, 32767);
                 clientConnection->write(data_ptr + sent, len);
                 sent += len;
             }

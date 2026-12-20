@@ -910,6 +910,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D19 | No automatic detection of which input is the mic or the loopback; live meters plus "tap the mic" | Generating probe signals per output to auto-detect wiring |
 | D20 | SPL panel follows the selected live measurement; one source at a time | Per-tile source selection |
 | D21 | The ASIO logo and attribution appear only in builds that include ASIO (Windows): in About and next to the driver controls | Showing them on every platform |
+| D22 | The remote protocol's `version` field carries the project version from CMake (`APP_GIT_VERSION` = `PROJECT_VERSION`). OSM sent `git describe --tags`; nothing in this code reads the field | Running `git describe` at configure time, with a fallback for builds outside git |
 
 ---
 

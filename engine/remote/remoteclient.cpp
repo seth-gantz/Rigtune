@@ -18,15 +18,15 @@
 #include "remoteclient.h"
 #include "sourcelist.h"
 #include "item.h"
+#include "propertytype.h"
 #include "remote/items/storeditem.h"
 #include "remote/items/measurementitem.h"
 #include "remote/items/groupitem.h"
 
 namespace remote {
 
-Client::Client(Settings *settings, QObject *parent) : QObject(parent),
+Client::Client(QObject *parent) : QObject(parent),
     m_network(),
-    m_settings(settings),
     m_thread(), m_timer(),
     m_sourceList(nullptr), m_servers(), m_items(), m_onRequest(false), m_updateCounter(0), m_needUpdate()
 {
@@ -159,11 +159,11 @@ void Client::sendCommand(const std::shared_ptr<Item> &item, QString command, QVa
         QJsonObject object;
         object["name"] = command;
 
-        switch (arg.type()) {
-        case QVariant::Type::Invalid:
+        switch (arg.typeId()) {
+        case QMetaType::UnknownType:
             break;
         case QMetaType::Float:
-        case QVariant::Type::Double:
+        case QMetaType::Double:
             object["argType"] = "float";
             object["argValue"] = arg.toFloat();
             break;
@@ -309,7 +309,7 @@ void Client::processData(QHostAddress senderAddress, [[maybe_unused]] int sender
         if (message == "added" && !item) {
             auto data = document["data"].toObject();
             auto groupUuid = data["group"].toString();
-            item = addItem(serverId, sourceId, document["objectName"].toString(), host, groupUuid);
+            item = addItem(serverId, sourceId, document["objectName"].toString(), host, QUuid::fromString(groupUuid));
             requestChanged(item);
             requestUpdate(item);
         }
@@ -386,28 +386,28 @@ void Client::requestChanged(const std::shared_ptr<Item> &item)
             }
             auto property = metaObject->property(index);
 
-            switch (static_cast<int>(property.type())) {
-            case QVariant::Type::Bool:
+            switch (propertyTypeId(property)) {
+            case QMetaType::Bool:
                 property.write(item.get(), document[field].toBool());
                 break;
 
-            case QVariant::Type::UInt:
-            case QVariant::Type::Int:
+            case QMetaType::UInt:
+            case QMetaType::Int:
             case QMetaType::Long:
                 property.write(item.get(), document[field].toInt());
                 break;
 
 
             case QMetaType::Float:
-            case QVariant::Type::Double:
+            case QMetaType::Double:
                 property.write(item.get(), document[field].toDouble());
                 break;
 
-            case QVariant::Type::String:
+            case QMetaType::QString:
                 property.write(item.get(), document[field].toString());
                 break;
 
-            case QVariant::Type::Color: {
+            case QMetaType::QColor: {
                 auto colorObject = document[field].toObject();
                 QColor color(
                     colorObject["red"  ].toInt(0),
@@ -417,7 +417,7 @@ void Client::requestChanged(const std::shared_ptr<Item> &item)
                 property.write(item.get(), color);
                 break;
             }
-            case QVariant::Type::UserType: {
+            case QMetaType::User: {
                 property.write(item.get(), document[field].toInt());
                 break;
             }
@@ -450,28 +450,28 @@ void Client::requestGenearatorChanged(const SharedGeneratorRemote &genearator)
             }
             auto property = metaObject->property(index);
 
-            switch (static_cast<int>(property.type())) {
-            case QVariant::Type::Bool:
+            switch (propertyTypeId(property)) {
+            case QMetaType::Bool:
                 property.write(genearator.get(), document[field].toBool());
                 break;
 
-            case QVariant::Type::UInt:
-            case QVariant::Type::Int:
+            case QMetaType::UInt:
+            case QMetaType::Int:
             case QMetaType::Long:
                 property.write(genearator.get(), document[field].toInt());
                 break;
 
 
             case QMetaType::Float:
-            case QVariant::Type::Double:
+            case QMetaType::Double:
                 property.write(genearator.get(), document[field].toDouble());
                 break;
 
-            case QVariant::Type::String:
+            case QMetaType::QString:
                 property.write(genearator.get(), document[field].toString());
                 break;
 
-            case QVariant::Type::Color: {
+            case QMetaType::QColor: {
                 auto colorObject = document[field].toObject();
                 QColor color(
                     colorObject["red"  ].toInt(0),
@@ -481,7 +481,7 @@ void Client::requestGenearatorChanged(const SharedGeneratorRemote &genearator)
                 property.write(genearator.get(), color);
                 break;
             }
-            case QVariant::Type::UserType: {
+            case QMetaType::User: {
                 property.write(genearator.get(), document[field].toInt());
                 break;
             }

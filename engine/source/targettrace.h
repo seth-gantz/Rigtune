@@ -22,7 +22,7 @@
 #include <QObject>
 #include <QColor>
 #include <QPointF>
-#include "common/settings.h"
+#include <QVariant>
 
 class TargetTrace : public QObject
 {
@@ -37,7 +37,7 @@ class TargetTrace : public QObject
     Q_PROPERTY(unsigned preset READ preset WRITE setPreset NOTIFY presetChanged)
 
 public:
-    explicit TargetTrace(Settings *settings = nullptr, QObject *parent = nullptr);
+    explicit TargetTrace(QObject *parent = nullptr);
     static TargetTrace *getInstance();
 
     bool active() const;
@@ -83,7 +83,6 @@ signals:
     void presetChanged(unsigned);
 
 private:
-    void loadSettings();
 
     std::mutex m_mutex;
 
@@ -95,7 +94,6 @@ private:
     std::vector<QPointF>    m_points;
     unsigned m_preset;
 
-    Settings *m_settings = nullptr;
     static TargetTrace *m_instance;
 
 };

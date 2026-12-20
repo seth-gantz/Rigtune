@@ -11,12 +11,9 @@
 # GeneratorThread call the client; the client uses the device and stream
 # types), so `engine` links them as one group.
 #
-# Not built yet, until their untangling commits (ARCHITECTURE.md §3):
-# generator/generator.cpp, source/targettrace.cpp, remote/server.cpp and
-# remote/remoteclient.cpp (QSettings through the app's Settings, T7;
-# QVariant::Type in the server, T15), and the rest of remote/ that only they
-# use. common/logger.cpp is the app's message handler (it writes to the
-# app's working folder); the engine keeps only log categories
+# Not built yet: remote/server.cpp, until T15 ports its QVariant::Type switch.
+# common/logger.cpp is the app's message handler (it writes to the app's
+# working folder); the engine keeps only log categories
 # (ARCHITECTURE.md §2).
 
 set(ENGINE_SOURCES
@@ -35,6 +32,7 @@ set(ENGINE_SOURCES
 
     generator/brownnoise.cpp
     generator/burstnoise.cpp
+    generator/generator.cpp
     generator/generatorthread.cpp
     generator/mlsplus.cpp
     generator/mnoise.cpp
@@ -71,10 +69,15 @@ set(ENGINE_SOURCES
     meta/metastored.cpp
     meta/metawindowing.cpp
 
+    remote/generatorremote.cpp
     remote/item.cpp
+    remote/propertytype.h
     remote/items/groupitem.cpp
     remote/items/measurementitem.cpp
     remote/items/storeditem.cpp
+    remote/network.cpp
+    remote/remoteclient.cpp
+    remote/tcpreciever.cpp
 
     shared/source_shared.cpp
     shared/sourcelist_shared.cpp
@@ -88,6 +91,7 @@ set(ENGINE_SOURCES
     source/sourcewindowing.cpp
     source/standardline.cpp
     source/stored.cpp
+    source/targettrace.cpp
     source/union.cpp
 )
 
@@ -112,6 +116,10 @@ set(ENGINE_INCLUDE_DIRS
 target_include_directories(engine_core PUBLIC ${ENGINE_INCLUDE_DIRS})
 
 target_link_libraries(engine_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network)
+
+# The remote protocol reports the program's version in every message. OSM
+# used its latest git tag; this app reports its own version.
+target_compile_definitions(engine_core PRIVATE APP_GIT_VERSION="${PROJECT_VERSION}")
 app_warnings(engine_core)
 
 

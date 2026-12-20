@@ -17,8 +17,8 @@
  */
 #include "generator.h"
 
-Generator::Generator(Settings *settings, QObject *parent) : QObject(parent),
-    m_thread(parent), m_settings(settings), m_uuid(QUuid::createUuid())
+Generator::Generator(QObject *parent) : QObject(parent),
+    m_thread(parent), m_uuid(QUuid::createUuid())
 {
     QMetaObject::invokeMethod(&m_thread, "init", Qt::QueuedConnection);
 
@@ -56,8 +56,6 @@ Generator::Generator(Settings *settings, QObject *parent) : QObject(parent),
         emit channelsChanged(set);
         emit channelsChangedQList(channelsList);
     });
-
-    loadSettings();
 }
 Generator::~Generator()
 {
@@ -77,31 +75,6 @@ void Generator::setDeviceId(const audio::DeviceInfo::Id &deviceId)
         Qt::QueuedConnection,
         Q_ARG(audio::DeviceInfo::Id, deviceId)
     );
-}
-
-void Generator::loadSettings()
-{
-    if (m_settings) {
-        setType(m_settings->reactValue<GeneratorThread, int>(
-                    "type", &m_thread, &GeneratorThread::typeChanged, m_thread.type()).toInt());
-
-        setFrequency(m_settings->reactValue<GeneratorThread, int>(
-                         "frequency", &m_thread, &GeneratorThread::frequencyChanged, m_thread.frequency()).toInt());
-
-        setGain(m_settings->reactValue<GeneratorThread, float>(
-                    "gain", &m_thread, &GeneratorThread::gainChanged, m_thread.gain()).toFloat());
-
-        setDeviceId(m_settings->reactValue<GeneratorThread, audio::DeviceInfo::Id>(
-                        "deviceId", &m_thread, &GeneratorThread::deviceIdChanged, m_thread.deviceId()).toString());
-
-        setChannels(m_settings->reactValue<Generator, QList<QVariant>>(
-                        "channels", this, &Generator::channelsChangedQList, QList<QVariant>()).toList());
-
-        setEvenPolarity(m_settings->reactValue<GeneratorThread, bool>(
-                            "evenPolarity", &m_thread, &GeneratorThread::evenPolarityChanged, m_thread.evenPolarity()).toBool());
-
-        //@TODO: Add settings for SinSweep parameters
-    }
 }
 
 QSet<int> Generator::channels() const

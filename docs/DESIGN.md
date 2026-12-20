@@ -359,7 +359,7 @@ Which audio interface are you using?
 
   Use a saved setup  [— none — ▾]            (I/O presets, §13; picking one fills in every step)
 
-  Driver         [ASIO ▾]                     (Windows only: WASAPI · ASIO, if built with ASIO)
+  Driver         [ASIO ▾]  [ASIO Compatible logo]   (Windows only: WASAPI · ASIO®, if built with ASIO)
   Interface      [Scarlett 2i2 USB ▾]         2 inputs · 2 outputs
   Test signal to [Same interface ▾]           (or another output device)
   Sample rate    [48 kHz ▾]                   (the rates the device reports)
@@ -369,6 +369,7 @@ Which audio interface are you using?
 ```
 
 * The list fills in as devices are found and updates when a device is plugged in or removed.
+* **ASIO logo.** In builds with ASIO, the official ASIO Compatible logo sits next to the Driver choice. It uses the white artwork on the dark theme and the black-and-white artwork on the light theme, unaltered and at least 48 px tall. The Usage Guidelines ask for the logo in every dialog that enables or configures ASIO when the user turns it on manually (ARCHITECTURE.md §8).
 * Only devices with at least one input are listed for "Interface". "Measure only" does not ask for an output.
 * Sample-rate selection and buffer-size reporting need T25 (ARCHITECTURE.md). If a backend cannot set the rate (for example WASAPI in shared mode), the row shows the current rate read-only, with: "Windows sets this rate. Change it in Sound settings, or use ASIO."
 * Next is enabled once an interface is chosen.
@@ -775,7 +776,8 @@ There are three kinds of preset (#139). Each is a JSON file in the app's data fo
 
 * The attribution line is exactly "Based on Open Sound Meter by Pavel Smokotnin". The link opens the original project's repository in the browser.
 * [Source code] opens this fork's repository. The URL is decided when the fork is published (PLAN.md open questions).
-* Third-party notices list Qt (LGPL-3.0 / GPL-3.0), Lucide (ISC), the inferno colour map (CC0), the ASIO SDK if built with it (with the notice and logo terms its usage guidelines require, checked when the SDK is downloaded), and Music-Noise if included.
+* Third-party notices list Qt (LGPL-3.0 / GPL-3.0), Lucide (ISC), the inferno colour map (CC0), the ASIO SDK if built with it, and Music-Noise if included. For the ASIO SDK, the notices include its licence text and the BSD-style notice of its `host/` files.
+* **Builds with ASIO** (Windows) also show, below the licence line, the ASIO Compatible logo (theme-matched official artwork, unaltered) and the line "ASIO is a registered trademark of Steinberg Media Technologies GmbH." Builds without ASIO (macOS, Linux) show neither (D21).
 * No OSM logo, no "pay what you want" text, no App Store link or QR code (PARITY.md §6).
 
 ### 16.2 Calibrate SPL
@@ -799,7 +801,7 @@ One page with sections:
 * **Appearance:** theme; interface size 100/125/150/175/200% (needs a restart; §17.3).
 * **Units:** distance in metres or feet, defaulting to the system locale.
 * **Session:** autosave on/off; restore last session at start.
-* **Audio:** buffer and backend information.
+* **Audio:** buffer and backend information. On Windows builds with ASIO, the driver choice is here too, with the ASIO Compatible logo next to it (§6.1).
 * **Privacy:** "[APP NAME] does not connect to the internet". There is no update check in v1.
 
 ### 16.4 Unsaved changes
@@ -907,6 +909,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D18 | Setup level thresholds are fixed constants in one place (`SetupThresholds`), tuned in Phase 3 | User-configurable thresholds |
 | D19 | No automatic detection of which input is the mic or the loopback; live meters plus "tap the mic" | Generating probe signals per output to auto-detect wiring |
 | D20 | SPL panel follows the selected live measurement; one source at a time | Per-tile source selection |
+| D21 | The ASIO logo and attribution appear only in builds that include ASIO (Windows): in About and next to the driver controls | Showing them on every platform |
 
 ---
 

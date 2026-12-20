@@ -143,7 +143,7 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | iOS (file dialog plugin, AudioSession) | `src/filesystem`, `audiosession.mm` | dropped | Not a target of this app. |
 | Metal renderer | `src/chart/metal` | dropped | Replaced by scene-graph charts, which use Metal through Qt's graphics layer. |
 | OpenGL renderer | `src/chart/opengl` | dropped | Same. |
-| ASIO (only when the SDK sits next to the source) | `OpenSoundMeter.pro` | v1 | Built in CI with Steinberg's SDK under its GPLv3 option, after your approval. |
+| ASIO (only when the SDK sits next to the source) | `OpenSoundMeter.pro` | v1 | Built in CI with Steinberg's ASIO SDK 2.3.5 under its GPLv3 option, with the logo and attribution its Usage Guidelines ask for (ARCHITECTURE.md §8). |
 | PipeWire / JACK | — | v1.1 | ALSA meanwhile (works through PipeWire's ALSA layer). |
 | AppImage post-link step in every Linux release build | `linuxdeployosm.sh` | replaced | Packaging runs only in CI (PLAN Phase 5). |
 

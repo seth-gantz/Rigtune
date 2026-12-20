@@ -250,8 +250,33 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 |---|---|---|
 | macOS (universal) | CoreAudio (`src/audio/plugins/coreaudio.cpp`) | Kept. Needs the sample-rate and buffer-size additions (T25). |
 | Windows | WASAPI shared mode (`wasapi.cpp`) | Kept. In shared mode the sample rate is the Windows mix format; the app shows it and explains how to change it. |
-| Windows | ASIO (`asioplugin.cpp`, already in OSM, built only when `../asiosdk` exists) | Enabled with Steinberg's ASIO SDK under its GPLv3 licence option. **The SDK is not downloaded until you approve.** It will be vendored or fetched by CI with a pinned checksum, following the usage guidelines included with the SDK (PLAN.md, open question 6). |
+| Windows | ASIO (`asioplugin.cpp`, already in OSM, built only when `../asiosdk` exists) | Enabled with Steinberg's ASIO SDK **2.3.5**, used under its GPLv3 option. Downloaded with your approval on 2026-12-20 from `https://www.steinberg.net/asiosdk` (→ `download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip`, SHA-256 `ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6`). See "ASIO SDK" below. How CI gets the files is PLAN.md open question 6. |
 | Linux | ALSA (`alsa.cpp`) | Kept. PipeWire and JACK are v1.1. PipeWire's ALSA compatibility layer works meanwhile. |
+
+### ASIO SDK
+
+What the SDK 2.3.5 package says, read on 2026-12-20:
+
+* **Licence.** `LICENSE.txt` offers the SDK under the proprietary Steinberg ASIO License *or* under GPL version 3. We use the GPLv3 option, which needs no signed agreement. The proprietary option's restrictions (no redistribution of the SDK, a signed agreement before publishing) do not apply to the GPLv3 route.
+* **Licence per file.** Only these SDK files are compiled; they are the ones OSM's ASIO plugin already uses:
+
+| Files | Licence in the file |
+|---|---|
+| `common/asio.h`, `common/asio.cpp`, `common/asiosys.h`, `common/asiodrvr.h`, `common/iasiodrv.h` | "subject to the license terms in the LICENSE file": the dual licence, used under GPLv3 |
+| `host/asiodrivers.h`, `host/asiodrivers.cpp`, `host/ginclude.h`, `host/pc/asiolist.h`, `host/pc/asiolist.cpp` | Steinberg's BSD-3-clause-style licence (keep the copyright notice and disclaimer, including in binary documentation; no endorsement) |
+
+  Not used: the Microsoft COM sample helpers in `common/` (`combase.*`, `dllentry.cpp`, `wxdebug.h`; driver-side only), the sample driver and the sample host.
+* **Trademark.** Under GPLv3, using the "ASIO" name or logo is optional. If used, it must follow the *Steinberg ASIO Usage Guidelines* (version 2.3.5). Your brief says to follow them, so v1 does:
+  * The ASIO Compatible logo, from the SDK's artwork and unaltered, appears:
+    * in the About box of builds that include ASIO;
+    * next to every control that enables or configures ASIO (Setup step ①, Preferences ▸ Audio). The guidelines ask for this when ASIO is turned on manually rather than by default.
+  * The first use of "ASIO" in any product material is written "ASIO®".
+  * "ASIO is a registered trademark of Steinberg Media Technologies GmbH." appears in the credits (About ▸ Third-party notices) and in the documentation (README, release notes, any manual). Documentation and web pages that mention ASIO also show the logo, or the attribution where there is no room.
+  * "ASIO" is never part of the product name or logo.
+  * The details are in DESIGN.md §16.1 and §6.1, and PLAN.md Phase 5.
+* **Build.** SDK 2.3.5 includes its own headers by paths relative to the SDK root (`"host/asiodrivers.h"`, `"common/iasiodrv.h"`). The build therefore adds the SDK root to the include path. OSM's qmake setup, which adds only `common`, `host` and `host/pc`, would not compile against 2.3.5.
+  * The package also has a `CMakeLists.txt` (target `asiocommon`). We compile the ten files above ourselves instead, so only those files enter the build.
+  * Steinberg lists Windows 10 (x86, x86-64) and Windows 11 (x86-64, arm64) as supported.
 
 ## 9. Branding and licence
 
@@ -273,4 +298,5 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 | `fonts/osm.ttf` | A Fontello build; the source icon sets are not recorded, so the licence is unknown | Replace with a permissively licensed SVG icon set (DESIGN.md §10). |
 | `audio/Music-Noise_*.wav` | Not stated in the repository | Ask the upstream author, or leave Music-Noise out. |
 | `src/generator/mnoise.*`, `audio/m-noise_eula_b.pdf` | Meyer Sound M-Noise™ EULA. Compiled in OSM, but not offered in its generator list. | Leave out of the build. |
+| ASIO SDK 2.3.5 (Windows builds) | Used under its GPLv3 option; `host/` files under Steinberg's BSD-style licence | Attribution and logo as in "ASIO SDK" above. |
 | `docs/` (Jekyll site for opensoundmeter.com, with `CNAME`) | OSM website | Not part of the app. PLAN.md asks whether to move or remove it. |

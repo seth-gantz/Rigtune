@@ -500,6 +500,7 @@ The SPL panel appears in the RTA + SPL layout and can be added to Custom.
   * Numbers are 72 px at 100% scale, with tabular figures. The label above each number is 15 px.
   * The default tiles are LAeq 10 min, LA Fast, LCpeak (maximum since reset) and LCeq 10 min.
   * Clicking a tile opens a popover to change what it shows. The choices are exactly OSM's meter types: RMS level, Peak, Crest factor, THD+N, Leq (1, 5, 10, 15, 30, 60, 120 min), Gain, Delay and Time; weighting A, B, C or Z; and time Fast or Slow.
+  * "Maximum since reset" (peak hold) is available for RMS level, Peak, Crest factor, Leq and Gain (D25).
   * Fast and Slow are labelled "Fast (125 ms average)" and "Slow (1 s average)", because OSM's meters use rectangular averaging windows, not IEC 61672 exponential time weighting (ARCHITECTURE.md notes). The label must not imply a sound level meter class.
 * **Limit (optional, per tile).** When a level is above its limit, the tile shows an icon, the words "Over limit" and an amber border. This is OSM's "threshold".
 * **Source.** The panel follows the selected live measurement. Its header names it ("SPL — Main L"). Snapshots cannot be the source: they hold no level data.
@@ -913,6 +914,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D22 | The remote protocol's `version` field carries the project version from CMake (`APP_GIT_VERSION` = `PROJECT_VERSION`). OSM sent `git describe --tags`; nothing in this code reads the field | Running `git describe` at configure time, with a fallback for builds outside git |
 | D23 | The remote protocol keeps OSM's wire identifiers: `"api": "Open Sound Meter"` in server messages and the client's `"name"`, which the other side shows as the last connected client. They name the protocol, like the `.osm` format (D15), and keep v1.1's remote connection compatible with OSM 1.5 and its iOS companion. This app's interface shows the name only as what a connected OSM instance calls itself | Renaming them, which breaks compatibility |
 | D24 | `bandLevels()` (ARCHITECTURE T19) is written in Phase 2 with the charts that use it, after `fixes` is merged; Phase 1 only moves the banding into the engine | Writing it in Phase 1 with the #134 sum, then again with the mean |
+| D25 | Peak hold ("maximum since reset") is offered for the dB quantities only: RMS, Peak, Crest factor, Leq and Gain. OSM labels THD+N and Delay "max" under peak hold but never holds them (ARCHITECTURE T20) | Adding a hold for THD+N and Delay |
 
 ---
 

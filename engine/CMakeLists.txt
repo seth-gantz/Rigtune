@@ -20,6 +20,7 @@ set(ENGINE_SOURCES
     abstract/levelsdata.cpp
 
     analysis/bands.cpp
+    analysis/levels.cpp
     abstract/source.cpp
 
     audio/deviceinfo.cpp

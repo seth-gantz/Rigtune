@@ -38,6 +38,7 @@ app_add_test(tst_generators)
 app_add_test(tst_filtersource)
 app_add_test(tst_threads)
 app_add_test(tst_ppobands)
+app_add_test(tst_levels)
 
 # The remote protocol's properties against a committed list (ARCHITECTURE T15).
 app_add_test(tst_remoteapi)

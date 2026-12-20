@@ -28,8 +28,8 @@ ctest --test-dir build --output-on-failure
 
 CTest counts executables. The suite's own numbers are Qt Test's per-function
 totals; on `tests-ci` they are 418 pass, 33 expected failures (XFAIL),
-2 skips. `v2` adds `tst_remoteapi` (5 pass), so before `fixes` is merged it
-has 423 pass, 33 XFAIL, 2 skips:
+2 skips. `v2` adds `tst_remoteapi` (5 pass) and `tst_levels` (15 pass), so
+before `fixes` is merged it has 438 pass, 33 XFAIL, 2 skips:
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -71,6 +71,7 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_filtersource` | `source/filtersource`: every filter type and order against scipy (#124), finiteness, impulse response |
 | `tst_ppobands` | `chart/frequencybasedserieshelper` (`analysis/bands` on `v2`): points-per-octave band edges and bin counts (#134, see below) |
 | `tst_threads` | generator threading as the app uses it, for ThreadSanitizer |
+| `tst_levels` | `v2` only. `analysis/levels`: the SPL meter values (RMS, peak, crest, gain, THD+N, delay, Leq, peak hold) and which source level each reads (ARCHITECTURE T20) |
 | `tst_remoteapi` | `v2` only. `remote/`: every property of the classes the remote protocol sends or receives, with its JSON conversion and whether changes are published, against `remoteapi.txt` (ARCHITECTURE T15). `qt5/` builds the same test against `tests-ci`; both builds match the same file |
 | `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h` |
 | `reference/` | `generate.py` and the JSON reference data it writes |

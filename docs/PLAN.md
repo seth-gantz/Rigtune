@@ -12,7 +12,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 | Phase | Content | State |
 |---|---|---|
 | 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
-| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 5 reference captured (§1.2); engine moved and building with CMake and Qt 6.12, tests 423/33/2 (tests-ci's 418 plus `tst_remoteapi`), parity bit-identical; T2, T6 (part), T7, T15, T21 untangled (§1.3 steps 1, 2, 4, 5, 6) |
+| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 5 reference captured (§1.2); engine moved and building with CMake and Qt 6.12, tests 438/33/2 (tests-ci's 418 plus the new `tst_remoteapi` and `tst_levels`), parity bit-identical; T2, T6 (part), T7, T15, T19, T20, T21 untangled (§1.3 steps 1, 2, 4, 5, 6) |
 | 2 | Chart components and a test page | Not started |
 | 3 | App shell, Setup assistant, main workspace | Not started |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
@@ -128,7 +128,7 @@ This happens before any engine code changes, so the reference is the code as it 
 
 ### 1.6 Acceptance
 
-* `ctest` passes locally on Linux and in CI on all three platforms, with exactly the tests-ci counts: **418 pass, 33 expected failures, 2 skips**, plus the 5 passes of the new `tst_remoteapi` (423 in all). After `fixes` is merged: 423 pass, 0 expected failures, 2 skips.
+* `ctest` passes locally on Linux and in CI on all three platforms, with exactly the tests-ci counts: **418 pass, 33 expected failures, 2 skips**, plus the 20 passes of the new `tst_remoteapi` and `tst_levels` (438 in all). After `fixes` is merged: 438 pass, 0 expected failures, 2 skips.
 * **Parity on Linux x86-64 with GCC 13:** the Qt 6 engine's output is **bit-identical** to the Qt 5 reference for every recording and every setting.
 * **Parity on macOS and Windows** (different compilers, and arm64 on Apple Silicon, where the compiler may fuse multiply-adds): differences are reported per quantity. They must be within the tolerances already justified in the tests-ci suite for the same quantity. Any difference outside them is investigated and explained before acceptance, and no tolerance is loosened to pass.
 * The engine has no Qt Quick or QML dependency (the check from 1.3 step 8).

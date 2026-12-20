@@ -32,7 +32,9 @@ totals; on `tests-ci` they are 418 pass, 33 expected failures (XFAIL),
 2 skips. `v2` adds `tst_remoteapi` (5 pass), `tst_levels` (15 pass) and
 `tst_context` (9 pass). Since the `fixes` branch was merged it has 447 pass,
 no XFAIL and 2 skips (the 33 XFAIL lines were checks inside functions that
-passed, so the pass count did not change):
+passed, so the pass count did not change). Phase 2 adds `tst_bandlevels`
+(57 pass, 5 XFAIL for the open findings U14 and U15): 504 pass, 5 XFAIL,
+2 skips.
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -75,6 +77,7 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_ppobands` | `chart/frequencybasedserieshelper` (`analysis/bands` on `v2`): points-per-octave band edges and bin counts (#134, see below) |
 | `tst_threads` | generator threading as the app uses it, for ThreadSanitizer |
 | `tst_context` | `v2` only. `context/`: two engines share nothing, Measurements are made through their context (also when a session with groups is loaded), and messages from sources, groups and the generator reach the context once (ARCHITECTURE T6, T22–T24) |
+| `tst_bandlevels` | `v2` only. `analysis/bandlevels`: the value of each band for every plotted quantity, against the mean of the band's bins (exact), OSM's group-delay expression (exact), a flat spectrum at every smoothing (#134), a constant phase, a pure delay (U14), the first group-delay band (U15), and no allocation once warmed up (ARCHITECTURE T19) |
 | `tst_levels` | `v2` only. `analysis/levels`: the SPL meter values (RMS, peak, crest, gain, THD+N, delay, Leq, peak hold) and which source level each reads (ARCHITECTURE T20) |
 | `tst_remoteapi` | `v2` only. `remote/`: every property of the classes the remote protocol sends or receives, with its JSON conversion and whether changes are published, against `remoteapi.txt` (ARCHITECTURE T15). `qt5/` builds the same test against `tests-ci`; both builds match the same file |
 | `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h` |
@@ -128,10 +131,11 @@ happens, and only for the check that fails. When the bug is fixed the check
 reports `XPASS`, which Qt Test counts as a failure, so remove the marker in
 the same change as the fix.
 
-There are currently **no expected failures**. Every bug in the two tables
-below was fixed in its own commit ("Fix #138: ...", "Fix U1: ..."), which
-also removed its marker; the tests that exposed the bugs now guard against
-regressions. The tables describe each bug as it was before its fix.
+The only expected failures are those of the two open findings, U14 and U15
+(5 rows of `tst_bandlevels`). Every bug in the "fixed" tables below was fixed
+in its own commit ("Fix #138: ...", "Fix U1: ..."), which also removed its
+marker; the tests that exposed the bugs now guard against regressions. Those
+tables describe each bug as it was before its fix.
 
 To mark a new bug:
 
@@ -152,6 +156,17 @@ To mark a new bug:
 | #138 | `averaging.cpp` (2×), `deconvolution.cpp`, `measurement.cpp`: under `#ifdef WIN64`, NaN is tested with `x / 0.f != x` (true for NaN and every finite value) or `x / 0.f == x` (true only for ±inf) | `tst_averaging::nanIsSkippedOnAppend`, `nanLeavesWindowCleanly`; `tst_deconvolution::nanSampleIsReadAsZero` | Windows (MSVC x64) only. The `measurement.cpp` site is not covered (see "Not covered"). |
 | #124 | `Complex::operator/` and `/=` divide by `|c|²` in float, which overflows once `|c| > 1.8e19`. In `FilterSource`, a Butterworth high-pass at 40 Hz, order 7–10, gives NaN in the passband (order 10: from 3.4 kHz). A low-pass returns 0 below about −386 dB. | `tst_filtersource::responseMatchesScipy` and `magnitudeIsFinite`, rows `ButterworthHPF … 40 Hz n7..n10` | all |
 | #134 | The RTA and spectrum renderers summed the power of the bins in each points-per-octave band instead of averaging it. Since the fix a band shows the mean power of its bins: a flat spectrum reads the same at every PPO setting, but a pure tone reads 10·log10(bins in its band) lower than before and pink noise falls 3 dB per octave. | not testable here (see "Not covered") | all |
+
+### Untracked findings (open)
+
+Found in OSM's plot renderers (tests-ci `src/chart/opengl/` and `metal/`,
+which no test could reach), whose per-band expressions `bandLevels()` keeps
+unchanged. Each fix needs approval (CLAUDE.md rule 1).
+
+| ID | Finding | Where | Test |
+|---|---|---|---|
+| U14 | Group delay with smoothing on: each band divides the change of the band means of the unwrapped phase by the change of the bands' **last**-bin frequencies, but a band's mean phase follows its **mean** frequency. A pure delay reads wrong: in wide bands (high frequencies) low by about (1 + 1/r) / 2 for the band ratio r = 2^(1/ppo), so 1 ms reads 0.897 ms at 1/3 octave and 0.972 ms at 1/12 (FFT 16384, 48 kHz); where a band holds one or a few bins (low frequencies, and more of the range at fine smoothing) the two steps differ by whole bins, and 1 ms reads anywhere from 0.75 to 1.5 ms between 20 Hz and 20 kHz. Smoothing off (one bin per band) is exact. Proposed fix: divide by the change of the bands' mean bin frequencies. | `analysis/bandlevels.cpp`, `GroupDelay` (OSM: `GroupDelaySeriesRenderer`, both renderers) | `tst_bandlevels::pureDelayReadsAsItsGroupDelay`, rows 3, 12 and 48 ppo |
+| U15 | The first group-delay band reads its mean unwrapped phase over its last frequency, the phase delay modulo 2π, not the group delay. With an inverted polarity a pure 1 ms delay reads −41.7 ms there, and a 100 ms delay reads 14.7 ms (first bin, 11.7 Hz). The plot uses that band only as the first spline control point, so the curve's first drawn value is off by a sixth of that: with smoothing off below 20 Hz, at 1/3 octave from about 17 to 21 Hz. Proposed fix: the first band takes the second band's value. | as U14 | `tst_bandlevels::firstGroupDelayBandReadsItsGroupDelay` |
 
 ### Untracked findings (fixed)
 

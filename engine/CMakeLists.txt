@@ -19,6 +19,7 @@ set(ENGINE_SOURCES
     abstract/data.cpp
     abstract/levelsdata.cpp
 
+    analysis/bandlevels.cpp
     analysis/bands.cpp
     analysis/levels.cpp
     abstract/source.cpp

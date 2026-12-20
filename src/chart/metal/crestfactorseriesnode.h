@@ -19,7 +19,7 @@
 #define CHART_CRESTFACTORSERIESNODE_H
 
 #include "xyseriesnode.h"
-#include "../frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 #include "../crestfactorplot.h"
 
 namespace Chart {

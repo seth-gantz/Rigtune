@@ -19,7 +19,7 @@
 #define CHART_SPECTROGRAMSERIESNODE_H
 
 #include "xyseriesnode.h"
-#include "../frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 #include <QElapsedTimer>
 #include <deque>
 

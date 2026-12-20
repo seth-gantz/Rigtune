@@ -19,7 +19,7 @@
 #define CHART_MAGNITUDESERIESNODE_H
 
 #include "xyseriesnode.h"
-#include "../frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 #include "../magnitudeplot.h"
 
 namespace Chart {

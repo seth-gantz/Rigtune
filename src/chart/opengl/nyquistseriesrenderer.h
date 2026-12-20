@@ -19,7 +19,7 @@
 #define CHART_NYQUISTSERIESRENDERER_H
 
 #include "xyseriesrenderer.h"
-#include "../frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 
 namespace Chart {
 

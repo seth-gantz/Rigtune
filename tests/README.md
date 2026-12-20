@@ -13,8 +13,10 @@ need nothing beyond the Qt modules the engine already uses.
 
 On branch `v2` the engine files moved from `src/` to `engine/` (same paths
 below it, except that `inputdevice`, `sourcelist` and `targettrace` went to
-`engine/source/`). The file headers of the tests still name the `src/` paths
-of `tests-ci`: the test code is not edited during the port.
+`engine/source/`, and `chart/frequencybasedserieshelper` became
+`analysis/bands`). The file headers of the tests still name the `src/` paths
+of `tests-ci`: the test code is not edited during the port, apart from
+`tst_ppobands`' include line.
 
 ## Running
 
@@ -67,7 +69,7 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_meter` | `math/meter`, `leq`, `integration_tree`: mean square, peak, window shape, weighting, NaN, reset, Leq over every time window |
 | `tst_generators` | pink (−3 dB/octave), white (flat), sine, sine sweep (exponential, covers its range, restarts) |
 | `tst_filtersource` | `source/filtersource`: every filter type and order against scipy (#124), finiteness, impulse response |
-| `tst_ppobands` | `chart/frequencybasedserieshelper`: points-per-octave band edges and bin counts (#134, see below) |
+| `tst_ppobands` | `chart/frequencybasedserieshelper` (`analysis/bands` on `v2`): points-per-octave band edges and bin counts (#134, see below) |
 | `tst_threads` | generator threading as the app uses it, for ThreadSanitizer |
 | `tst_remoteapi` | `v2` only. `remote/`: every property of the classes the remote protocol sends or receives, with its JSON conversion and whether changes are published, against `remoteapi.txt` (ARCHITECTURE T15). `qt5/` builds the same test against `tests-ci`; both builds match the same file |
 | `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h` |

@@ -912,6 +912,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D21 | The ASIO logo and attribution appear only in builds that include ASIO (Windows): in About and next to the driver controls | Showing them on every platform |
 | D22 | The remote protocol's `version` field carries the project version from CMake (`APP_GIT_VERSION` = `PROJECT_VERSION`). OSM sent `git describe --tags`; nothing in this code reads the field | Running `git describe` at configure time, with a fallback for builds outside git |
 | D23 | The remote protocol keeps OSM's wire identifiers: `"api": "Open Sound Meter"` in server messages and the client's `"name"`, which the other side shows as the last connected client. They name the protocol, like the `.osm` format (D15), and keep v1.1's remote connection compatible with OSM 1.5 and its iOS companion. This app's interface shows the name only as what a connected OSM instance calls itself | Renaming them, which breaks compatibility |
+| D24 | `bandLevels()` (ARCHITECTURE T19) is written in Phase 2 with the charts that use it, after `fixes` is merged; Phase 1 only moves the banding into the engine | Writing it in Phase 1 with the #134 sum, then again with the mean |
 
 ---
 

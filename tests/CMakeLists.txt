@@ -37,11 +37,7 @@ app_add_test(tst_meter)
 app_add_test(tst_generators)
 app_add_test(tst_filtersource)
 app_add_test(tst_threads)
-
-# The band grouping still lives with the old charts (src/chart) until T19
-# moves it into the engine; this test compiles it directly, as on tests-ci.
-app_add_test(tst_ppobands ${PROJECT_SOURCE_DIR}/src/chart/frequencybasedserieshelper.cpp)
-target_include_directories(tst_ppobands PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/chart)
+app_add_test(tst_ppobands)
 
 # The remote protocol's properties against a committed list (ARCHITECTURE T15).
 app_add_test(tst_remoteapi)

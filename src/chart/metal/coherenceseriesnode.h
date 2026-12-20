@@ -19,7 +19,7 @@
 #define CHART_COHERENCESERIESNODE_H
 
 #include "xyseriesnode.h"
-#include "../frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 #include "../coherenceplot.h"
 
 namespace Chart {

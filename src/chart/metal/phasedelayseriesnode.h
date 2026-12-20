@@ -19,7 +19,7 @@
 #define CHART_PHASEDELAYSERIESNODE_H
 
 #include "xyseriesnode.h"
-#include "../frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 
 namespace Chart {
 

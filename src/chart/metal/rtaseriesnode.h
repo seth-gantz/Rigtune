@@ -20,7 +20,7 @@
 
 #include "seriesitem.h"
 #include "xyseriesnode.h"
-#include "../frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 #include "../rtaplot.h"
 
 namespace Chart {

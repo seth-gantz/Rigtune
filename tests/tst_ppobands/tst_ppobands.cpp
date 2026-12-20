@@ -25,7 +25,7 @@
 #include <QtTest>
 
 #include "testutil.h"
-#include "chart/frequencybasedserieshelper.h"
+#include "analysis/bands.h"
 
 namespace {
 

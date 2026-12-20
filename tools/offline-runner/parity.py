@@ -14,6 +14,14 @@
         Bit-exact comparison: every case, capture and array must hash the
         same. Prints the first differences.
 
+    parity.py report REFERENCE.json RUN.json [--markdown FILE]
+        Cross-platform comparison (macOS, Windows, other compilers), where
+        bit-identical results are not expected: per quantity, how far the
+        sampled values are from the reference. Fails only on structural
+        differences (a missing case, capture or array, another array size,
+        a run that was not repeatable). The numbers are judged against the
+        tests' tolerances by a person (docs/DESIGN.md D28).
+
     parity.py diff RUN_A.json DUMP_A RUN_B.json DUMP_B
         For two runs written with --dump: per array, the number of values
         that differ and the largest absolute difference.
@@ -168,6 +176,114 @@ def cmd_compare(args):
     print(f"bit-identical: {len(ref)} cases, {compared} arrays")
 
 
+def value(v):
+    return float(v)     # also "nan", "inf", "-inf"
+
+
+def same_f32(a, b):
+    if math.isnan(a) and math.isnan(b):
+        return True
+    return struct.pack("<f", a) == struct.pack("<f", b)
+
+
+class Quantity:
+    """Differences of one array name over every case and capture."""
+
+    def __init__(self):
+        self.values = 0         # sampled values compared
+        self.identical = 0      # equal as float32 (NaN equals NaN)
+        self.classes = []       # finite in one, not the other, or different non-finite
+        self.abs = (0.0, None)  # largest |run - reference| of finite pairs, where
+        self.rel = (0.0, None)  # largest |run - reference| / max|reference| of that sample set
+
+    def add(self, where, ref, got):
+        finite = [abs(r) for r in ref if math.isfinite(r)]
+        scale = max(finite) if finite else 0.0
+        for i, (r, g) in enumerate(zip(ref, got)):
+            self.values += 1
+            if same_f32(r, g):
+                self.identical += 1
+                continue
+            if not (math.isfinite(r) and math.isfinite(g)):
+                self.classes.append(f"{where} [{i}]: {g}, reference {r}")
+                continue
+            d = abs(g - r)
+            if d > self.abs[0]:
+                self.abs = (d, f"{where} [{i}]")
+            if scale > 0 and d / scale > self.rel[0]:
+                self.rel = (d / scale, f"{where} [{i}]")
+
+
+def cmd_report(args):
+    reference = load(args.reference)
+    run_file = load(args.run)
+    ref = reference["cases"]
+    run = {c["name"]: c for c in run_file["cases"]}
+    structural, delays = [], []
+    quantities = {}
+    for name in sorted(ref):
+        case = run.get(name)
+        if case is None:
+            structural.append(f"{name}: missing from the run")
+            continue
+        if not case["repeatable"]:
+            structural.append(f"{name}: not repeatable")
+        caps = {str(c["tick"]): c for c in case["captures"]}
+        for tick, expected in sorted(ref[name]["captures"].items(), key=lambda t: int(t[0])):
+            got = caps.get(tick)
+            where = f"{name} t{tick}"
+            if got is None:
+                structural.append(f"{where}: missing")
+                continue
+            for key in ("frequencyDomainSize", "timeDomainSize"):
+                if got[key] != expected[key]:
+                    structural.append(f"{where}: {key} {got[key]}, reference {expected[key]}")
+            for key in ("estimated", "estimatedDelta"):
+                if got[key] != expected[key]:
+                    delays.append(f"{where}: {key} {got[key]}, reference {expected[key]}")
+            for array, ref_values in sorted(expected["values"].items()):
+                a = got["arrays"].get(array)
+                if a is None or len(a["values"]) != len(ref_values):
+                    structural.append(f"{where}: {array} missing or sampled at other points")
+                    continue
+                quantities.setdefault(array, Quantity()).add(
+                    where, [value(v) for v in ref_values], [value(v) for v in a["values"]])
+
+    produced = reference.get("producedBy", {})
+    lines = [f"Run: Qt {run_file.get('qt')}, {run_file.get('compiler')}, {run_file.get('arch')}. "
+             f"Reference: Qt {produced.get('qt')}, {produced.get('compiler')}, {produced.get('arch')}.",
+             "",
+             "| quantity | values | identical | non-finite differs | max abs difference | where |"
+             " max relative difference | where |",
+             "|---|---:|---:|---:|---:|---|---:|---|"]
+    for array in sorted(quantities):
+        q = quantities[array]
+        lines.append(f"| {array} | {q.values} | {q.identical} | {len(q.classes)} | {q.abs[0]:.3g} | {q.abs[1] or ''} "
+                     f"| {q.rel[0]:.3g} | {q.rel[1] or ''} |")
+    lines.append("")
+    lines.append("Relative difference: the absolute difference divided by the largest finite |reference value| "
+                 "sampled from the same array. Values are 16 samples per array (log-spaced in frequency).")
+    lines.append("")
+    lines.append(f"Delay estimates that differ (estimated, estimatedDelta): {len(delays)} of "
+                 f"{sum(len(c['captures']) for c in ref.values()) * 2}.")
+    for d in delays[:20]:
+        lines.append(f"* {d}")
+    for array in sorted(quantities):
+        for c in quantities[array].classes[:5]:
+            lines.append(f"* {array}: {c}")
+    if structural:
+        lines.append("")
+        lines.append(f"Structural differences: {len(structural)}")
+        lines += [f"* {p}" for p in structural[:40]]
+    text = "\n".join(lines) + "\n"
+    print(text, end="")
+    if args.markdown:
+        with open(args.markdown, "a") as f:
+            f.write("### Parity against the Qt 5 reference\n\n" + text + "\n")
+    if structural:
+        sys.exit(f"{len(structural)} structural difference(s)")
+
+
 def read_arrays(run_path, dump_dir):
     out = {}
     for case in load(run_path)["cases"]:
@@ -218,6 +334,10 @@ def main():
     p = sub.add_parser("compare")
     p.add_argument("reference")
     p.add_argument("run")
+    p = sub.add_parser("report")
+    p.add_argument("reference")
+    p.add_argument("run")
+    p.add_argument("--markdown", help="append the report to this file (e.g. $GITHUB_STEP_SUMMARY)")
     p = sub.add_parser("diff")
     p.add_argument("run_a")
     p.add_argument("dump_a")
@@ -225,7 +345,7 @@ def main():
     p.add_argument("dump_b")
     args = ap.parse_args()
     return {"reduce": cmd_reduce, "check-signals": cmd_check_signals,
-            "compare": cmd_compare, "diff": cmd_diff}[args.cmd](args) or 0
+            "compare": cmd_compare, "report": cmd_report, "diff": cmd_diff}[args.cmd](args) or 0
 
 
 if __name__ == "__main__":

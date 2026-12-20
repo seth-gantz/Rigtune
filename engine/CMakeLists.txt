@@ -167,7 +167,15 @@ endif()
 
 add_library(engine INTERFACE)
 add_library(engine::engine ALIAS engine)
-target_link_libraries(engine INTERFACE "$<LINK_GROUP:RESCAN,engine_core,engine_audio>")
+# engine_core and engine_audio call each other. GNU ld reads each static
+# library once, so it needs them in a group. CMake offers RESCAN only where
+# the linker needs it (Linux, BSD, MinGW) and stops with an error elsewhere;
+# Apple's ld and MSVC's link.exe search all static libraries anyway.
+if(CMAKE_LINK_GROUP_USING_RESCAN_SUPPORTED OR CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
+    target_link_libraries(engine INTERFACE "$<LINK_GROUP:RESCAN,engine_core,engine_audio>")
+else()
+    target_link_libraries(engine INTERFACE engine_core engine_audio)
+endif()
 
 # --- dependency check (docs/ARCHITECTURE.md §1, PLAN.md §1.3 step 8) ---------
 # The engine uses Qt Core, Gui (QColor) and Network only: no Qt Quick, QML or

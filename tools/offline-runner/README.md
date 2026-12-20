@@ -12,7 +12,7 @@ Phase 1 uses it to show that porting to Qt 6 and CMake changes no result
 | `wavreader.cpp`, `wavreader.h` | Reads the 32-bit float WAV signals. |
 | `make_signals.py` | Writes the signals and the calibration file; `--cases` rewrites `cases.json`. |
 | `cases.json` | The 50 cases: signal, number of 80 ms ticks, ticks to capture, settings. |
-| `parity.py` | Reduces a run to the committed form; checks signals; compares runs. |
+| `parity.py` | Reduces a run to the committed form; checks signals; compares runs, bit for bit or per quantity. |
 | `reference/qt5-linux-gcc13.json` | The Qt 5 reference: per case and capture, a SHA-256 of every output array, 16 sampled values of each, and the signals' hashes. |
 | `qt5/offline-runner.pro` | Qt 5 build against the unported sources. |
 
@@ -72,6 +72,13 @@ API.
 ```sh
 # Bit for bit against the committed reference (Linux x86-64, GCC 13):
 python3 tools/offline-runner/parity.py compare \
+    tools/offline-runner/reference/qt5-linux-gcc13.json /tmp/qt6.json
+
+# Another platform or compiler (macOS, Windows): per quantity, how far the
+# sampled values are from the reference. Fails only on structural
+# differences; the numbers are judged against the tests' tolerances
+# (docs/DESIGN.md D28). CI writes this to the job summary.
+python3 tools/offline-runner/parity.py report \
     tools/offline-runner/reference/qt5-linux-gcc13.json /tmp/qt6.json
 
 # Where two dumped runs differ, array by array:

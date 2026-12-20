@@ -14,4 +14,4 @@ add_executable(offline-runner
     ${PROJECT_SOURCE_DIR}/engine/audio/client.h)
 target_include_directories(offline-runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(offline-runner PRIVATE engine_core)
-app_new_code_warnings(offline-runner)
+app_warnings(offline-runner)

@@ -1,13 +1,15 @@
-# Builds the app and runs the measurement-math test suite (tests/) on Linux,
-# macOS and Windows, plus Linux sanitizer builds of the tests.
+# Builds the engine, the measurement tests (tests/) and the offline runner
+# with CMake and Qt 6.12 on Linux, macOS and Windows (docs/PLAN.md §1.5):
+#   * compiler warnings against cmake/warnings-baseline.txt;
+#   * the tests, through CTest;
+#   * the offline runner against the Qt 5 reference: bit for bit on Linux
+#     with GCC 13, a per-quantity report on macOS and Windows (DESIGN D28);
+#   * ASan + UBSan and TSan builds on Linux.
 #
 # Third-party actions are pinned to commit SHAs; the tag each SHA was taken
 # from is in the trailing comment. To update one, look up the new tag with
 #   git ls-remote --tags https://github.com/<owner>/<repo> 'refs/tags/<tag>*'
 # and use the peeled (^{}) commit for annotated tags.
-#
-# .travis.yml is obsolete (Ubuntu 18.04, Qt 5.14 PPA, no tests); this workflow
-# replaces it.
 
 name: CI
 
@@ -23,18 +25,229 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  QT_VERSION: '6.12.1'
   # Tests never open a window; some link QtGui, which needs a platform plugin.
   QT_QPA_PLATFORM: offscreen
-  # Qt 5.15 development packages from Ubuntu 24.04 (Qt 5.15.13).
-  # qtbase5-dev also provides QtTest.
-  UBUNTU_QT_PACKAGES: >-
-    qtbase5-dev qtbase5-dev-tools qt5-qmake qtdeclarative5-dev
-    qtquickcontrols2-5-dev libqt5opengl5-dev libasound2-dev libgl-dev
-    qtbase5-private-dev
+  # The versions the offline runner's signals were made with
+  # (tools/offline-runner/README.md). The reference records the WAVs'
+  # hashes, and `parity.py check-signals` compares them.
+  SIGNALS_PYTHON: '3.13'
+  SIGNALS_PACKAGES: numpy==2.5.5 scipy==1.18.1
+  REFERENCE: tools/offline-runner/reference/qt5-linux-gcc13.json
 
 jobs:
-  linux:
+  checks:
+    name: Engine dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The configure step checks what the engine links (engine/CMakeLists.txt);
+      # this checks what its sources include and register.
+      - name: engine/ uses no Qt Quick, QML or Widgets
+        run: cmake/check_engine_sources.sh
+
+  # The signals are made once, on Linux, and shared: numpy and scipy are not
+  # guaranteed to produce the same bytes on every platform.
+  signals:
+    name: Signals for the offline runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Cache the signals
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: signals
+          key: signals-${{ hashFiles('tools/offline-runner/make_signals.py') }}-${{ env.SIGNALS_PACKAGES }}
+
+      - name: Set up Python
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.SIGNALS_PYTHON }}
+
+      - name: Generate the signals
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # shellcheck disable=SC2086 # the package list is split into words on purpose
+          python -m pip install $SIGNALS_PACKAGES
+          python tools/offline-runner/make_signals.py signals
+
+      - name: Check them against the reference
+        run: python3 tools/offline-runner/parity.py check-signals "$REFERENCE" signals
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signals
+          path: signals
+          retention-days: 7
+
+  build:
+    name: ${{ matrix.name }}
+    needs: signals
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GCC 13 and x86-64, as the reference: the runner must match bit for bit.
+          - name: Linux · GCC 13
+            os: ubuntu-24.04
+            qt_host: linux
+            qt_arch: linux_gcc_64
+            compiler: gcc
+            cmake_args: ''
+            python: python3
+            parity: compare
+          - name: macOS · Apple clang, arm64
+            os: macos-15
+            qt_host: mac
+            qt_arch: clang_64
+            compiler: clang
+            cmake_args: ''
+            python: python3
+            parity: report
+          - name: Windows · MSVC x64
+            os: windows-2022
+            qt_host: windows
+            qt_arch: win64_msvc2022_64
+            compiler: msvc
+            # The runner image also has MinGW on PATH; build with MSVC.
+            cmake_args: -DCMAKE_CXX_COMPILER=cl
+            python: python
+            parity: report
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # third_party/asiosdk/.gitattributes keeps the files byte for byte
+      # (CRLF included), so this holds on a Windows checkout too.
+      - name: ASIO SDK files are unchanged
+        if: runner.os == 'Windows'
+        working-directory: third_party/asiosdk
+        run: sha256sum -c SHA256SUMS
+
+      # On Linux this also installs Qt's system dependencies (OpenGL, xcb).
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.qt_host }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      - name: Install Ninja and ALSA
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y ninja-build libasound2-dev
+
+      - name: Install Ninja
+        if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
+
+      - name: Install Ninja
+        if: runner.os == 'Windows'
+        run: command -v ninja || choco install ninja --no-progress -y
+
+      # Must come before CMake: the x64 environment is what makes
+      # cmake/CompilerSettings.cmake define WIN64 (the #138 code paths).
+      - name: Set up MSVC x64 environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      # Release with qmake's flags (cmake/CompilerSettings.cmake).
+      - name: Configure
+        run: |
+          prefix="$QT_ROOT_DIR"
+          if command -v cygpath >/dev/null; then prefix=$(cygpath -m "$prefix"); fi
+          # shellcheck disable=SC2086 # cmake_args is split into words on purpose
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$prefix" ${{ matrix.cmake_args }}
+
+      - name: Build
+        run: cmake --build build 2>&1 | tee build.log
+
+      # A file may have as many warnings as cmake/warnings-baseline.txt
+      # allows, and a file that is not listed none. Until a compiler has a
+      # section there, this prints the lines to add and does not fail.
+      - name: Warnings against the baseline
+        run: ${{ matrix.python }} cmake/check_warnings.py --compiler ${{ matrix.compiler }} build.log
+
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure -V -j 4 2>&1 | tee ctest.log
+
+      - name: Qt Test totals
+        if: success() || failure()
+        run: |
+          awk '/Totals: /{for (i = 1; i <= NF; i++) {if ($i ~ /^passed/) p += $(i-1); if ($i ~ /^failed/) f += $(i-1); if ($i ~ /^skipped/) s += $(i-1)}}
+               /XFAIL +: /{x++}
+               END {printf "Qt Test totals: %d passed, %d failed, %d skipped, %d expected failures\n", p, f, s, x}' ctest.log \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # #138 is Windows-only (the `#ifdef WIN64` NaN checks). Make sure this
+      # build really runs the WIN64 code and that the tests report #138 as
+      # an expected failure here. Once #138 is fixed (branch `fixes`), only
+      # the WIN64 check stays.
+      - name: '#138 runs, and is an expected failure'
+        if: runner.os == 'Windows' && (success() || failure())
+        run: |
+          if ! grep -q 'WIN64 code path compiled: yes' ctest.log; then
+            echo "::error::The tests were not built with WIN64 defined, so the Windows code paths are untested. Is the MSVC x64 environment active before CMake?"
+            exit 1
+          fi
+          for test in TestAveraging TestDeconvolution; do
+            if ! grep -Eq "XFAIL +: ${test}::.*#138" ctest.log; then
+              echo "::error::${test} did not report the #138 expected failure. Was WIN64 defined?"
+              exit 1
+            fi
+          done
+          grep -E 'XFAIL +: .*#138' ctest.log
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signals
+          path: signals
+
+      - name: Offline runner
+        run: |
+          build/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
+            --signals signals --out runner.json
+
+      - name: Parity, bit for bit
+        if: matrix.parity == 'compare'
+        run: ${{ matrix.python }} tools/offline-runner/parity.py compare "$REFERENCE" runner.json
+
+      # Not bit-identical by design (another compiler and libm; NEON on
+      # arm64). The differences per quantity go to the job summary, to be
+      # judged against the tests' tolerances (docs/PLAN.md §1.6). Fails only
+      # if the run is structurally different from the reference.
+      - name: Parity, per quantity
+        if: matrix.parity == 'report'
+        run: ${{ matrix.python }} tools/offline-runner/parity.py report "$REFERENCE" runner.json --markdown "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the runner's output
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runner-${{ matrix.qt_host }}
+          path: |
+            runner.json
+            build.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+  sanitizers:
     name: Linux · ${{ matrix.name }}
+    needs: signals
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     continue-on-error: ${{ matrix.allow_failure }}
@@ -42,58 +255,50 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: app + tests
-            variant: plain
-            build_app: true
-            tests_config: ''
-            allow_failure: false
-          - name: tests with ASan + UBSan
+          # RelWithDebInfo keeps the release flags and QT_NO_DEBUG and adds
+          # -g, so the runner runs here too and must still match bit for bit
+          # (tests/README.md, Sanitizers).
+          - name: ASan + UBSan
             variant: asan
-            build_app: false
-            tests_config: debug sanitizer sanitize_address sanitize_undefined
+            build_type: RelWithDebInfo
+            sanitize: address;undefined
+            targets: all
+            tests: '.*'
             allow_failure: false
-          # Generator and audio-client threading. Allowed to fail: it reports
-          # the known races in engine/generator (see tests/README.md).
-          - name: generator threads with TSan (allowed to fail)
+          # Allowed to fail until `fixes` is merged: it reports the known
+          # generator races (U11, tests/README.md).
+          - name: TSan (allowed to fail)
             variant: tsan
-            build_app: false
-            tests_config: debug sanitizer sanitize_thread
+            build_type: Debug
+            sanitize: thread
+            targets: tst_generators tst_threads tst_context
+            tests: '^tst_(generators|threads|context)$'
             allow_failure: true
     env:
       ASAN_OPTIONS: detect_leaks=1:abort_on_error=0:strict_string_checks=1
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-      # ignore_noninstrumented_modules: Qt from apt is not built with TSan;
-      # ignore memcpy/eventfd interceptors called from inside libQt5Core.
+      # ignore_noninstrumented_modules: Qt is not built with TSan; ignore the
+      # memcpy and eventfd interceptors called from inside libQt6Core.
       TSAN_OPTIONS: halt_on_error=0:second_deadlock_stack=1:ignore_noninstrumented_modules=1
-      # Use Qt's own event dispatcher instead of glib's under TSan (glib is
-      # not instrumented either); empty means unset for the other variants.
+      # Qt's own event dispatcher instead of glib's under TSan (glib is not
+      # instrumented either); empty means unset for ASan.
       QT_NO_GLIB: ${{ matrix.variant == 'tsan' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0   # the app's version string comes from `git describe --tags`
 
-      # Cache the downloaded .deb files (Qt from apt), keyed on this file,
-      # which holds the package list.
-      - name: Cache Qt packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
-          path: ~/apt-archives
-          key: apt-ubuntu-24.04-${{ hashFiles('.github/workflows/ci.yml') }}
-          restore-keys: apt-ubuntu-24.04-
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
 
-      - name: Install Qt 5.15 and ALSA from apt
-        run: |
-          mkdir -p ~/apt-archives/partial
-          sudo apt-get update
-          # shellcheck disable=SC2086 # the package list is split into words on purpose
-          sudo apt-get install -y -o Dir::Cache::Archives="$HOME/apt-archives" -o APT::Sandbox::User=root $UBUNTU_QT_PACKAGES
-          sudo chown -R "$USER" ~/apt-archives
-          rm -rf ~/apt-archives/partial ~/apt-archives/lock
-          qmake --version
+      - name: Install Ninja and ALSA
+        run: sudo apt-get install -y ninja-build libasound2-dev
 
       - name: Allow sanitizer memory layout
-        if: matrix.variant != 'plain'
         # Sanitizer runtimes need ASLR entropy of at most 28 bits.
         run: sudo sysctl -w vm.mmap_rnd_bits=28
 
@@ -109,147 +314,27 @@ jobs:
             echo "::notice::snd-dummy is not available on this runner; the audio-device test will be skipped"
           fi
 
-      - name: Build app (debug, skips the AppImage post-link step)
-        if: matrix.build_app
+      - name: Configure
         run: |
-          mkdir build-app && cd build-app
-          qmake CONFIG+=debug ../OpenSoundMeter.pro
-          make -j"$(nproc)"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DAPP_SANITIZE="${{ matrix.sanitize }}" -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
 
-      - name: Build tests
-        run: |
-          mkdir build-tests && cd build-tests
-          qmake CONFIG+="${{ matrix.tests_config }}" ../tests/tests.pro
-          if [ "${{ matrix.variant }}" = tsan ]; then
-            make -j"$(nproc)" sub-tst_generators sub-tst_threads
-          else
-            make -j"$(nproc)"
-          fi
+      - name: Build
+        # matrix.targets is a space-separated list: one --target, several names.
+        run: cmake --build build --target ${{ matrix.targets }}
 
-      - name: Run tests
-        working-directory: build-tests
-        run: |
-          if [ "${{ matrix.variant }}" = tsan ]; then
-            rc=0
-            for t in tst_generators tst_threads; do make -C "$t" check || rc=1; done
-            exit $rc
-          fi
-          make -k check
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure -j 4 -R '${{ matrix.tests }}'
 
-  macos:
-    name: macOS · Homebrew qt@5
-    runs-on: macos-latest
-    timeout-minutes: 60
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: 1
-      HOMEBREW_NO_INSTALL_CLEANUP: 1
-      HOMEBREW_NO_ENV_HINTS: 1
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.variant == 'asan'
         with:
-          fetch-depth: 0
+          name: signals
+          path: signals
 
-      - name: Find qt@5 version
-        id: qt5
-        run: echo "version=$(brew info --json=v2 qt@5 | jq -r '.formulae[0].versions.stable')" >> "$GITHUB_OUTPUT"
-
-      # Cache the downloaded bottles; `brew install` reuses them.
-      - name: Cache Qt bottles
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/Library/Caches/Homebrew/downloads
-          key: brew-${{ runner.os }}-${{ runner.arch }}-qt5-${{ steps.qt5.outputs.version }}
-
-      - name: Install Qt 5 (Homebrew qt@5)
+      - name: Offline runner under the sanitizers
+        if: matrix.variant == 'asan'
         run: |
-          brew install qt@5
-          echo "$(brew --prefix qt@5)/bin" >> "$GITHUB_PATH"
-
-      - name: Build app (release)
-        run: |
-          qmake --version
-          mkdir build-app && cd build-app
-          qmake ../OpenSoundMeter.pro
-          make -j"$(sysctl -n hw.logicalcpu)"
-
-      - name: Build tests
-        run: |
-          mkdir build-tests && cd build-tests
-          qmake ../tests/tests.pro
-          make -j"$(sysctl -n hw.logicalcpu)"
-
-      - name: Run tests
-        working-directory: build-tests
-        run: make -k check
-
-  windows:
-    name: Windows · MSVC x64, Qt 5.15.2
-    runs-on: windows-2022
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Install Qt 5.15.2 (cached)
-        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
-        with:
-          version: '5.15.2'
-          host: windows
-          target: desktop
-          arch: win64_msvc2019_64
-          cache: true
-
-      # Must come before qmake: Qt's msvc-desktop.conf only defines WIN64
-      # (the app's Windows code paths, #138) when it detects an x64 target
-      # from this environment.
-      - name: Set up MSVC x64 environment
-        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
-        with:
-          arch: x64
-
-      - name: Build app (release)
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          qmake --version
-          New-Item -ItemType Directory build-app | Out-Null
-          Set-Location build-app
-          qmake ..\OpenSoundMeter.pro "CONFIG-=debug_and_release" "CONFIG+=release" "QMAKE_CXXFLAGS+=-MP"
-          nmake
-
-      - name: Build tests
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          New-Item -ItemType Directory build-tests | Out-Null
-          Set-Location build-tests
-          qmake ..\tests\tests.pro "CONFIG-=debug_and_release" "CONFIG+=release" "QMAKE_CXXFLAGS+=-MP"
-          nmake
-
-      - name: Run tests
-        working-directory: build-tests
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          nmake -K check 2>&1 | Tee-Object -FilePath check.log
-
-      # #138 is Windows-only (the `#ifdef WIN64` NaN check). Make sure this
-      # build really exercises the app's WIN64 code and that the tests report
-      # #138 as XFAIL here. (Once #138 is fixed, drop the XFAIL loop.)
-      - name: Check that #138 is reported as an expected failure
-        if: success() || failure()
-        working-directory: build-tests
-        run: |
-          $log = Get-Content check.log
-          if (-not ($log | Select-String -SimpleMatch 'WIN64 code path compiled: yes')) {
-            Write-Output "::error::The tests were not built with WIN64 defined, so the app's Windows code paths are untested. Is the MSVC x64 environment active before qmake?"
-            exit 1
-          }
-          foreach ($test in 'TestAveraging', 'TestDeconvolution') {
-            if (-not ($log | Select-String -Pattern "^XFAIL\s*:\s*${test}::.*#138")) {
-              Write-Output "::error::${test} did not report the #138 expected failure. Was WIN64 defined (MSVC x64 environment active before qmake)?"
-              exit 1
-            }
-          }
-          $log | Select-String -Pattern '^XFAIL.*#138'
+          build/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
+            --signals signals --out runner.json
+          python3 tools/offline-runner/parity.py compare "$REFERENCE" runner.json

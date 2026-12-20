@@ -50,24 +50,15 @@ if(MSVC)
     add_compile_options(/utf-8)
 endif()
 
-# Warning flags: the inherited code is held to a per-file baseline
-# (cmake/warnings-baseline.txt); new code builds with warnings as errors.
+# Warning flags for every target. No -Werror: new code includes inherited
+# headers whose warnings would fail it. cmake/check_warnings.py holds each
+# file to cmake/warnings-baseline.txt instead, and a file not listed there
+# (all new code) to none (docs/DESIGN.md D29).
 function(app_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4)
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra)
-    endif()
-endfunction()
-
-function(app_new_code_warnings target)
-    app_warnings(${target})
-    if(APP_WARNINGS_AS_ERRORS)
-        if(MSVC)
-            target_compile_options(${target} PRIVATE /WX)
-        else()
-            target_compile_options(${target} PRIVATE -Werror)
-        endif()
     endif()
 endfunction()
 

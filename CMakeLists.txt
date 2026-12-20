@@ -16,7 +16,6 @@ set(APP_ID "app" CACHE STRING "Application identifier (open question 2)")
 option(APP_BUILD_TESTS "Build the tests" ON)
 option(APP_BUILD_TOOLS "Build tools/offline-runner" ON)
 option(APP_ENABLE_ASIO "Windows: build the ASIO backend from third_party/asiosdk" ON)
-option(APP_WARNINGS_AS_ERRORS "Treat warnings in new code as errors" OFF)
 set(APP_SANITIZE "" CACHE STRING "Sanitizers: address;undefined or thread")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)

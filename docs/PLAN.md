@@ -114,7 +114,7 @@ This happens before any engine code changes, so the reference is the code as it 
 
 ### 1.4 Warnings baseline
 
-*Done: `cmake/warnings-baseline.txt` holds the GCC 13 warnings, 18 in 8 files, and `cmake/check_warnings.py` checks a build log against it. Changed from the plan: new files in `engine/` build in the same static libraries as the inherited ones, so a per-target `-Werror` cannot tell them apart. Instead, a file that is not in the baseline may have no warnings, and the check enforces that for every compiler that has a section. `app/` and the offline runner still build with `-Werror` (`app_new_code_warnings`). The `[clang]` and `[msvc]` sections come from their first CI run, which prints them; until then those jobs report the warnings without failing.*
+*Done: `cmake/warnings-baseline.txt` holds the GCC 13 warnings, 18 in 8 files, and `cmake/check_warnings.py` checks a build log against it. Changed from the plan: no code builds with `-Werror` (DESIGN D29). New code includes inherited headers, and their baseline warnings would fail it: the offline runner did, on `fouriertransform.h:135`. Instead, a file that is not in the baseline may have no warnings, and the check enforces that for every compiler that has a section; that covers `app/`, the runner, the tests and new files in `engine/` alike. The `[clang]` and `[msvc]` sections come from their first CI run, which prints them; until then those jobs report the warnings without failing.*
 
 * Record the warnings that inherited code produces today under `-Wall -Wextra` (GCC/Clang) and `/W4` (MSVC), per file, in `cmake/warnings-baseline.txt`.
 * New code (`app/`, and new files in `engine/`) builds with warnings as errors.
@@ -122,6 +122,8 @@ This happens before any engine code changes, so the reference is the code as it 
 * Fixing an inherited warning lowers the baseline in the same commit. A fix that touches math needs a test and your approval, like any math change.
 
 ### 1.5 CI
+
+*Done in `.github/workflows/ci.yml`: Linux (GCC 13), macOS (Apple clang, arm64) and Windows (MSVC x64) build with Qt 6.12.1 from install-qt-action, check warnings against the baseline, run CTest and print the Qt Test totals, and run the offline runner (bit for bit on Linux, `parity.py report` elsewhere, DESIGN D28). The signals are generated once, on Linux, and shared as an artifact. Linux also runs ASan+UBSan (the tests and the runner, RelWithDebInfo) and TSan (allowed to fail). Windows verifies the ASIO SDK checksums and that #138 is an expected failure. Not run yet: nothing is pushed, so the macOS and Windows builds and the `[clang]` and `[msvc]` baselines wait for the first run.*
 
 * New jobs: CMake + Qt 6.12 on Linux, macOS and Windows; ASan+UBSan and TSan on Linux; the parity comparison.
 * The qmake/Qt 5 jobs are removed when the qmake project is.

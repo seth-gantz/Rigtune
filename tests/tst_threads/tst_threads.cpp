@@ -58,12 +58,16 @@ private:
     //! getters from this (GUI) thread.
     void hammerSettings(int iteration);
 
+    // v2: the thread takes the audio client it plays through (declared
+    // first, so it outlives the thread).
+    std::unique_ptr<audio::Client> m_client;
     std::unique_ptr<GeneratorThread> m_thread;
 };
 
 void TestThreads::initTestCase()
 {
-    m_thread = std::make_unique<GeneratorThread>(nullptr);
+    m_client = std::make_unique<audio::Client>();
+    m_thread = std::make_unique<GeneratorThread>(*m_client, nullptr);
     QVERIFY(m_thread->isRunning());
     QVERIFY(m_thread->thread() == m_thread.get());     // lives in itself
     GeneratorThread *thread = m_thread.get();
@@ -156,7 +160,7 @@ void TestThreads::generatorSettingsWhileAudioPulls()
 
 void TestThreads::outputDeviceWhileChangingSettings()
 {
-    auto client = audio::Client::getInstance();
+    audio::Client *client = m_client.get();
     const auto id = client->defaultDeviceId(audio::Plugin::Direction::Output);
     if (id.isEmpty() || !client->isDevicePresent(id)) {
         QSKIP("no audio output device on this machine (on Linux CI, `modprobe snd-dummy` provides one)");

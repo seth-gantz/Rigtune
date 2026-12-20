@@ -26,7 +26,7 @@ namespace Source {
 
 Equalizer::Equalizer(QObject *parent)
     : Abstract::Source{parent}, Meta::Equalizer(),
-      m_filterList(std::make_shared<SourceList>(this, false))
+      m_filterList(std::make_shared<SourceList>(this))
 {
     setObjectName("Equalizer");
     setName("Equalizer");

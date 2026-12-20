@@ -60,6 +60,13 @@ The Qt 5 project also builds v2's layout (`OSM_ROOT` pointing at a v2
 checkout), but only up to the commit before the CMake port: from there the
 engine uses Qt 6-only API (`Q_MOC_INCLUDE`).
 
+On `v2` the engine has no singletons: the runner creates the
+`audio::Client` (the fake) and passes it with the `GeneratorThread` to each
+`Measurement`. An engine without `context/` (tests-ci) still finds them
+through `getInstance()`; the Qt 5 project then defines
+`OFFLINE_RUNNER_SINGLETONS`, and `main.cpp` and `fakeclient.cpp` use that
+API.
+
 ## Comparing
 
 ```sh

@@ -915,6 +915,8 @@ Each one is the simpler option, where the brief left the choice open.
 | D23 | The remote protocol keeps OSM's wire identifiers: `"api": "Open Sound Meter"` in server messages and the client's `"name"`, which the other side shows as the last connected client. They name the protocol, like the `.osm` format (D15), and keep v1.1's remote connection compatible with OSM 1.5 and its iOS companion. This app's interface shows the name only as what a connected OSM instance calls itself | Renaming them, which breaks compatibility |
 | D24 | `bandLevels()` (ARCHITECTURE T19) is written in Phase 2 with the charts that use it, after `fixes` is merged; Phase 1 only moves the banding into the engine | Writing it in Phase 1 with the #134 sum, then again with the mean |
 | D25 | Peak hold ("maximum since reset") is offered for the dB quantities only: RMS, Peak, Crest factor, Leq and Gain. OSM labels THD+N and Delay "max" under peak hold but never holds them (ARCHITECTURE T20) | Adding a hold for THD+N and Delay |
+| D26 | ARCHITECTURE T3 (typed lists instead of the `QVariant` display lists) is done in Phase 3 with the view models that use the lists | Adding typed accessors in Phase 1 before anything uses them |
+| D27 | `engine::Context` in Phase 1 has only what replaces the singletons (client, generator, sources, target trace, messages); `message` has no level, as OSM's messages had none; Measurement has no timerless constructor, because the offline runner's timer gate works without one | Building the full API sketch (configs, monitor, load/save) and a second Measurement constructor before they are needed |
 
 ---
 

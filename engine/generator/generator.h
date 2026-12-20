@@ -60,7 +60,7 @@ private:
 
 
 public:
-    explicit Generator(QObject *parent = nullptr);
+    explicit Generator(audio::Client &client, QObject *parent = nullptr);
     ~Generator();
 
     bool getEnabled() const
@@ -118,6 +118,12 @@ public:
     void setEvenPolarity(bool newevenPolarity);
 
     QUuid uuid() const;
+
+    // The thread Measurements take the loopback reference from (T24).
+    GeneratorThread &thread()
+    {
+        return m_thread;
+    }
 
 signals:
     void enabledChanged(bool);

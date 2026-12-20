@@ -39,6 +39,10 @@ exists($$OSM_ROOT/engine/source/measurement.cpp) {
 }
 OSM_SRC = $$OSM_ROOT/src
 
+# Before the engine Context (ARCHITECTURE T23, T24) the audio client and the
+# generator thread are singletons; the runner and its fake client follow.
+!exists($$OSM_ENGINE/context/context.h): DEFINES += OFFLINE_RUNNER_SINGLETONS
+
 for (dir, $$list(meta common remote generator source)) {
     INCLUDEPATH += $$OSM_ENGINE/$$dir
 }

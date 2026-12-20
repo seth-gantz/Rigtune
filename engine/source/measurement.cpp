@@ -29,10 +29,12 @@
 #include "math/bandpass.h"
 #include "math/lowpassfilter.h"
 
-Measurement::Measurement(QObject *parent) : Abstract::Source(parent), Meta::Measurement(),
+Measurement::Measurement(audio::Client &client, GeneratorThread &generator, QObject *parent) :
+    Abstract::Source(parent), Meta::Measurement(),
     m_timer(nullptr), m_timerThread(nullptr),
     m_input(this),
-    m_deviceId(audio::Client::defaultInputDeviceId()),
+    m_client(client), m_generator(generator),
+    m_deviceId(client.defaultDeviceId(audio::Plugin::Direction::Input)),
     m_audioStream(nullptr),
     m_currentMode(Mode::FFT10),
     m_workingDelay(0), m_delayFinderCounter(0),
@@ -69,9 +71,9 @@ Measurement::Measurement(QObject *parent) : Abstract::Source(parent), Meta::Meas
     connect(&m_timerThread, SIGNAL(started()), &m_timer, SLOT(start()), Qt::DirectConnection);
     connect(&m_timerThread, SIGNAL(finished()), &m_timer, SLOT(stop()), Qt::DirectConnection);
     connect(this, &Measurement::audioFormatChanged, this, &Measurement::onSampleRateChanged);
-    connect(GeneratorThread::getInstance(), &GeneratorThread::sampleOut, this, &Measurement::newSampleFromGenerator,
+    connect(&m_generator, &GeneratorThread::sampleOut, this, &Measurement::newSampleFromGenerator,
             Qt::DirectConnection);
-    connect(GeneratorThread::getInstance(), &GeneratorThread::enabledChanged, this, &Measurement::resetLoopBuffer,
+    connect(&m_generator, &GeneratorThread::enabledChanged, this, &Measurement::resetLoopBuffer,
             Qt::DirectConnection);
 
     auto refreshDelays = [this]() {
@@ -332,11 +334,11 @@ void Measurement::setDeviceId(const audio::DeviceInfo::Id &deviceId)
 }
 QString Measurement::deviceName() const
 {
-    return audio::Client::getInstance()->deviceName(m_deviceId);
+    return m_client.deviceName(m_deviceId);
 }
 void Measurement::selectDevice(const QString &name)
 {
-    auto id = audio::Client::getInstance()->deviceIdByName(name, audio::Plugin::Direction::Input);
+    auto id = m_client.deviceIdByName(name, audio::Plugin::Direction::Input);
     setDeviceId(id);
 }
 
@@ -672,7 +674,7 @@ Shared::Source Measurement::store()
 }
 Shared::Source Measurement::clone() const
 {
-    auto cloned = std::make_shared<Measurement>();
+    auto cloned = std::make_shared<Measurement>(m_client, m_generator);
 
     cloned->setActive(false);
     cloned->setMode(mode());
@@ -835,12 +837,12 @@ void Measurement::updateAudio()
     checkChannels();
     if (active()) {
         std::async([this]() {
-            audio::Format format = audio::Client::getInstance()->deviceInputFormat(m_deviceId);
+            audio::Format format = m_client.deviceInputFormat(m_deviceId);
             setSampleRate(format.sampleRate);
             m_input.setCallback([this](const char *buffer, qint64 size) {
                 writeData(buffer, size);
             });
-            m_audioStream = audio::Client::getInstance()->openInput(m_deviceId, &m_input, format);
+            m_audioStream = m_client.openInput(m_deviceId, &m_input, format);
             if (!m_audioStream) {
                 setError();
                 return;
@@ -852,7 +854,7 @@ void Measurement::updateAudio()
 }
 void Measurement::checkChannels()
 {
-    audio::Format format = audio::Client::getInstance()->deviceInputFormat(m_deviceId);
+    audio::Format format = m_client.deviceInputFormat(m_deviceId);
     if (m_referenceChanel > format.channelCount) {
         setReferenceChanel(format.channelCount - 1);
     }

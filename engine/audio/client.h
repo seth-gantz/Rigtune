@@ -33,9 +33,9 @@ class Client : public QObject
     Q_OBJECT
 
 public:
-    static QSharedPointer<Client> getInstance();
-    static DeviceInfo::Id defaultInputDeviceId();
-    static DeviceInfo::Id defaultOutputDeviceId();
+    // One per engine::Context (ARCHITECTURE T23). Creates the platform
+    // plugins.
+    explicit Client(QObject *parent = nullptr);
 
     DeviceInfo::List getDeviceList() const;
     DeviceInfo::Id defaultDeviceId(const Plugin::Direction &mode) const;
@@ -51,13 +51,11 @@ public:
     Stream *openInput(const DeviceInfo::Id &id, QIODevice *source, const Format &format);
 
 private:
-    explicit Client();
     void initPlugins();
     void refreshDeviceList();
     QSharedPointer<Plugin> plugin(const QString &name) const;
     QSharedPointer<Plugin> pluginForDevice(const DeviceInfo::Id &id) const;
 
-    static QSharedPointer<Client> m_instance;
     QList<QSharedPointer<Plugin>> m_plugins;
     DeviceInfo::List m_deviceList;
 

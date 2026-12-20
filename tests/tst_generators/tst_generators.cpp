@@ -23,6 +23,7 @@
 
 #include "testutil.h"
 #include "threadutil.h"
+#include "audio/client.h"
 #include "generator/generatorthread.h"
 #include "generator/pinknoise.h"
 #include "generator/whitenoise.h"
@@ -114,12 +115,16 @@ private slots:
     void sweepFollowsGeneratorSettings();
 
 private:
+    // v2: the thread takes the audio client it plays through (declared
+    // first, so it outlives the thread).
+    std::unique_ptr<audio::Client> m_client;
     std::unique_ptr<GeneratorThread> m_thread;
 };
 
 void TestGenerators::initTestCase()
 {
-    m_thread = std::make_unique<GeneratorThread>(nullptr);
+    m_client = std::make_unique<audio::Client>();
+    m_thread = std::make_unique<GeneratorThread>(*m_client, nullptr);
     // GeneratorThread moves itself into its own thread; bring the object
     // back so generators can be created as its children here.
     QThread *here = QThread::currentThread();

@@ -38,16 +38,10 @@ void setInputFormat(unsigned int sampleRate, unsigned int channelCount)
 
 namespace audio {
 
+#ifdef OFFLINE_RUNNER_SINGLETONS
+// tests-ci and v2 before the engine Context (ARCHITECTURE T23): the client
+// is a singleton with static helpers.
 QSharedPointer<Client> Client::m_instance;
-
-Client::Client() : QObject(), m_plugins(), m_deviceList()
-{
-    DeviceInfo device(kDeviceId, QStringLiteral("Offline"));
-    device.setName(kDeviceName);
-    device.setInputChannels({QStringLiteral("1"), QStringLiteral("2")});
-    device.setDefaultSampleRate(g_sampleRate);
-    m_deviceList << device;
-}
 
 QSharedPointer<Client> Client::getInstance()
 {
@@ -65,6 +59,18 @@ DeviceInfo::Id Client::defaultInputDeviceId()
 DeviceInfo::Id Client::defaultOutputDeviceId()
 {
     return kDeviceId;
+}
+
+Client::Client() : QObject(), m_plugins(), m_deviceList()
+#else
+Client::Client(QObject *parent) : QObject(parent), m_plugins(), m_deviceList()
+#endif
+{
+    DeviceInfo device(kDeviceId, QStringLiteral("Offline"));
+    device.setName(kDeviceName);
+    device.setInputChannels({QStringLiteral("1"), QStringLiteral("2")});
+    device.setDefaultSampleRate(g_sampleRate);
+    m_deviceList << device;
 }
 
 DeviceInfo::List Client::getDeviceList() const

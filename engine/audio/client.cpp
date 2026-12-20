@@ -41,27 +41,7 @@
 
 namespace audio {
 
-QSharedPointer<Client> Client::m_instance = nullptr;
-
-QSharedPointer<Client> Client::getInstance()
-{
-    if (!m_instance) {
-        m_instance = QSharedPointer<Client>(new Client());
-    }
-    return m_instance;
-}
-
-DeviceInfo::Id Client::defaultInputDeviceId()
-{
-    return getInstance()->defaultDeviceId(Plugin::Direction::Input);
-}
-
-DeviceInfo::Id Client::defaultOutputDeviceId()
-{
-    return getInstance()->defaultDeviceId(Plugin::Direction::Output);
-}
-
-Client::Client() : QObject(), m_plugins(), m_deviceList()
+Client::Client(QObject *parent) : QObject(parent), m_plugins(), m_deviceList()
 {
     initPlugins();
     qRegisterMetaType<audio::DeviceInfo::Id>("audio::DeviceInfo::Id");

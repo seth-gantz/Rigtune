@@ -53,6 +53,7 @@
 #include <vector>
 
 #include "source/measurement.h"
+#include "audio/client.h"
 #include "generator/generatorthread.h"
 
 #include "fakeclient.h"
@@ -202,11 +203,19 @@ struct MeasurementDeleter {
 };
 using MeasurementPtr = std::unique_ptr<Measurement, MeasurementDeleter>;
 
-MeasurementPtr makeMeasurement()
+MeasurementPtr makeMeasurement(audio::Client &client, GeneratorThread &generator)
 {
     void *memory = ::operator new(sizeof(Measurement));
     std::memset(memory, 0, sizeof(Measurement));
+#ifdef OFFLINE_RUNNER_SINGLETONS
+    // The Qt 5 reference build of tests-ci: Measurement finds the client
+    // and the generator through their singletons.
+    Q_UNUSED(client)
+    Q_UNUSED(generator)
     return MeasurementPtr(new (memory) Measurement(nullptr));
+#else
+    return MeasurementPtr(new (memory) Measurement(client, generator, nullptr));
+#endif
 }
 
 void applySettings(Measurement &m, const Settings &s, const QString &signalDir)
@@ -343,8 +352,8 @@ struct RunResult {
     double seconds = 0;
 };
 
-bool runCase(const Case &c, const offline::Wav &wav, const QString &signalDir, RunResult &result,
-             QString &error)
+bool runCase(audio::Client &client, GeneratorThread &generator, const Case &c, const offline::Wav &wav,
+             const QString &signalDir, RunResult &result, QString &error)
 {
     const unsigned int frames = static_cast<unsigned int>(std::lround(wav.sampleRate * 0.080));
     const size_t needed = static_cast<size_t>(c.ticks + (c.settings.loop ? 1 : 0)) * frames;
@@ -355,7 +364,7 @@ bool runCase(const Case &c, const offline::Wav &wav, const QString &signalDir, R
 
     offline::setInputFormat(wav.sampleRate, wav.channelCount);
     TimerGate gate(QThread::currentThreadId());
-    MeasurementPtr m = makeMeasurement();
+    MeasurementPtr m = makeMeasurement(client, generator);
     QObject::connect(m.get(), &Abstract::Source::readyRead, m.get(), [&gate]() {
         gate.onReadyRead();
     }, Qt::DirectConnection);
@@ -516,9 +525,16 @@ int main(int argc, char *argv[])
         QDir().mkpath(dumpDir);
     }
 
-    // The app creates the generator before any measurement; Measurement's
-    // constructor connects to it. It stays disabled.
+    // The app creates the audio client and the generator before any
+    // measurement; Measurement's constructor connects to the generator. It
+    // stays disabled. The client is the fake (fakeclient.cpp).
+#ifdef OFFLINE_RUNNER_SINGLETONS
+    audio::Client &client = *audio::Client::getInstance();
     auto *generator = new GeneratorThread(nullptr);
+#else
+    audio::Client client;
+    auto *generator = new GeneratorThread(client, nullptr);
+#endif
 
     QJsonArray results;
     bool ok = true;
@@ -546,7 +562,8 @@ int main(int argc, char *argv[])
         const offline::Wav &wav = signalCache[c.signal];
 
         RunResult first, second;
-        if (!runCase(c, wav, signalDir, first, error) || !runCase(c, wav, signalDir, second, error)) {
+        if (!runCase(client, *generator, c, wav, signalDir, first, error)
+                || !runCase(client, *generator, c, wav, signalDir, second, error)) {
             qCritical("%s", qPrintable(error));
             ok = false;
             break;

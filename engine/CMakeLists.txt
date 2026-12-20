@@ -31,6 +31,8 @@ set(ENGINE_SOURCES
     common/profiler.cpp
     common/wavfile.cpp
 
+    context/context.cpp
+
     generator/brownnoise.cpp
     generator/burstnoise.cpp
     generator/generator.cpp

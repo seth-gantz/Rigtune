@@ -20,7 +20,7 @@
 namespace remote {
 
 GroupItem::GroupItem(QObject *parent)
-    : remote::Item{parent}, m_sourceList(this, false)
+    : remote::Item{parent}, m_sourceList(this)
 {
     setObjectName("RemoteGroup");
 }

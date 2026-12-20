@@ -31,11 +31,10 @@
 #include "brownnoise.h"
 #include "sinburst.h"
 
-GeneratorThread *GeneratorThread::s_instance = nullptr;
-
-GeneratorThread::GeneratorThread(QObject *parent) :
+GeneratorThread::GeneratorThread(audio::Client &client, QObject *parent) :
     QThread(parent),
-    m_deviceId(audio::Client::getInstance()->defaultDeviceId(audio::Plugin::Direction::Output)),
+    m_client(client),
+    m_deviceId(client.defaultDeviceId(audio::Plugin::Direction::Output)),
     m_audioStream(nullptr),
     m_sources(),
     m_gain(-6.f), m_duration(1.f),
@@ -48,7 +47,6 @@ GeneratorThread::GeneratorThread(QObject *parent) :
 {
     start();
     QObject::moveToThread(this);
-    s_instance = this;
     qRegisterMetaType<QSet<int>>();
 }
 
@@ -63,11 +61,6 @@ GeneratorThread::~GeneratorThread()
     }
 }
 
-GeneratorThread *GeneratorThread::getInstance()
-{
-    return s_instance;
-}
-
 audio::DeviceInfo::Id GeneratorThread::deviceId() const
 {
     return m_deviceId;
@@ -75,7 +68,7 @@ audio::DeviceInfo::Id GeneratorThread::deviceId() const
 
 void GeneratorThread::setDeviceId(audio::DeviceInfo::Id deviceId)
 {
-    if (!audio::Client::getInstance()->isDevicePresent(deviceId)) {
+    if (!m_client.isDevicePresent(deviceId)) {
         qDebug() << "audio device not present " << deviceId;
         return;
     }
@@ -157,11 +150,11 @@ void GeneratorThread::updateAudio()
     if (m_enabled) {
         m_sources[m_type]->setGain(m_gain);
 
-        audio::Format format = audio::Client::getInstance()->deviceOutputFormat(m_deviceId);
+        audio::Format format = m_client.deviceOutputFormat(m_deviceId);
         m_sources[m_type]->setChanelCount(format.channelCount);
         m_sources[m_type]->setSamplerate(format.sampleRate);
 
-        m_audioStream = audio::Client::getInstance()->openOutput(m_deviceId, m_sources[m_type], format);
+        m_audioStream = m_client.openOutput(m_deviceId, m_sources[m_type], format);
         if (m_audioStream) {
             m_sources[m_type]->setSamplerate(m_audioStream->format().sampleRate);
             connect(m_audioStream, &audio::Stream::sampleRateChanged, this, [this]() {

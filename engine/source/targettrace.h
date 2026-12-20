@@ -38,7 +38,6 @@ class TargetTrace : public QObject
 
 public:
     explicit TargetTrace(QObject *parent = nullptr);
-    static TargetTrace *getInstance();
 
     bool active() const;
     void setActive(bool active);
@@ -94,7 +93,6 @@ private:
     std::vector<QPointF>    m_points;
     unsigned m_preset;
 
-    static TargetTrace *m_instance;
 
 };
 

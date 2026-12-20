@@ -23,7 +23,7 @@ namespace Source {
 
 Group::Group(QObject *parent)
     : Abstract::Source{parent},
-      m_sourceList(this, false)
+      m_sourceList(this)
 {
     qRegisterMetaType<::Source::Group *>("Source::Group*");
     setObjectName("Group");

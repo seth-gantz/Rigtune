@@ -25,15 +25,20 @@
 #include "audio/deviceinfo.h"
 #include "audio/stream.h"
 
+namespace audio {
+class Client;
+}
+
 class GeneratorThread : public QThread
 {
     Q_OBJECT
 
 public:
-    explicit GeneratorThread(QObject *parent);
+    // The generator's audio output goes through `client`, which must
+    // outlive the thread (engine::Context owns both, ARCHITECTURE T24).
+    GeneratorThread(audio::Client &client, QObject *parent);
     ~GeneratorThread();
 
-    static GeneratorThread *getInstance();
 
 public slots:
     void init();
@@ -109,7 +114,7 @@ private:
     void validateChannels();
     void updateAudio();
 
-    static GeneratorThread *s_instance;
+    audio::Client &m_client;
     audio::DeviceInfo::Id m_deviceId;
     audio::Stream *m_audioStream;
     QList<OutputDevice *> m_sources;

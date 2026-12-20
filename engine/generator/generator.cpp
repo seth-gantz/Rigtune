@@ -17,8 +17,8 @@
  */
 #include "generator.h"
 
-Generator::Generator(QObject *parent) : QObject(parent),
-    m_thread(parent), m_uuid(QUuid::createUuid())
+Generator::Generator(audio::Client &client, QObject *parent) : QObject(parent),
+    m_thread(client, parent), m_uuid(QUuid::createUuid())
 {
     QMetaObject::invokeMethod(&m_thread, "init", Qt::QueuedConnection);
 

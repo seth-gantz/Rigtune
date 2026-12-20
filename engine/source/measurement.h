@@ -37,6 +37,11 @@
 #include "math/filter.h"
 #include "container/circular.h"
 
+namespace audio {
+class Client;
+}
+class GeneratorThread;
+
 class Measurement : public Abstract::Source, public Meta::Measurement
 {
     Q_OBJECT
@@ -84,7 +89,10 @@ class Measurement : public Abstract::Source, public Meta::Measurement
     Q_PROPERTY(Meta::Measurement::InputFilter inputFilter READ inputFilter WRITE setInputFilter NOTIFY inputFilterChanged)
 
 public:
-    explicit Measurement(QObject *parent = nullptr);
+    // Audio input comes through `client`, the loopback reference ("Loop"
+    // channel) from `generator`. Both must outlive the measurement
+    // (engine::Context owns them, ARCHITECTURE T6).
+    Measurement(audio::Client &client, GeneratorThread &generator, QObject *parent = nullptr);
     ~Measurement() override;
 
     static const unsigned int TIMER_INTERVAL = 80; //ms = 12.5 per sec
@@ -143,6 +151,8 @@ private:
     QThread m_timerThread;
     InputDevice m_input;
 
+    audio::Client &m_client;
+    GeneratorThread &m_generator;
     audio::DeviceInfo::Id m_deviceId;
     audio::Stream *m_audioStream;
 

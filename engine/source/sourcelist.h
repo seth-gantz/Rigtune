@@ -18,6 +18,9 @@
 #ifndef SOURCELIST_H
 #define SOURCELIST_H
 
+#include <functional>
+#include <memory>
+
 #include <QObject>
 #include <QVector>
 #include <QString>
@@ -47,8 +50,15 @@ class SourceList : public QObject
     using const_iterator = QVector<Shared::Source>::const_iterator;
 
 public:
-    explicit SourceList(QObject *parent = nullptr, bool appendMeasurement = true);
+    // Makes a Measurement with its audio client and generator (T6). A list
+    // without one cannot add or load Measurements; a group's list loads
+    // them with the top list's.
+    using MeasurementFactory = std::function<std::shared_ptr<Measurement>()>;
+
+    explicit SourceList(QObject *parent = nullptr);
     SourceList *clone(QObject *parent, QUuid filter = {}, bool unrollGroups = false) const;
+
+    void setMeasurementFactory(MeasurementFactory factory);
 
     int count() const noexcept;
     const QVector<Shared::Source> &items() const;
@@ -161,9 +171,11 @@ private:
     bool loadList(const QJsonDocument &document, const QUrl &fileName) noexcept;
     template<typename T> bool loadObject(const QJsonObject &data, const SourceList *topList);
     template<typename T, typename... Ts> Shared::Source add(Ts...);
+    template<typename T> std::shared_ptr<T> create(const SourceList *topList) const;
     bool importFile(const QUrl &fileName, QString separator);
     void appendItemsFrom(const SourceList *list, QUuid filter, bool unrollGroups);
 
+    MeasurementFactory m_measurementFactory;
     QVector<Shared::Source> m_items; //TODO: unordered_map<uuid, shared_ptr>
     QList<QUuid> m_checked{};
     QUrl m_currentFile;

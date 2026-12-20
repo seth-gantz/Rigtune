@@ -33,8 +33,9 @@
 #include "remote/items/groupitem.h"
 #include "union.h"
 
-SourceList::SourceList(QObject *parent, bool appendMeasurement) :
+SourceList::SourceList(QObject *parent) :
     QObject(parent),
+    m_measurementFactory(),
     m_items(0), m_checked(),
     m_currentFile(),
     m_colorIndex(3),
@@ -43,17 +44,19 @@ SourceList::SourceList(QObject *parent, bool appendMeasurement) :
 {
     qRegisterMetaType<SourceList *>("SourceList*");
     m_items.reserve(64);
-
-    if (appendMeasurement) {
-        add<Measurement>();
-    }
 }
 SourceList *SourceList::clone(QObject *parent, QUuid filter, bool unrollGroups) const
 {
-    SourceList *list = new SourceList(parent, false);
+    SourceList *list = new SourceList(parent);
+    list->setMeasurementFactory(m_measurementFactory);
     list->appendItemsFrom(this, filter, unrollGroups);
 
     return list;
+}
+
+void SourceList::setMeasurementFactory(MeasurementFactory factory)
+{
+    m_measurementFactory = std::move(factory);
 }
 
 void SourceList::appendItemsFrom(const SourceList *list, QUuid filter, bool unrollGroups)
@@ -711,7 +714,10 @@ template<typename T> bool SourceList::loadObject(const QJsonObject &data, const 
     if (data.isEmpty())
         return false;
 
-    auto s = std::make_shared<T>();
+    auto s = create<T>(topList);
+    if (!s) {
+        return false;
+    }
     s->fromJSON(data, topList);
     Shared::Source shared{ s };
     appendItem(shared, false);
@@ -721,9 +727,27 @@ template<typename T> bool SourceList::loadObject(const QJsonObject &data, const 
 
 template<typename T, typename... Ts> Shared::Source SourceList::add(Ts... args)
 {
-    Shared::Source t{ std::make_shared<T>(&args...) };
-    appendItem(t, true);
-    return t;
+    if constexpr (std::is_same_v<T, Measurement>) {
+        static_assert(sizeof...(Ts) == 0, "Measurements come from the factory");
+        Shared::Source t{ create<Measurement>(this) };
+        appendItem(t, true);
+        return t;
+    } else {
+        Shared::Source t{ std::make_shared<T>(&args...) };
+        appendItem(t, true);
+        return t;
+    }
+}
+
+template<typename T> std::shared_ptr<T> SourceList::create(const SourceList *topList) const
+{
+    if constexpr (std::is_same_v<T, Measurement>) {
+        const auto &factory = (!m_measurementFactory && topList) ? topList->m_measurementFactory
+                                                                 : m_measurementFactory;
+        return factory ? factory() : nullptr;
+    } else {
+        return std::make_shared<T>();
+    }
 }
 Shared::Source SourceList::addUnion()
 {

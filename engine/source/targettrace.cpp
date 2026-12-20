@@ -47,20 +47,6 @@ const QList<std::pair<QString, std::vector<QPointF>>> TargetTrace::m_presets = {
 TargetTrace::TargetTrace(QObject *parent) : QObject(parent),
     m_points{ m_presets[0].second }, m_preset(0)
 {
-    Q_ASSERT(!m_instance);
-
-    m_instance = this;
-}
-
-TargetTrace *TargetTrace::m_instance = nullptr;
-
-TargetTrace *TargetTrace::getInstance()
-{
-    if (!m_instance) {
-        m_instance = new TargetTrace();
-    }
-
-    return m_instance;
 }
 
 bool TargetTrace::active() const

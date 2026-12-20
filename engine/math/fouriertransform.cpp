@@ -216,6 +216,9 @@ GNU_ALIGN void FourierTransform::fast(bool reverse, bool ultrafast)
             m_integratedB += m_fastB[m_swapMap[i]].real;
         }
 
+        // remove DC: subtract the mean of the windowed samples
+        m_integratedA /= m_size;
+        m_integratedB /= m_size;
         for (unsigned int i = 0; i < m_size; i++) {
             m_fastA[i] -= m_integratedA;
             m_fastB[i] -= m_integratedB;

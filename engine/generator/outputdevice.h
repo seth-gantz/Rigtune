@@ -18,6 +18,7 @@
 #ifndef OUTPUTDEVICE_H
 #define OUTPUTDEVICE_H
 
+#include "common/atomic.h"
 #include <QIODevice>
 #include <QDebug>
 
@@ -52,7 +53,7 @@ protected:
     QSet<int> m_channels;
     int m_sampleRate;
     int m_chanelCount;
-    float m_gain;
+    Atomic<float> m_gain;      // set in the generator thread, read in sample()
 };
 
 #endif // OUTPUTDEVICE_H

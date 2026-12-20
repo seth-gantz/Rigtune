@@ -157,7 +157,8 @@ jobs:
         run: command -v ninja || choco install ninja --no-progress -y
 
       # Must come before CMake: the x64 environment is what makes
-      # cmake/CompilerSettings.cmake define WIN64 (the #138 code paths).
+      # cmake/CompilerSettings.cmake define WIN64 (the macro for the engine's
+      # Windows-only code; the #138 NaN checks were under it).
       - name: Set up MSVC x64 environment
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
@@ -193,24 +194,15 @@ jobs:
                END {printf "Qt Test totals: %d passed, %d failed, %d skipped, %d expected failures\n", p, f, s, x}' ctest.log \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # #138 is Windows-only (the `#ifdef WIN64` NaN checks). Make sure this
-      # build really runs the WIN64 code and that the tests report #138 as
-      # an expected failure here. Once #138 is fixed (branch `fixes`), only
-      # the WIN64 check stays.
-      - name: '#138 runs, and is an expected failure'
+      # Make sure the Windows build exercises the engine's WIN64 code paths
+      # (the former #138 NaN checks lived there).
+      - name: Check that the WIN64 code paths were built
         if: runner.os == 'Windows' && (success() || failure())
         run: |
           if ! grep -q 'WIN64 code path compiled: yes' ctest.log; then
             echo "::error::The tests were not built with WIN64 defined, so the Windows code paths are untested. Is the MSVC x64 environment active before CMake?"
             exit 1
           fi
-          for test in TestAveraging TestDeconvolution; do
-            if ! grep -Eq "XFAIL +: ${test}::.*#138" ctest.log; then
-              echo "::error::${test} did not report the #138 expected failure. Was WIN64 defined?"
-              exit 1
-            fi
-          done
-          grep -E 'XFAIL +: .*#138' ctest.log
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -272,8 +264,8 @@ jobs:
             targets: all
             tests: '.*'
             allow_failure: false
-          # Allowed to fail until `fixes` is merged: it reports the known
-          # generator races (U11, tests/README.md).
+          # Allowed to fail until it has passed on CI; before the U11 fix it
+          # reported races in engine/generator (tests/README.md).
           - name: TSan (allowed to fail)
             variant: tsan
             build_type: Debug

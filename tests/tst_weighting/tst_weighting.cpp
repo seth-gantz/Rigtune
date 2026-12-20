@@ -119,8 +119,6 @@ void TestWeighting::conformance()
         qInfo("  outside class 1: %s", qPrintable(v));
     }
 
-    OSM_EXPECT_FAIL_UNTRACKED("B @96000", "U2");
-    OSM_EXPECT_FAIL_UNTRACKED("C @96000", "U2");
     QVERIFY2(violations.isEmpty(), qPrintable(violations.join("; ")));
 }
 

@@ -18,6 +18,7 @@
 #ifndef GENERATORTHREAD_H
 #define GENERATORTHREAD_H
 
+#include "common/atomic.h"
 #include <QThread>
 
 #include "outputdevice.h"
@@ -121,10 +122,12 @@ private:
     QSet<int> m_channels;
     mutable std::mutex m_channelsMutex;
 
-    float m_gain, m_duration;
-    int m_type;
-    int m_frequency, m_startFrequency, m_endFrequency;
-    bool m_enabled, m_evenPolarity;
+    // Written in this thread, read directly by Generator (GUI thread) and
+    // by the audio callback, hence atomic.
+    Atomic<float> m_gain, m_duration;
+    Atomic<int> m_type;
+    Atomic<int> m_frequency, m_startFrequency, m_endFrequency;
+    Atomic<bool> m_enabled, m_evenPolarity;
 };
 
 #endif // GENERATORTHREAD_H

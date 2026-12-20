@@ -18,6 +18,7 @@
 #ifndef SINNOISE_H
 #define SINNOISE_H
 
+#include "common/atomic.h"
 #include <QtMath>
 #include "outputdevice.h"
 
@@ -34,7 +35,7 @@ public slots:
 private:
     Sample sample() override;
 
-    float m_frequency;
+    Atomic<float> m_frequency; // set in the generator thread, read in sample()
     double m_phase;
 };
 

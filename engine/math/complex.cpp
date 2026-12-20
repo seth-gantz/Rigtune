@@ -17,6 +17,8 @@
  */
 #include "./complex.h"
 
+#include <cmath>
+
 const Complex Complex::i = {0, 1};
 
 float Complex::abs() const noexcept
@@ -158,12 +160,8 @@ const Complex Complex::operator/(const float &r) const
 }
 const Complex Complex::operator/(const Complex &c) const
 {
-    Complex rc;
-    float d = c.real * c.real + c.imag * c.imag;
-
-    rc.real = (real * c.real + imag * c.imag) / d;
-    rc.imag = (imag * c.real - real * c.imag) / d;
-
+    Complex rc = *this;
+    rc /= c;
     return rc;
 }
 Complex &Complex::operator/=(const float &r)
@@ -174,11 +172,21 @@ Complex &Complex::operator/=(const float &r)
 }
 Complex &Complex::operator/=(const Complex &c)
 {
-    float r = real, d = c.real * c.real + c.imag * c.imag;
-
-    real = (real * c.real + imag * c.imag) / d;
-    imag = (imag * c.real - r * c.imag) / d;
-
+    // Smith's algorithm: scale by the larger component of c instead of
+    // dividing by |c|^2, which overflows float once |c| > 1.8e19 (#124:
+    // high-order filters far from their corner frequency).
+    const float r = real;
+    if (std::abs(c.real) >= std::abs(c.imag)) {
+        const float t = c.imag / c.real;
+        const float d = c.real + c.imag * t;
+        real = (real + imag * t) / d;
+        imag = (imag - r * t) / d;
+    } else {
+        const float t = c.real / c.imag;
+        const float d = c.real * t + c.imag;
+        real = (real * t + imag) / d;
+        imag = (imag * t - r) / d;
+    }
     return *this;
 }
 

@@ -134,9 +134,9 @@ void SpectrogramSeriesNode::updateHistory()
         }
         value += m_source->module(i) * m_source->module(i);
     };
-    auto collected = [&] (const float & start, const float & end, const unsigned int &) {
+    auto collected = [&] (const float & start, const float & end, const unsigned int &count) {
 
-        value = 10 * log10f(value) + LEVEL_NORMALIZATION;
+        value = 10 * log10f(value / count) + LEVEL_NORMALIZATION;
 
         alpha = 1.0f;
         if (!std::isnormal(value) || value < floor) {

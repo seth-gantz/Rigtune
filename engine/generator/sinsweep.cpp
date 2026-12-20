@@ -36,15 +36,14 @@ SinSweep::SinSweep(GeneratorThread *parent) : OutputDevice(parent),
 
 Sample SinSweep::sample()
 {
-    auto T = m_duration;
-    auto t = m_phase;
-    float phase = 2.f * M_PI * m_start * T / std::log(m_end / m_start);
-    phase *= std::exp(std::log(m_end / m_start) * t / T) - 1;
+    // one consistent set of parameters per sample
+    const float T = m_duration, start = m_start, end = m_end;
+    double t = m_phase;
+    float phase = 2.f * M_PI * start * T / std::log(end / start);
+    phase *= std::exp(std::log(end / start) * t / T) - 1;
 
-    m_phase += 1.0 / m_sampleRate;
-    if (m_phase >= m_duration) {
-        m_phase = 0;
-    }
+    t += 1.0 / m_sampleRate;
+    m_phase = t >= T ? 0.0 : t;
 
     return {m_gain *std::sin(phase)};
 }

@@ -21,7 +21,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 ## Branches and commits
 
 * Work happens on `v2`, which starts at `tests-ci` (8091474), so the test suite and CI come along. Nothing is pushed. You push, or I ask first.
-* The 14 approved fixes are on the local branch `fixes` (tests-ci + 15 commits). They join `v2` after the Phase 1 parity comparison (open question 1).
+* The 14 approved fixes are on the local branch `fixes` (tests-ci + 15 commits). They were merged into `v2` after the Phase 1 parity comparison (open question 1), and the parity reference moved to the Qt 5 build of `fixes` (§1.2 step 6).
 * One commit per logical step, each building and passing the tests. Commit messages explain why, and end with the session trailers.
 * Files moved from `src/` keep their history (`git mv` in a commit of its own, before any edit) and their copyright headers.
 * New files carry `SPDX-License-Identifier: GPL-3.0-or-later`. OSM's headers say "version 3 … or (at your option) any later version".
@@ -96,7 +96,7 @@ This happens before any engine code changes, so the reference is the code as it 
    *Changed from the plan:* no clipping signal (the engine does not detect clipping; the tests cover peak meters) and one noise level instead of three (the coherence and averaging paths do not branch on the signal-to-noise ratio). The WAVs are generated, not committed; their SHA-256 values are in the reference, and the comparison checks them first.
 4. **Settings matrix** (`tools/offline-runner/cases.json`, 50 cases, one factor at a time around the defaults FFT 2¹⁴, Hann, low-pass averaging at 0.25 Hz): every FFT size 2¹⁰–2¹⁶ and LTW; every window; averaging off, low-pass at 0.25, 0.5 and 1 Hz, FIFO 1, 8 and 64; delay both ways and polarity; each input filter; a calibration file; the loop reference; gain and offset; swapped channels; and the other sample rates and signals with a few settings each. Each case runs 60 ticks (4.8 s) and is captured after tick 1, tick 24 (the first delay-finder run) and tick 60.
 5. **Saved files.** The Qt 5 build also saves `.osm` fixtures holding every item type (Measurement, Stored, Union, StandardLine, Filter, Windowing, Group, Equalizer), for the Phase 4 loader tests (ARCHITECTURE.md §6). *Done: `tests/fixtures/osm-1.5.2/` (session, one snapshot, one equaliser; 1.3 MB). OSM 1.5.2 does not round-trip them exactly (23 phase values move by one float ulp); `roundtrip.json` records how, and `offline-runner --check-fixtures` requires the Qt 6 engine to do exactly the same, which it does.*
-6. **The reference is committed** as `tools/offline-runner/reference/qt5-linux-gcc13.json` (480 KB). *Changed from the plan:* the full outputs are 69 MB, so the file holds, per case and capture, the SHA-256 of every array plus 16 sampled values of each (for the tolerance comparison on other platforms), and the signals' hashes. It was produced with Qt 5.15.13 and GCC 13.3 on Linux x86-64 at the qmake release flags (`-O2 -fno-fast-math -std=gnu++1z`). `parity.py compare` checks a run against it bit for bit; `parity.py diff` compares two full dumps array by array. As a check that the comparison is sensitive, the same Qt 5 code built with `-mfma -ffp-contract=fast` differs in 1390 of the 1800 arrays (the delay estimates stay the same).
+6. **The reference is committed** as `tools/offline-runner/reference/qt5-linux-gcc13.json` (480 KB). *Changed from the plan:* the full outputs are 69 MB, so the file holds, per case and capture, the SHA-256 of every array plus 16 sampled values of each (for the tolerance comparison on other platforms), and the signals' hashes. It was produced with Qt 5.15.13 and GCC 13.3 on Linux x86-64 at the qmake release flags (`-O2 -fno-fast-math -std=gnu++1z`). *Since `fixes` was merged, the reference is the same build of `fixes` instead of `tests-ci`; the Qt 6 engine is bit-identical to each in turn, and the runner's README lists what each fix changed.* `parity.py compare` checks a run against it bit for bit; `parity.py diff` compares two full dumps array by array. As a check that the comparison is sensitive, the same Qt 5 code built with `-mfma -ffp-contract=fast` differs in 1390 of the 1800 arrays (the delay estimates stay the same).
 
 ### 1.3 Restructure and port
 
@@ -123,17 +123,17 @@ This happens before any engine code changes, so the reference is the code as it 
 
 ### 1.5 CI
 
-*Done in `.github/workflows/ci.yml`: Linux (GCC 13), macOS (Apple clang, arm64) and Windows (MSVC x64) build with Qt 6.12.1 from install-qt-action, check warnings against the baseline, run CTest and print the Qt Test totals, and run the offline runner (bit for bit on Linux, `parity.py report` elsewhere, DESIGN D28). The signals are generated once, on Linux, and shared as an artifact. Linux also runs ASan+UBSan (the tests and the runner, RelWithDebInfo) and TSan (allowed to fail). Windows verifies the ASIO SDK checksums and that #138 is an expected failure. Not run yet: nothing is pushed, so the macOS and Windows builds and the `[clang]` and `[msvc]` baselines wait for the first run.*
+*Done in `.github/workflows/ci.yml`: Linux (GCC 13), macOS (Apple clang, arm64) and Windows (MSVC x64) build with Qt 6.12.1 from install-qt-action, check warnings against the baseline, run CTest and print the Qt Test totals, and run the offline runner (bit for bit on Linux, `parity.py report` elsewhere, DESIGN D28). The signals are generated once, on Linux, and shared as an artifact. Linux also runs ASan+UBSan (the tests and the runner, RelWithDebInfo) and TSan (allowed to fail until it has passed on CI; it reports nothing locally since `fixes` was merged). Windows verifies the ASIO SDK checksums and that the WIN64 code paths are built. Not run yet: nothing is pushed, so the macOS and Windows builds and the `[clang]` and `[msvc]` baselines wait for the first run.*
 
 * New jobs: CMake + Qt 6.12 on Linux, macOS and Windows; ASan+UBSan and TSan on Linux; the parity comparison.
 * The qmake/Qt 5 jobs are removed when the qmake project is.
-* The TSan job stays "allowed to fail" until `fixes` is merged, because the known generator races (U11) are only fixed there.
+* The TSan job stays "allowed to fail" until `fixes` is merged, because the known generator races (U11) are only fixed there. *Merged; it stays allowed to fail until it has passed once on CI.*
 * All actions are pinned to commit SHAs. `actionlint` stays clean.
 
 ### 1.6 Acceptance
 
 * `ctest` passes locally on Linux and in CI on all three platforms, with exactly the tests-ci counts: **418 pass, 33 expected failures, 2 skips**, plus the 29 passes of the new `tst_remoteapi`, `tst_levels` and `tst_context` (447 in all). After `fixes` is merged: 447 pass, 0 expected failures, 2 skips.
-* **Parity on Linux x86-64 with GCC 13:** the Qt 6 engine's output is **bit-identical** to the Qt 5 reference for every recording and every setting.
+* **Parity on Linux x86-64 with GCC 13:** the Qt 6 engine's output is **bit-identical** to the Qt 5 reference for every recording and every setting. *Met before and after the merge of `fixes`, each time against the Qt 5 build of the same sources.*
 * **Parity on macOS and Windows** (different compilers, and arm64 on Apple Silicon, where the compiler may fuse multiply-adds): differences are reported per quantity. They must be within the tolerances already justified in the tests-ci suite for the same quantity. Any difference outside them is investigated and explained before acceptance, and no tolerance is loosened to pass.
 * The engine has no Qt Quick or QML dependency (the check from 1.3 step 8).
 * The Windows build includes ASIO, and the SDK files' checksums verify.

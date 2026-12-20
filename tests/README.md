@@ -30,8 +30,9 @@ ctest --test-dir build --output-on-failure
 CTest counts executables. The suite's own numbers are Qt Test's per-function
 totals; on `tests-ci` they are 418 pass, 33 expected failures (XFAIL),
 2 skips. `v2` adds `tst_remoteapi` (5 pass), `tst_levels` (15 pass) and
-`tst_context` (9 pass), so before `fixes` is merged it has 447 pass,
-33 XFAIL, 2 skips:
+`tst_context` (9 pass). Since the `fixes` branch was merged it has 447 pass,
+no XFAIL and 2 skips (the 33 XFAIL lines were checks inside functions that
+passed, so the pass count did not change):
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -127,24 +128,32 @@ happens, and only for the check that fails. When the bug is fixed the check
 reports `XPASS`, which Qt Test counts as a failure, so remove the marker in
 the same change as the fix.
 
-* `OSM_EXPECT_FAIL_138(dataIndex)`: issue #138, active only when `WIN64` is
-  defined (MSVC x64 builds).
-* `QEXPECT_FAIL(..., "#124: ...")` in `tst_filtersource`: issue #124. The
-  marker is selected by a rule computed from the cause (order and corner
-  frequency at which `|denominator|²` overflows float), not from observed
-  failures.
-* `OSM_EXPECT_FAIL_UNTRACKED(dataIndex, "Un")`: a bug found while writing
-  these tests that has no issue number yet. Each one is listed below.
+There are currently **no expected failures**. Every bug in the two tables
+below was fixed in its own commit ("Fix #138: ...", "Fix U1: ..."), which
+also removed its marker; the tests that exposed the bugs now guard against
+regressions. The tables describe each bug as it was before its fix.
 
-### Known issues
+To mark a new bug:
+
+* `QEXPECT_FAIL(dataIndex, "#NNN: ...", Continue)` for a tracked issue. If
+  the bug is platform-specific, guard the marker with the same condition as
+  the code (for example, #138 was marked only when `WIN64` was defined).
+  Select markers by a rule derived from the cause, not from observed
+  failures (as #124's rows were chosen from the order and corner frequency
+  at which `|denominator|²` overflowed float).
+* `OSM_EXPECT_FAIL_UNTRACKED(dataIndex, "Un")` (`common/testutil.h`) for a
+  bug found while writing tests that has no issue number yet. Add it to the
+  table below.
+
+### Known issues (fixed)
 
 | Issue | Where | Test | Platforms |
 |---|---|---|---|
 | #138 | `averaging.cpp` (2×), `deconvolution.cpp`, `measurement.cpp`: under `#ifdef WIN64`, NaN is tested with `x / 0.f != x` (true for NaN and every finite value) or `x / 0.f == x` (true only for ±inf) | `tst_averaging::nanIsSkippedOnAppend`, `nanLeavesWindowCleanly`; `tst_deconvolution::nanSampleIsReadAsZero` | Windows (MSVC x64) only. The `measurement.cpp` site is not covered (see "Not covered"). |
 | #124 | `Complex::operator/` and `/=` divide by `|c|²` in float, which overflows once `|c| > 1.8e19`. In `FilterSource`, a Butterworth high-pass at 40 Hz, order 7–10, gives NaN in the passband (order 10: from 3.4 kHz). A low-pass returns 0 below about −386 dB. | `tst_filtersource::responseMatchesScipy` and `magnitudeIsFinite`, rows `ButterworthHPF … 40 Hz n7..n10` | all |
-| #134 | The RTA and spectrum renderers sum the power of the bins in each points-per-octave band instead of averaging it | not testable here (see "Not covered") | all |
+| #134 | The RTA and spectrum renderers summed the power of the bins in each points-per-octave band instead of averaging it. Since the fix a band shows the mean power of its bins: a flat spectrum reads the same at every PPO setting, but a pure tone reads 10·log10(bins in its band) lower than before and pink noise falls 3 dB per octave. | not testable here (see "Not covered") | all |
 
-### Untracked findings
+### Untracked findings (fixed)
 
 | ID | Finding | Where | Test |
 |---|---|---|---|
@@ -195,7 +204,6 @@ mkspec would otherwise add. Float division by zero is defined by IEEE 754
 * `Complex::normalize()` of a zero value (NaN phase where |H| is 0 or underflows).
 * `WindowFunction::setType()` before `setSize()` (0/0, overwritten by `setSize()`).
 * the default `BandPass()` constructor (f = 0, fs = 0, NaN coefficients until set).
-* `FrequencyBasedSeriesHelper::iterate()` with ppo = 0 (`1/0 = inf`, see U10).
 
 The job looks for real undefined behaviour instead (integer overflow, invalid
 shifts, misaligned or null access, out-of-range enums and so on).
@@ -211,6 +219,8 @@ ctest --test-dir build-asan --output-on-failure
 build-asan/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
     --signals /tmp/signals --out /tmp/asan.json        # signals: tools/offline-runner/README.md
 python3 tools/offline-runner/parity.py compare tools/offline-runner/reference/qt5-linux-gcc13.json /tmp/asan.json
+# optionally add -DCMAKE_CXX_FLAGS=-D_GLIBCXX_SANITIZE_VECTOR to the first call:
+# ASan then also checks std::vector accesses past size() (clean since the U4 fix)
 
 # Thread sanitizer (generator and audio-client threading)
 cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAPP_SANITIZE=thread -DCMAKE_PREFIX_PATH=...
@@ -254,15 +264,18 @@ The tests handle this without a suppression file:
 There is intentionally no `tsan.supp`. TSan matches a suppression against
 every frame of both stacks, and every setter runs under Qt's event loop, so
 an entry such as `race:libQt6Core` would also hide the real races (U11).
-What TSan reports with this setup is in OSM code: on `v2` before the fixes
-are merged, 12 reports in `tst_threads`, all of them U11 (`OutputDevice`
-gain, `GeneratorThread` settings and polarity, the sine, sweep and noise
-parameters read in `sample()`), and none in `tst_generators` or
-`tst_context`. The CI TSan job is allowed to fail until U11 is fixed.
+What TSan reports with this setup is in OSM code. Before the U11 fix it was
+12 reports in `tst_threads`, all of them U11 (`OutputDevice` gain,
+`GeneratorThread` settings and polarity, the sine, sweep and noise parameters
+read in `sample()`); since the fix it reports nothing in `tst_generators`,
+`tst_threads` or `tst_context`. The CI TSan job is still allowed to fail;
+make it required (remove `allow_failure` from its matrix entry) once it has
+passed on CI.
 
 ## Not covered
 
-* **#134 (band summation).** The summation happens in the renderers
+* **#134 (band level).** The per-band reduction (the mean of `module²`
+  since the #134 fix) happens in the renderers
   (`chart/opengl/rtaseriesrenderer.cpp`, `spectrogramseriesrenderer.cpp`,
   `chart/metal/rtaseriesnode.mm`, `spectrogramseriesnode.mm`), inside
   `collected` callbacks that need an OpenGL or Metal context.

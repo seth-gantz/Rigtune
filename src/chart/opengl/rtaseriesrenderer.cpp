@@ -226,10 +226,10 @@ void RTASeriesRenderer::renderPPOLine()
 
     unsigned int i = 0, verticiesCount = 0;
     Math::EqualLoudnessContour elc;
-    auto collected = [ &, this] (const float & start, const float & end, const unsigned int &) {
+    auto collected = [ &, this] (const float & start, const float & end, const unsigned int &count) {
 
         auto frequencyPoint = (start + end) / 2;
-        value = 10 * log10f(value) + offset;
+        value = 10 * log10f(value / count) + offset;
         if (m_scale == RTAPlot::Scale::Phon) {
             value = elc.phone(frequencyPoint, value + LEVEL_NORMALIZATION) - LEVEL_NORMALIZATION;
         }
@@ -291,9 +291,9 @@ void RTASeriesRenderer::renderBars()
 
     Math::EqualLoudnessContour elc;
     unsigned int i = 0;
-    auto collected = [ &, this] (const float & start, const float & end, const unsigned int &) {
+    auto collected = [ &, this] (const float & start, const float & end, const unsigned int &count) {
 
-        value = 10 * log10f(value) + offset;
+        value = 10 * log10f(value / count) + offset;
         peak  = 10 * log10f(peak) + offset;
 
         auto frequencyPoint = (start + end) / 2;

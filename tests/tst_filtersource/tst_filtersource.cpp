@@ -60,29 +60,6 @@ QString rowName(const QJsonObject &c)
     return name;
 }
 
-//! Rows hit by #124: Complex::operator/ squares the divisor in float, which
-//! overflows (|denominator|^2 > FLT_MAX) once (f / fc)^order exceeds
-//! ~1.8e19. Within the 24 kHz test range that is fc = 40 Hz, order >= 7
-//! (600^7 = 2.8e19). For the high-pass the numerator overflows too and the
-//! passband becomes NaN (the reported symptom: no response above ~3.4 kHz
-//! at 40 Hz, order 10). For the low-pass the same overflow returns 0 where
-//! the true response is below -386 dB, which no comparison here can see.
-//! The rule is computed from the cause, not from observed failures, so the
-//! marker cannot silently cover an unrelated failure in another row.
-bool overflows124(const QJsonObject &c)
-{
-    const double wMax = 24000.0 / c["cornerFrequency"].toDouble();
-    return c["type"].toString() == "ButterworthHPF"
-           && c["order"].toInt() * std::log10(wMax) > std::log10(1.8e19);
-}
-
-//! Untracked U7: Bessel order 2 uses a frequency normalisation of 4/3
-//! instead of 1.36165 (the -3 dB-at-fc constant; orders 3..6 are right).
-bool bessel2(const QJsonObject &c)
-{
-    return c["type"].toString().startsWith("Bessel") && c["order"].toInt() == 2;
-}
-
 } // namespace
 
 class TestFilterSource : public QObject
@@ -154,11 +131,6 @@ void TestFilterSource::responseMatchesScipy()
     }
     qInfo("%d bins compared; max finite errors: |H| %.3g relative, phase %.3g rad", compared, worstMag, worstPhase);
 
-    if (overflows124(c)) {
-        QEXPECT_FAIL("", "#124: float overflow in Complex::operator/ for high-order Butterworth", Continue);
-    } else if (bessel2(c)) {
-        OSM_EXPECT_FAIL_UNTRACKED("", "U7");
-    }
     QVERIFY2(failures.isEmpty(), qPrintable(failures.join("; ")));
 }
 
@@ -192,13 +164,6 @@ void TestFilterSource::magnitudeIsFinite()
     if (bad) {
         qInfo("%d of %u bins not finite, from %.1f Hz", bad, filter.frequencyDomainSize(), double(firstBad));
     }
-    if (overflows124(c)) {
-        QEXPECT_FAIL("", "#124: float overflow in Complex::operator/ for high-order Butterworth", Continue);
-    } else if (c["type"].toString() == "BesselHPF") {
-        // Bessel() maps s -> 1/s for the high-pass, which divides by zero at
-        // 0 Hz (bin 0) and gives NaN where the response is 0.
-        OSM_EXPECT_FAIL_UNTRACKED("", "U9");
-    }
     QVERIFY2(bad == 0, qPrintable(QString("%1 bins not finite from %2 Hz").arg(bad).arg(firstBad)));
 }
 
@@ -214,10 +179,7 @@ void TestFilterSource::binFrequencies()
 }
 
 // Impulse response (inverse FFT of H over all bins), Butterworth LPF order 4
-// at 1 kHz, against numpy irfft of the exact H. OSM fills the negative
-// frequencies at index N - i - 1 instead of N - i, i.e. shifted by one bin,
-// which leaves an error of the order of the bin-to-bin change of H
-// (measured ~1e-3 of the peak here). Untracked U8.
+// at 1 kHz, against numpy irfft of the exact H.
 void TestFilterSource::impulseResponse()
 {
     OSM_LOAD_REFERENCE(ref, "filtersource.json");
@@ -246,7 +208,6 @@ void TestFilterSource::impulseResponse()
     }
     qInfo("max |error| %.3g at n = %d (tolerance %.0e, peak %.4f)", worst, worstN, tolerance,
           *std::max_element(expect.begin(), expect.end()));
-    OSM_EXPECT_FAIL_UNTRACKED("", "U8");
     QVERIFY2(worst <= tolerance, qPrintable(QString("max |error| %1 at n = %2").arg(worst).arg(worstN)));
 }
 

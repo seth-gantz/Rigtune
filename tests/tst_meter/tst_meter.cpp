@@ -12,7 +12,7 @@
  *  and accumulates squares in double with compensated summation.
  *
  *  Leq: energy mean of one-second dB values over a sliding window
- *  (1 .. 120 min), summed in float in a binary tree of 4096 leaves.
+ *  (1 .. 120 min), summed in float in a binary tree of 8192 leaves.
  */
 #include <cmath>
 #include <limits>
@@ -194,9 +194,7 @@ void TestMeter::nanSampleCountsAsZero()
 }
 
 // When the peak sample leaves the window, the peak must become the largest
-// sample still in the window. Meter instead restarts from the newest
-// sample, so the peak under-reads until a larger sample arrives.
-// Untracked U3.
+// sample still in the window.
 void TestMeter::peakAfterPeakLeavesWindow()
 {
     Meter meter(4);                     // window of 4 samples, Z weighting
@@ -205,18 +203,10 @@ void TestMeter::peakAfterPeakLeavesWindow()
     }
     // window now holds 2, 1, 1, 0.5
     qInfo("peakSquared %.4g after the peak left the window; largest in window is 4", meter.peakSquared());
-    OSM_EXPECT_FAIL_UNTRACKED("", "U3");
     QCOMPARE(meter.peakSquared(), 4.0);
 }
 
-// After reset() the meter must only reflect new samples. Circular::clear()
-// (used by reset()) empties the vector but replace() keeps writing into its
-// old storage, so the samples from before the reset are subtracted again
-// during the first window and the level reads low (here 0, i.e. -inf dB).
-// Measurement resets its level meters on activation, on error and on
-// reset. Untracked U4. (Circular::resize() also ends in clear(), so every
-// Circular accesses elements past size(): ASan with -D_GLIBCXX_SANITIZE_VECTOR
-// reports container-overflow in Circular::replace() on the first add().)
+// After reset() the meter must only reflect new samples.
 void TestMeter::resetDiscardsHistory()
 {
     Meter meter(Weighting::Z, Meter::Fast);
@@ -229,16 +219,13 @@ void TestMeter::resetDiscardsHistory()
         meter.add(0.5);
     }
     qInfo("value after reset and 1000 samples of 0.5: %.6g (expected 0.25)", meter.value());
-    OSM_EXPECT_FAIL_UNTRACKED("", "U4");
     QVERIFY2(std::abs(meter.value() / 0.25 - 1) <= 1e-12, qPrintable(QString::number(meter.value())));
 }
 
-// One NaN input sample must not disable an A/B/C-weighted meter. The NaN
-// enters the weighting IIR state, every later output is NaN, and Meter
-// counts NaN as 0, so the meter reads 0 until the sample rate is set again.
-// Expected: after the NaN has left the window, the level is back to the
-// pre-NaN value (tolerance: 1% of the mean square, far above float effects,
-// far below the 100% loss). Untracked U5.
+// One NaN input sample must not disable an A/B/C-weighted meter (it must
+// not reach the weighting IIR state). Expected: after the NaN has left the
+// window, the level is back to the pre-NaN value (tolerance: 1% of the mean
+// square, far above float effects, far below a 100% loss).
 void TestMeter::nanDoesNotLatchWeightedMeter()
 {
     Meter meter(Weighting::A, Meter::Fast);
@@ -253,7 +240,6 @@ void TestMeter::nanDoesNotLatchWeightedMeter()
         meter.add(sine(n, 1000, 0.5));
     }
     qInfo("A-weighted value before NaN %.6g, 1 s after %.6g", before, meter.value());
-    OSM_EXPECT_FAIL_UNTRACKED("", "U5");
     QVERIFY2(std::abs(meter.value() / before - 1) <= 0.01, qPrintable(QString::number(meter.value())));
 }
 
@@ -279,10 +265,8 @@ void TestMeter::leqSteadyLevel_data()
 }
 
 // A steady 94 dB over twice the window (so the circular buffer wraps) must
-// read 94 dB. 120 min: the tree has 4096 leaves, so seconds 4097..7200 of
-// the window are dropped while the sum is still divided by 7200, and the
-// result is 10 log10(4096 / 7200) = -2.45 dB low. 120 min is the default
-// window (Leq() uses the largest). Untracked U6.
+// read 94 dB, for every window including the default 120 min (7200 s,
+// more than the 2^12 leaves the tree had before the U6 fix).
 void TestMeter::leqSteadyLevel()
 {
     QFETCH(QString, time);
@@ -295,9 +279,6 @@ void TestMeter::leqSteadyLevel()
     }
     const double value = leq.value();
     qInfo("Leq %.6f dB (tolerance %.2g dB)", value, leqTolerance(94));
-    if (seconds > 4096) {
-        OSM_EXPECT_FAIL_UNTRACKED("120 min", "U6");
-    }
     QVERIFY2(std::abs(value - 94) <= leqTolerance(94), qPrintable(QString::number(value, 'f', 6)));
 }
 

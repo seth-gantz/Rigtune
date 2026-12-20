@@ -24,7 +24,8 @@ namespace osmtest {
 
 // ---------------------------------------------------------------- platform
 
-//! The app compiles separate NaN checks under WIN64 (see issue #138).
+//! qmake defines WIN64 for MSVC x64 builds. The app's Windows-only NaN checks
+//! (issue #138, since removed) were compiled under it.
 #if defined(WIN64)
 constexpr bool kWin64CodePath = true;
 #else
@@ -43,14 +44,6 @@ constexpr bool kArmSimd = false;
 // Known bugs are marked with QEXPECT_FAIL only where they fail, so the suite
 // stays green while the bug is open and turns red (XPASS) once it is fixed,
 // prompting removal of the marker.
-
-//! #138: Windows builds test for NaN with `x / 0.f`, which is true for NaN.
-#if defined(WIN64)
-#define OSM_EXPECT_FAIL_138(dataIndex) \
-    QEXPECT_FAIL(dataIndex, "#138: WIN64 NaN check `x / 0.f` lets NaN through", Continue)
-#else
-#define OSM_EXPECT_FAIL_138(dataIndex) do {} while (false)
-#endif
 
 //! Bugs found while writing these tests that have no issue number yet.
 //! Each one is described in tests/README.md under "Untracked findings".

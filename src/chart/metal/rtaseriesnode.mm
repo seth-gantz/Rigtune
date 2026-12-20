@@ -224,7 +224,7 @@ void RTASeriesNode::renderLine()
             }
 
             auto frequency = (start + end) / 2;
-            value = 10 * log10f(value) + offset;
+            value = 10 * log10f(value / count) + offset;
             if (m_scale == RTAPlot::Scale::Phon) {
                 value = elc.phone(frequency, value + LEVEL_NORMALIZATION) - LEVEL_NORMALIZATION;
             }
@@ -320,13 +320,13 @@ void RTASeriesNode::renderBars()
 
     unsigned int i = 0;
     auto maxI = maxBufferSize - (m_showPeaks ? 24 : 12);
-    auto collected = [ &, this] (const float & start, const float & end, const unsigned int &) {
+    auto collected = [ &, this] (const float & start, const float & end, const unsigned int &count) {
         if (i > maxI) {
             qCritical("out of range");
             return;
         }
 
-        value = 10 * log10f(value) + offset;
+        value = 10 * log10f(value / count) + offset;
         peak  = 10 * log10f(peak) + offset;
         auto frequencyPoint = (start + end) / 2;
         if (m_scale == RTAPlot::Scale::Phon) {

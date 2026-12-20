@@ -18,6 +18,7 @@
 #ifndef SINSWEEP_H
 #define SINSWEEP_H
 
+#include "common/atomic.h"
 #include "outputdevice.h"
 class GeneratorThread;
 class SinSweep : public OutputDevice
@@ -41,11 +42,12 @@ public slots:
 private:
     Sample sample();
 
-    float m_frequency;
-    double m_phase;
-    float m_start;
-    float m_end;
-    float m_duration;
+    // set in the generator thread, read in sample() (audio thread)
+    Atomic<float> m_frequency;
+    Atomic<double> m_phase;
+    Atomic<float> m_start;
+    Atomic<float> m_end;
+    Atomic<float> m_duration;
 
 signals:
     void frequencyChanged(int);

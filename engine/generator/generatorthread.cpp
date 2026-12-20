@@ -20,7 +20,6 @@
 
 #include "generatorthread.h"
 #include "audio/client.h"
-#include "notifier.h"
 
 #include "whitenoise.h"
 #include "pinknoise.h"
@@ -192,7 +191,7 @@ void GeneratorThread::setEvenPolarity(bool evenPolarity)
 void GeneratorThread::validateChannels()
 {
     if (enabled() && m_channels.size() == 0) {
-        emit Notifier::getInstance()->newMessage("Generator", "Output channels are not set");
+        emit message("Generator", "Output channels are not set");
     }
 }
 

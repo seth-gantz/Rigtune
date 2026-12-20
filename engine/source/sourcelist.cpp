@@ -201,6 +201,7 @@ void SourceList::clean() noexcept
     while (m_items.size() > 0) {
         auto item = get_ref(0);
         emit preItemRemoved(item.uuid());
+        disconnect(item.get(), &Abstract::Source::message, this, &SourceList::message);
         m_items.removeAt(0);
         emit postItemRemoved();
         item->destroy();
@@ -788,6 +789,7 @@ void SourceList::appendItem(const Shared::Source &item, bool autocolor)
         item->setColor(nextColor());
     }
     m_items.append(item);
+    connect(item.get(), &Abstract::Source::message, this, &SourceList::message, Qt::UniqueConnection);
     emit postItemAppended(item);
     emit countChanged();
 }
@@ -808,6 +810,7 @@ void SourceList::removeItem(const Shared::Source &item, bool deleteItem)
         if (m_items.at(i) == item) {
             auto item = get_ref(i);
             emit preItemRemoved(item.uuid());
+            disconnect(item.get(), &Abstract::Source::message, this, &SourceList::message);
             m_items.replace(i, Shared::Source{});
             m_items.removeAt(i);
             if (deleteItem) {

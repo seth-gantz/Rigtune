@@ -18,7 +18,6 @@
 #include "union.h"
 #include "stored.h"
 #include "sourcelist.h"
-#include "notifier.h"
 #include <QJsonArray>
 #include <cmath>
 
@@ -209,8 +208,8 @@ void Union::calc() noexcept
                         //resize
                     } else {
                         setActive(false);
-                        emit Notifier::getInstance()->newMessage(name(),
-                                                                 " Sources must have the same window size and sample rate: " + s->name());
+                        emit message(name(),
+                                     " Sources must have the same window size and sample rate: " + s->name());
                         return;
                     }
                 }
@@ -667,7 +666,8 @@ bool Union::checkLoop(Union *target) const
                 continue;
             }
             if ((unionSource.get() == target) || unionSource->checkLoop(target)) {
-                emit Notifier::getInstance()->newMessage("Source loop detected:", target->name());
+                // checkLoop() is const; emitting changes nothing in the union.
+                emit const_cast<Union *>(this)->message("Source loop detected:", target->name());
                 return true;
             }
         }

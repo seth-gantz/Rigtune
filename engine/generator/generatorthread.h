@@ -102,6 +102,8 @@ signals:
     void sampleOut(float);
     void channelsChanged(QSet<int>);
     void evenPolarityChanged(bool);
+    // A message for the user (ARCHITECTURE T22).
+    void message(QString title, QString text);
 
 private:
     void validateChannels();

@@ -150,6 +150,9 @@ signals:
     void postItemChanged(const Shared::Source &, const QVector<int> &roles);
 
     void selectedChanged();
+
+    // A message from one of the sources, or from a group's sources.
+    void message(QString title, QString text);
     void loaded(QUrl fileName);
 
     void countChanged();

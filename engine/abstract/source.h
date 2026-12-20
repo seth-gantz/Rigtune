@@ -85,6 +85,9 @@ signals:
     void    colorChanged(QColor);
     void    sampleRateChanged(unsigned int);
     void    beforeDestroy(Source *);   //TODO: delete
+    // A message for the user (ARCHITECTURE T22). May be emitted from the
+    // source's compute thread; SourceList forwards it.
+    void    message(QString title, QString text);
 
 private:
     QString                 m_name;

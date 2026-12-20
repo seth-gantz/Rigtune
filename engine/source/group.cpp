@@ -32,6 +32,7 @@ Group::Group(QObject *parent)
 
     connect(&m_sourceList, &SourceList::preItemAppended, this, &Group::sizeChanged);
     connect(&m_sourceList, &SourceList::preItemRemoved, this, &Group::sizeChanged);
+    connect(&m_sourceList, &SourceList::message, this, &Group::message);
 }
 
 void Group::destroy()

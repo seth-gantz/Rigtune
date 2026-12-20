@@ -28,7 +28,6 @@ set(ENGINE_SOURCES
     audio/plugin.cpp
     audio/stream.cpp
 
-    common/notifier.cpp
     common/profiler.cpp
     common/wavfile.cpp
 
@@ -107,7 +106,7 @@ endif()
 add_library(engine_core STATIC ${ENGINE_SOURCES})
 
 # The inherited sources include each other by bare file name ("metabase.h",
-# "notifier.h") as well as by path from the engine root; keep both working.
+# "item.h") as well as by path from the engine root; keep both working.
 set(ENGINE_INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/meta

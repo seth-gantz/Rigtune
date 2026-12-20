@@ -28,7 +28,7 @@
 #include "crestfactorplot.h"
 #include "nyquistplot.h"
 #include "levelplot.h"
-#include "src/sourcelist.h"
+#include "source/sourcelist.h"
 #include "source/group.h"
 
 using namespace Chart;

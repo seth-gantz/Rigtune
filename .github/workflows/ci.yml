@@ -53,7 +53,7 @@ jobs:
             tests_config: debug sanitizer sanitize_address sanitize_undefined
             allow_failure: false
           # Generator and audio-client threading. Allowed to fail: it reports
-          # the known races in src/generator (see tests/README.md).
+          # the known races in engine/generator (see tests/README.md).
           - name: generator threads with TSan (allowed to fail)
             variant: tsan
             build_app: false

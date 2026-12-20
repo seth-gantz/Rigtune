@@ -7,10 +7,11 @@ QT -= gui
 CONFIG += c++1z console testcase
 CONFIG -= app_bundle
 
-OSM_ROOT = $$clean_path($$PWD/../..)
-OSM_SRC  = $$OSM_ROOT/src
+OSM_ROOT   = $$clean_path($$PWD/../..)
+OSM_ENGINE = $$OSM_ROOT/engine
+OSM_SRC    = $$OSM_ROOT/src
 
-INCLUDEPATH += $$OSM_SRC $$OSM_SRC/model $$PWD
+INCLUDEPATH += $$OSM_ENGINE $$OSM_SRC $$OSM_SRC/model $$PWD
 
 # Same defines as the application build.
 DEFINES += QT_DEPRECATED_WARNINGS QT_MESSAGELOGCONTEXT
@@ -22,7 +23,7 @@ DEFINES += OSM_TEST_REFERENCE_DIR=\\\"$$clean_path($$PWD/../reference)\\\"
 equals(QT_ARCH, "arm64")|equals(QT_ARCH, "arm") {
     OSM_SIMD_SOURCES =
 } else {
-    OSM_SIMD_SOURCES = $$OSM_SRC/math/ssemath.cpp
+    OSM_SIMD_SOURCES = $$OSM_ENGINE/math/ssemath.cpp
 }
 
 # Sanitizers. Qt's sanitizer.prf adds -fsanitize=...; make UBSan fatal so a
@@ -57,11 +58,11 @@ msvc: QMAKE_CXXFLAGS += /utf-8
 
 # Source groups that several tests need.
 OSM_FFT_SOURCES = \
-    $$OSM_SRC/math/fouriertransform.cpp \
-    $$OSM_SRC/math/windowfunction.cpp \
-    $$OSM_SRC/math/complex.cpp \
+    $$OSM_ENGINE/math/fouriertransform.cpp \
+    $$OSM_ENGINE/math/windowfunction.cpp \
+    $$OSM_ENGINE/math/complex.cpp \
     $$OSM_SIMD_SOURCES
 OSM_FFT_HEADERS = \
-    $$OSM_SRC/math/windowfunction.h
+    $$OSM_ENGINE/math/windowfunction.h
 
 HEADERS += $$PWD/testutil.h $$PWD/threadutil.h

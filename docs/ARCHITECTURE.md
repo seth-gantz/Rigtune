@@ -38,6 +38,8 @@ Rules:
 
 ## 2. Engine contents
 
+*Phase 1 moved these files with `git mv` (commit "engine: move the engine sources from src/ to engine/"). The "From OSM" column gives their path on `tests-ci`. Within each directory, file names are unchanged; `inputdevice`, `sourcelist` and `targettrace` went to `engine/source/`, `armmath.h` to `engine/math/`, and `logger`, `notifier`, `profiler`, `atomic.h` and `wavfile` to `engine/common/` for now (`wavfile` moves to `engine/io/` with the session code in Phase 4). `frequencybasedserieshelper` stays in `src/chart/` until T19 moves it. The app-side files (`src/common/settings`, `workingfolder` and the rest, `src/model/`, `devicemodel`, `channelmodel`) stay in `src/` until the app takes them over in Phase 3.*
+
 | Engine directory | From OSM | Notes |
 |---|---|---|
 | `engine/math/` | `src/math/` (34 files), `src/armmath.h` | Pure C++ apart from `QtMath`. `WindowFunction` is a QObject (signals only). Covered by tests-ci. |

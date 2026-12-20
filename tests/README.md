@@ -7,9 +7,14 @@ band grouping. They exist so that refactoring (for example a Qt 6 port)
 cannot silently change measurement results.
 
 The tests use Qt Test, with one executable per area and a qmake `subdirs`
-project. Each test compiles only the files under `src/` that it needs, so a
-test failure points at a small amount of code. The tests need nothing beyond
-the Qt modules the app already uses.
+project. Each test compiles only the engine files it needs, so a test failure
+points at a small amount of code. The tests need nothing beyond the Qt
+modules the app already uses.
+
+On branch `v2` the engine files moved from `src/` to `engine/` (same paths
+below it, except that `inputdevice`, `sourcelist` and `targettrace` went to
+`engine/source/`). The file headers of the tests still name the `src/` paths
+of `tests-ci`: the test code is not edited during the port.
 
 ## Running
 

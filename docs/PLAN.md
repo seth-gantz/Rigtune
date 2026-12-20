@@ -84,7 +84,7 @@ This happens before any engine code changes, so the reference is the code as it 
    * delivers the queued `onSampleRateChanged()` and calls it once more, so the start state does not depend on thread timing, and allocates the Measurement over zeroed memory, so the member its constructor leaves uninitialised (`m_resetDelay`, reported in the Phase 1 report) starts the same in every run;
    * runs every case twice in fresh objects and fails if the two runs differ in any bit.
 
-   The seam in the API (T6, T23, T24) still comes with the port; the runner does not depend on it. The same `main.cpp` builds against the Qt 5 sources (`tools/offline-runner/qt5/offline-runner.pro`, pointed at a temporary worktree of `tests-ci`) and against the Qt 6 engine.
+   The seam in the API (T6, T23, T24) still comes with the port; the runner does not depend on it. The same `main.cpp` builds against the Qt 5 sources (`tools/offline-runner/qt5/offline-runner.pro`, pointed at a temporary worktree of `tests-ci`; it also builds v2's layout) and against the Qt 6 engine.
 3. **Signals.** `tools/offline-runner/make_signals.py` (numpy 2.5.5 and scipy 1.18.1, the versions `tests/reference/generate.py` used; fixed seeds) writes:
    * pink noise through a modelled loudspeaker and room (3 ms, high-pass, +6 dB peak, a reflection, noise 40 dB down) at 44.1, 48 and 96 kHz;
    * an exponential sweep, inverted, 10 ms late and low-passed;

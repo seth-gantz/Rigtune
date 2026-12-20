@@ -8,45 +8,45 @@
 # CONFIG += osm_music_noise; without them MusicNoise logs "can't load
 # Music-Noise" once and outputs NaN, which no test uses.
 
-INCLUDEPATH += $$OSM_SRC/common $$OSM_SRC/generator
+INCLUDEPATH += $$OSM_ENGINE/common $$OSM_ENGINE/generator
 
 OSM_GENERATOR_NAMES = generatorthread outputdevice whitenoise pinknoise sinnoise \
     sinsweep musicnoise burstnoise mlsplus brownnoise sinburst
 for (name, OSM_GENERATOR_NAMES) {
-    SOURCES += $$OSM_SRC/generator/$${name}.cpp
-    HEADERS += $$OSM_SRC/generator/$${name}.h
+    SOURCES += $$OSM_ENGINE/generator/$${name}.cpp
+    HEADERS += $$OSM_ENGINE/generator/$${name}.h
 }
 
 SOURCES += \
-    $$OSM_SRC/common/notifier.cpp \
-    $$OSM_SRC/common/wavfile.cpp \
-    $$OSM_SRC/audio/client.cpp \
-    $$OSM_SRC/audio/deviceinfo.cpp \
-    $$OSM_SRC/audio/format.cpp \
-    $$OSM_SRC/audio/plugin.cpp \
-    $$OSM_SRC/audio/stream.cpp
+    $$OSM_ENGINE/common/notifier.cpp \
+    $$OSM_ENGINE/common/wavfile.cpp \
+    $$OSM_ENGINE/audio/client.cpp \
+    $$OSM_ENGINE/audio/deviceinfo.cpp \
+    $$OSM_ENGINE/audio/format.cpp \
+    $$OSM_ENGINE/audio/plugin.cpp \
+    $$OSM_ENGINE/audio/stream.cpp
 HEADERS += \
-    $$OSM_SRC/common/notifier.h \
-    $$OSM_SRC/common/wavfile.h \
-    $$OSM_SRC/audio/client.h \
-    $$OSM_SRC/audio/deviceinfo.h \
-    $$OSM_SRC/audio/format.h \
-    $$OSM_SRC/audio/plugin.h \
-    $$OSM_SRC/audio/stream.h
+    $$OSM_ENGINE/common/notifier.h \
+    $$OSM_ENGINE/common/wavfile.h \
+    $$OSM_ENGINE/audio/client.h \
+    $$OSM_ENGINE/audio/deviceinfo.h \
+    $$OSM_ENGINE/audio/format.h \
+    $$OSM_ENGINE/audio/plugin.h \
+    $$OSM_ENGINE/audio/stream.h
 
 macx {
-    HEADERS += $$OSM_SRC/audio/plugins/coreaudio.h
-    SOURCES += $$OSM_SRC/audio/plugins/coreaudio.cpp
+    HEADERS += $$OSM_ENGINE/audio/plugins/coreaudio.h
+    SOURCES += $$OSM_ENGINE/audio/plugins/coreaudio.cpp
     LIBS += -framework CoreAudio -framework AudioToolbox
 }
 win32 {
-    HEADERS += $$OSM_SRC/audio/plugins/wasapi.h
-    SOURCES += $$OSM_SRC/audio/plugins/wasapi.cpp
+    HEADERS += $$OSM_ENGINE/audio/plugins/wasapi.h
+    SOURCES += $$OSM_ENGINE/audio/plugins/wasapi.cpp
     LIBS += ole32.lib
 }
 unix:!macx:!ios {
-    HEADERS += $$OSM_SRC/audio/plugins/alsa.h
-    SOURCES += $$OSM_SRC/audio/plugins/alsa.cpp
+    HEADERS += $$OSM_ENGINE/audio/plugins/alsa.h
+    SOURCES += $$OSM_ENGINE/audio/plugins/alsa.cpp
     LIBS += -lasound
 }
 

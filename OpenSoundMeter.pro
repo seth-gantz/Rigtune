@@ -8,15 +8,15 @@ QML_IMPORT_NAME = OpenSoundMeterModule
 QML_IMPORT_MAJOR_VERSION = 1
 
 SOURCES += src/main.cpp \
-    src/abstract/data.cpp \
-    src/abstract/levelsdata.cpp \
-    src/abstract/source.cpp \
-    src/audio/client.cpp \
-    src/audio/deviceinfo.cpp \
+    engine/abstract/data.cpp \
+    engine/abstract/levelsdata.cpp \
+    engine/abstract/source.cpp \
+    engine/audio/client.cpp \
+    engine/audio/deviceinfo.cpp \
     src/audio/devicemodel.cpp \
-    src/audio/format.cpp \
-    src/audio/plugin.cpp \
-    src/audio/stream.cpp \
+    engine/audio/format.cpp \
+    engine/audio/plugin.cpp \
+    engine/audio/stream.cpp \
     \
     src/chart/crestfactorplot.cpp \
     src/chart/cursorhelper.cpp \
@@ -45,84 +45,84 @@ SOURCES += src/main.cpp \
     \
     src/common/autosaver.cpp \
     src/common/recentfilesmodel.cpp \
-    src/common/wavfile.cpp \
+    engine/common/wavfile.cpp \
     src/common/workingfolder.cpp \
     src/common/appearance.cpp \
-    src/common/logger.cpp \
-    src/common/notifier.cpp \
-    src/common/profiler.cpp \
+    engine/common/logger.cpp \
+    engine/common/notifier.cpp \
+    engine/common/profiler.cpp \
     src/common/settings.cpp \
     \
     src/filesystem/dialog.cpp \
     src/filesystem/dialogPlugin.cpp \
     src/filesystem/plugins/widgetdialogplugin.cpp \
     \
-    src/generator/generator.cpp \
-    src/generator/generatorthread.cpp \
-    src/generator/pinknoise.cpp \
-    src/generator/outputdevice.cpp \
-    src/generator/whitenoise.cpp \
-    src/generator/sinnoise.cpp \
-    src/generator/sinsweep.cpp \
-    src/generator/brownnoise.cpp \
-    src/generator/burstnoise.cpp \
+    engine/generator/generator.cpp \
+    engine/generator/generatorthread.cpp \
+    engine/generator/pinknoise.cpp \
+    engine/generator/outputdevice.cpp \
+    engine/generator/whitenoise.cpp \
+    engine/generator/sinnoise.cpp \
+    engine/generator/sinsweep.cpp \
+    engine/generator/brownnoise.cpp \
+    engine/generator/burstnoise.cpp \
     src/generator/channelmodel.cpp \
-    src/generator/mlsplus.cpp \
-    src/generator/musicnoise.cpp \
-    src/generator/sinburst.cpp \
-    src/generator/wav.cpp \
-    src/generator/mnoise.cpp \
+    engine/generator/mlsplus.cpp \
+    engine/generator/musicnoise.cpp \
+    engine/generator/sinburst.cpp \
+    engine/generator/wav.cpp \
+    engine/generator/mnoise.cpp \
     \
-    src/inputdevice.cpp \
-    src/meta/metaequalizer.cpp \
-    src/shared/sourcelist_shared.cpp \
-    src/source/equalizer.cpp \
-    src/sourcelist.cpp \
-    src/targettrace.cpp \
+    engine/source/inputdevice.cpp \
+    engine/meta/metaequalizer.cpp \
+    engine/shared/sourcelist_shared.cpp \
+    engine/source/equalizer.cpp \
+    engine/source/sourcelist.cpp \
+    engine/source/targettrace.cpp \
     \
-    src/math/bandpass.cpp \
-    src/math/biquad.cpp \
-    src/math/equalloudnesscontour.cpp \
-    src/math/integration_tree.cpp \
-    src/math/leq.cpp \
-    src/math/lowpassfilter.cpp \
-    src/math/notch.cpp \
-    src/math/weighting.cpp \
-    src/math/meter.cpp \
-    src/math/coherence.cpp \
-    src/math/averaging.cpp \
-    src/math/complex.cpp \
-    src/math/fouriertransform.cpp \
-    src/math/windowfunction.cpp \
-    src/math/deconvolution.cpp \
+    engine/math/bandpass.cpp \
+    engine/math/biquad.cpp \
+    engine/math/equalloudnesscontour.cpp \
+    engine/math/integration_tree.cpp \
+    engine/math/leq.cpp \
+    engine/math/lowpassfilter.cpp \
+    engine/math/notch.cpp \
+    engine/math/weighting.cpp \
+    engine/math/meter.cpp \
+    engine/math/coherence.cpp \
+    engine/math/averaging.cpp \
+    engine/math/complex.cpp \
+    engine/math/fouriertransform.cpp \
+    engine/math/windowfunction.cpp \
+    engine/math/deconvolution.cpp \
     \
-    src/meta/metabase.cpp \
-    src/meta/metafilter.cpp \
-    src/meta/metameasurement.cpp \
-    src/meta/metastored.cpp \
-    src/meta/metawindowing.cpp \
+    engine/meta/metabase.cpp \
+    engine/meta/metafilter.cpp \
+    engine/meta/metameasurement.cpp \
+    engine/meta/metastored.cpp \
+    engine/meta/metawindowing.cpp \
     \
     src/model/metertablemodel.cpp \
     src/model/sourcemodel.cpp \
     \
-    src/remote/generatorremote.cpp \
-    src/remote/item.cpp \
-    src/remote/items/groupitem.cpp \
-    src/remote/items/measurementitem.cpp \
-    src/remote/items/storeditem.cpp \
-    src/remote/network.cpp \
-    src/remote/remoteclient.cpp \
-    src/remote/server.cpp \
-    src/remote/tcpreciever.cpp \
+    engine/remote/generatorremote.cpp \
+    engine/remote/item.cpp \
+    engine/remote/items/groupitem.cpp \
+    engine/remote/items/measurementitem.cpp \
+    engine/remote/items/storeditem.cpp \
+    engine/remote/network.cpp \
+    engine/remote/remoteclient.cpp \
+    engine/remote/server.cpp \
+    engine/remote/tcpreciever.cpp \
     \
-    src/shared/source_shared.cpp \
-    src/source/filtersource.cpp \
-    src/source/group.cpp \
-    src/source/sourcewindowing.cpp \
-    src/source/standardline.cpp \
-    src/source/union.cpp \
-    src/source/stored.cpp \
-    src/source/measurement.cpp \
+    engine/shared/source_shared.cpp \
+    engine/source/filtersource.cpp \
+    engine/source/group.cpp \
+    engine/source/sourcewindowing.cpp \
+    engine/source/standardline.cpp \
+    engine/source/union.cpp \
+    engine/source/stored.cpp \
+    engine/source/measurement.cpp \
     \
 
 RESOURCES += qml.qrc \
@@ -155,24 +155,28 @@ else: unix:!android: target.path = /opt/$${TARGET}/bin
 
 INCLUDEPATH += \
     src \
-    src/meta \
     src/chart \
     src/common \
-    src/remote \
     src/generator \
-    src/source \
-    src/model
+    src/model \
+    engine \
+    engine/meta \
+    engine/common \
+    engine/remote \
+    engine/generator \
+    engine/source \
+    engine/audio
 
 HEADERS += \
-    src/abstract/data.h \
-    src/abstract/levelsdata.h \
-    src/abstract/source.h \
-    src/audio/client.h \
-    src/audio/deviceinfo.h \
+    engine/abstract/data.h \
+    engine/abstract/levelsdata.h \
+    engine/abstract/source.h \
+    engine/audio/client.h \
+    engine/audio/deviceinfo.h \
     src/audio/devicemodel.h \
-    src/audio/format.h \
-    src/audio/plugin.h \
-    src/audio/stream.h \
+    engine/audio/format.h \
+    engine/audio/plugin.h \
+    engine/audio/stream.h \
     src/chart/crestfactorplot.h \
     src/chart/cursorhelper.h \
     src/chart/frequencybasedplot.h \
@@ -190,78 +194,78 @@ HEADERS += \
     src/chart/spectrogramplot.h \
     src/chart/stepplot.h \
     src/chart/coherenceplot.h \
-    src/common/atomic.h \
+    engine/common/atomic.h \
     src/common/autosaver.h \
     src/common/recentfilesmodel.h \
-    src/common/wavfile.h \
+    engine/common/wavfile.h \
     src/common/workingfolder.h \
     src/filesystem/dialog.h \
     src/filesystem/dialogPlugin.h \
     src/filesystem/plugins/widgetdialogplugin.h \
-    src/meta/metaequalizer.h \
-    src/shared/sourcelist_shared.h \
-    src/source/equalizer.h \
-    src/source/filtersource.h \
-    src/generator/brownnoise.h \
-    src/generator/burstnoise.h \
+    engine/meta/metaequalizer.h \
+    engine/shared/sourcelist_shared.h \
+    engine/source/equalizer.h \
+    engine/source/filtersource.h \
+    engine/generator/brownnoise.h \
+    engine/generator/burstnoise.h \
     src/generator/channelmodel.h \
-    src/generator/mlsplus.h \
-    src/generator/musicnoise.h \
-    src/generator/sinburst.h \
-    src/generator/wav.h \
-    src/inputdevice.h \
+    engine/generator/mlsplus.h \
+    engine/generator/musicnoise.h \
+    engine/generator/sinburst.h \
+    engine/generator/wav.h \
+    engine/source/inputdevice.h \
     src/common/appearance.h \
-    src/common/logger.h \
-    src/generator/mnoise.h \
-    src/common/notifier.h \
-    src/common/profiler.h \
-    src/math/bandpass.h \
-    src/math/bessellpf.h \
-    src/math/biquad.h \
-    src/math/equalloudnesscontour.h \
-    src/math/filter.h \
-    src/math/integration_tree.h \
-    src/math/leq.h \
-    src/math/lowpassfilter.h \
-    src/math/notch.h \
-    src/math/weighting.h \
-    src/meta/metabase.h \
-    src/meta/metafilter.h \
-    src/meta/metagroup.h \
-    src/meta/metameasurement.h \
-    src/meta/metastored.h \
-    src/meta/metawindowing.h \
-    src/remote/generatorremote.h \
-    src/remote/item.h \
-    src/remote/items/groupitem.h \
-    src/remote/items/measurementitem.h \
-    src/remote/items/storeditem.h \
-    src/remote/network.h \
-    src/remote/remoteclient.h \
-    src/remote/server.h \
-    src/remote/tcpreciever.h \
-    src/source/group.h \
-    src/source/sourcewindowing.h \
-    src/shared/source_shared.h \
-    src/sourcelist.h \
+    engine/common/logger.h \
+    engine/generator/mnoise.h \
+    engine/common/notifier.h \
+    engine/common/profiler.h \
+    engine/math/bandpass.h \
+    engine/math/bessellpf.h \
+    engine/math/biquad.h \
+    engine/math/equalloudnesscontour.h \
+    engine/math/filter.h \
+    engine/math/integration_tree.h \
+    engine/math/leq.h \
+    engine/math/lowpassfilter.h \
+    engine/math/notch.h \
+    engine/math/weighting.h \
+    engine/meta/metabase.h \
+    engine/meta/metafilter.h \
+    engine/meta/metagroup.h \
+    engine/meta/metameasurement.h \
+    engine/meta/metastored.h \
+    engine/meta/metawindowing.h \
+    engine/remote/generatorremote.h \
+    engine/remote/item.h \
+    engine/remote/items/groupitem.h \
+    engine/remote/items/measurementitem.h \
+    engine/remote/items/storeditem.h \
+    engine/remote/network.h \
+    engine/remote/remoteclient.h \
+    engine/remote/server.h \
+    engine/remote/tcpreciever.h \
+    engine/source/group.h \
+    engine/source/sourcewindowing.h \
+    engine/shared/source_shared.h \
+    engine/source/sourcelist.h \
     src/model/metertablemodel.h \
     src/model/sourcemodel.h \
-    src/source/standardline.h \
-    src/targettrace.h \
-    src/source/union.h \
-    src/generator/generator.h \
-    src/generator/generatorthread.h \
-    src/generator/pinknoise.h \
-    src/generator/outputdevice.h \
-    src/generator/whitenoise.h \
-    src/generator/sinnoise.h \
-    src/generator/sinsweep.h \
-    src/generator/sample.h \
-    src/source/stored.h \
+    engine/source/standardline.h \
+    engine/source/targettrace.h \
+    engine/source/union.h \
+    engine/generator/generator.h \
+    engine/generator/generatorthread.h \
+    engine/generator/pinknoise.h \
+    engine/generator/outputdevice.h \
+    engine/generator/whitenoise.h \
+    engine/generator/sinnoise.h \
+    engine/generator/sinsweep.h \
+    engine/generator/sample.h \
+    engine/source/stored.h \
     src/chart/axis.h \
     src/chart/painteditem.h \
     src/chart/type.h \
-    src/source/measurement.h \
+    engine/source/measurement.h \
     src/common/settings.h \
     src/chart/variablechart.h \
     src/chart/plot.h \
@@ -270,26 +274,26 @@ HEADERS += \
     src/chart/phaseplot.h \
     src/chart/magnitudeplot.h \
     src/chart/xyplot.h \
-    src/math/meter.h \
-    src/math/coherence.h \
-    src/math/averaging.h \
-    src/math/complex.h \
-    src/math/fouriertransform.h \
-    src/math/deconvolution.h \
-    src/math/windowfunction.h \
-    src/math/deconvolution.h \
-    src/container/fifo.h \
-    src/container/circular.h \
-    src/container/array.h
+    engine/math/meter.h \
+    engine/math/coherence.h \
+    engine/math/averaging.h \
+    engine/math/complex.h \
+    engine/math/fouriertransform.h \
+    engine/math/deconvolution.h \
+    engine/math/windowfunction.h \
+    engine/math/deconvolution.h \
+    engine/container/fifo.h \
+    engine/container/circular.h \
+    engine/container/array.h
 
 #math
 equals(QT_ARCH, "arm64")|equals(QT_ARCH, "arm") {
     message("Building for: ARM ($${QT_ARCH})")
-    HEADERS += src/armmath.h
+    HEADERS += engine/math/armmath.h
 } else {
     message("Building for: x64")
-    HEADERS += src/math/ssemath.h
-    SOURCES += src/math/ssemath.cpp
+    HEADERS += engine/math/ssemath.h
+    SOURCES += engine/math/ssemath.cpp
 }
 
 #dialogs
@@ -312,10 +316,10 @@ DEFINES += QT_MESSAGELOGCONTEXT
 #audio plugins:
 macx {
     HEADERS += \
-        src/audio/plugins/coreaudio.h
+        engine/audio/plugins/coreaudio.h
 
     SOURCES += \
-        src/audio/plugins/coreaudio.cpp
+        engine/audio/plugins/coreaudio.cpp
 
     LIBS += \
         -framework CoreAudio \
@@ -335,10 +339,10 @@ ios {
 
 win32 {
     HEADERS += \
-        src/audio/plugins/wasapi.h
+        engine/audio/plugins/wasapi.h
 
     SOURCES += \
-        src/audio/plugins/wasapi.cpp
+        engine/audio/plugins/wasapi.cpp
 
     LIBS += ole32.lib
 
@@ -352,14 +356,14 @@ win32 {
             $$PWD/../asiosdk/host/pc
 
         HEADERS += \
-            src/audio/plugins/asioplugin.h \
+            engine/audio/plugins/asioplugin.h \
             $$PWD/../asiosdk/common/asio.h \
             $$PWD/../asiosdk/common/asiosys.h \
             $$PWD/../asiosdk/host/asiodrivers.h \
             $$PWD/../asiosdk/host/pc/asiolist.h
 
         SOURCES += \
-            src/audio/plugins/asioplugin.cpp \
+            engine/audio/plugins/asioplugin.cpp \
             $$PWD/../asiosdk/common/asio.cpp \
             $$PWD/../asiosdk/host/asiodrivers.cpp \
             $$PWD/../asiosdk/host/pc/asiolist.cpp
@@ -370,10 +374,10 @@ win32 {
 
 unix:!macx:!ios {
     HEADERS += \
-        src/audio/plugins/alsa.h
+        engine/audio/plugins/alsa.h
 
     SOURCES += \
-        src/audio/plugins/alsa.cpp
+        engine/audio/plugins/alsa.cpp
 
     LIBS += -lasound
 }

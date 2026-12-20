@@ -2,31 +2,31 @@ include(../common/common.pri)
 TARGET = tst_filtersource
 # FilterSource is a QML-registered QObject (QML_ELEMENT, QColor in Source).
 QT += gui qml
-INCLUDEPATH += $$OSM_SRC/meta $$OSM_SRC/common $$OSM_SRC/source
+INCLUDEPATH += $$OSM_ENGINE/meta $$OSM_ENGINE/common $$OSM_ENGINE/source
 
 SOURCES += tst_filtersource.cpp \
-    $$OSM_SRC/source/filtersource.cpp \
-    $$OSM_SRC/source/stored.cpp \
-    $$OSM_SRC/abstract/source.cpp \
-    $$OSM_SRC/abstract/data.cpp \
-    $$OSM_SRC/abstract/levelsdata.cpp \
-    $$OSM_SRC/shared/source_shared.cpp \
-    $$OSM_SRC/meta/metabase.cpp \
-    $$OSM_SRC/meta/metafilter.cpp \
-    $$OSM_SRC/meta/metameasurement.cpp \
-    $$OSM_SRC/meta/metastored.cpp \
-    $$OSM_SRC/common/wavfile.cpp \
-    $$OSM_SRC/math/meter.cpp \
-    $$OSM_SRC/math/weighting.cpp \
-    $$OSM_SRC/math/biquad.cpp \
+    $$OSM_ENGINE/source/filtersource.cpp \
+    $$OSM_ENGINE/source/stored.cpp \
+    $$OSM_ENGINE/abstract/source.cpp \
+    $$OSM_ENGINE/abstract/data.cpp \
+    $$OSM_ENGINE/abstract/levelsdata.cpp \
+    $$OSM_ENGINE/shared/source_shared.cpp \
+    $$OSM_ENGINE/meta/metabase.cpp \
+    $$OSM_ENGINE/meta/metafilter.cpp \
+    $$OSM_ENGINE/meta/metameasurement.cpp \
+    $$OSM_ENGINE/meta/metastored.cpp \
+    $$OSM_ENGINE/common/wavfile.cpp \
+    $$OSM_ENGINE/math/meter.cpp \
+    $$OSM_ENGINE/math/weighting.cpp \
+    $$OSM_ENGINE/math/biquad.cpp \
     $$OSM_FFT_SOURCES
 HEADERS += \
-    $$OSM_SRC/source/filtersource.h \
-    $$OSM_SRC/source/stored.h \
-    $$OSM_SRC/abstract/source.h \
-    $$OSM_SRC/meta/metabase.h \
-    $$OSM_SRC/meta/metafilter.h \
-    $$OSM_SRC/meta/metameasurement.h \
-    $$OSM_SRC/meta/metastored.h \
-    $$OSM_SRC/math/bessellpf.h \
+    $$OSM_ENGINE/source/filtersource.h \
+    $$OSM_ENGINE/source/stored.h \
+    $$OSM_ENGINE/abstract/source.h \
+    $$OSM_ENGINE/meta/metabase.h \
+    $$OSM_ENGINE/meta/metafilter.h \
+    $$OSM_ENGINE/meta/metameasurement.h \
+    $$OSM_ENGINE/meta/metastored.h \
+    $$OSM_ENGINE/math/bessellpf.h \
     $$OSM_FFT_HEADERS

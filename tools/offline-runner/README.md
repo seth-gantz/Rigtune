@@ -35,7 +35,7 @@ The reference comes from the sources on branch `tests-ci`:
 ```sh
 git worktree add --detach /tmp/qt5ref tests-ci
 mkdir /tmp/build-runner-qt5 && cd /tmp/build-runner-qt5
-/usr/lib/qt5/bin/qmake OSM_SRC=/tmp/qt5ref/src <repo>/tools/offline-runner/qt5/offline-runner.pro
+/usr/lib/qt5/bin/qmake OSM_ROOT=/tmp/qt5ref <repo>/tools/offline-runner/qt5/offline-runner.pro
 make -j4
 ./offline-runner --cases <repo>/tools/offline-runner/cases.json \
     --signals /tmp/signals --out /tmp/qt5.json --dump /tmp/qt5-dump

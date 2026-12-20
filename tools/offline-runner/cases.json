@@ -1,0 +1,648 @@
+{
+ "format": 1,
+ "cases": [
+  {
+   "name": "pink48.base",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {}
+  },
+  {
+   "name": "pink48.mode.FFT10",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT10"
+   }
+  },
+  {
+   "name": "pink48.mode.FFT11",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT11"
+   }
+  },
+  {
+   "name": "pink48.mode.FFT12",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT12"
+   }
+  },
+  {
+   "name": "pink48.mode.FFT13",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT13"
+   }
+  },
+  {
+   "name": "pink48.mode.FFT15",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT15"
+   }
+  },
+  {
+   "name": "pink48.mode.FFT16",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT16"
+   }
+  },
+  {
+   "name": "pink48.mode.LFT",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "LFT"
+   }
+  },
+  {
+   "name": "pink48.window.Rectangular",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "window": "Rectangular"
+   }
+  },
+  {
+   "name": "pink48.window.Hamming",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "window": "Hamming"
+   }
+  },
+  {
+   "name": "pink48.window.FlatTop",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "window": "FlatTop"
+   }
+  },
+  {
+   "name": "pink48.window.BlackmanHarris",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "window": "BlackmanHarris"
+   }
+  },
+  {
+   "name": "pink48.window.HFT223D",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "window": "HFT223D"
+   }
+  },
+  {
+   "name": "pink48.window.Exponental",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "window": "Exponental"
+   }
+  },
+  {
+   "name": "pink48.avg.Off",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "averageType": "Off"
+   }
+  },
+  {
+   "name": "pink48.avg.LPF.HalfHz",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "filtersFrequency": "HalfHz"
+   }
+  },
+  {
+   "name": "pink48.avg.LPF.OneHz",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "filtersFrequency": "OneHz"
+   }
+  },
+  {
+   "name": "pink48.avg.FIFO.1",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "averageType": "FIFO",
+    "average": 1
+   }
+  },
+  {
+   "name": "pink48.avg.FIFO.8",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "averageType": "FIFO",
+    "average": 8
+   }
+  },
+  {
+   "name": "pink48.avg.FIFO.64",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "averageType": "FIFO",
+    "average": 64
+   }
+  },
+  {
+   "name": "pink48.delay.plus144",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "delay": 144
+   }
+  },
+  {
+   "name": "pink48.delay.minus50",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "delay": -50
+   }
+  },
+  {
+   "name": "pink48.polarity",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "polarity": true
+   }
+  },
+  {
+   "name": "pink48.filter.A",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "A"
+   }
+  },
+  {
+   "name": "pink48.filter.C",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "C"
+   }
+  },
+  {
+   "name": "pink48.filter.Notch",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "Notch"
+   }
+  },
+  {
+   "name": "pink48.filter.BP100",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "BP100"
+   }
+  },
+  {
+   "name": "pink48.filter.LP200",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "LP200"
+   }
+  },
+  {
+   "name": "pink48.calibration",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "calibration": "mic_calibration.txt"
+   }
+  },
+  {
+   "name": "pink48.loop",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "loop": true,
+    "referenceChanel": 2
+   }
+  },
+  {
+   "name": "pink48.gain",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "gainDb": 6.0,
+    "offsetDb": -3.0
+   }
+  },
+  {
+   "name": "pink48.swapped",
+   "signal": "pink_room_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "dataChanel": 1,
+    "referenceChanel": 0
+   }
+  },
+  {
+   "name": "pink44.base",
+   "signal": "pink_room_44k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {}
+  },
+  {
+   "name": "pink44.mode.FFT16",
+   "signal": "pink_room_44k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT16"
+   }
+  },
+  {
+   "name": "pink44.mode.LFT",
+   "signal": "pink_room_44k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "LFT"
+   }
+  },
+  {
+   "name": "pink44.filter.A",
+   "signal": "pink_room_44k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "A"
+   }
+  },
+  {
+   "name": "pink96.base",
+   "signal": "pink_room_96k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {}
+  },
+  {
+   "name": "pink96.mode.FFT16",
+   "signal": "pink_room_96k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT16"
+   }
+  },
+  {
+   "name": "pink96.mode.LFT",
+   "signal": "pink_room_96k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "LFT"
+   }
+  },
+  {
+   "name": "pink96.filter.A",
+   "signal": "pink_room_96k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "A"
+   }
+  },
+  {
+   "name": "sweep48.base",
+   "signal": "sweep_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {}
+  },
+  {
+   "name": "sweep48.avg.Off",
+   "signal": "sweep_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "averageType": "Off"
+   }
+  },
+  {
+   "name": "sweep48.avg.FIFO.8",
+   "signal": "sweep_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "averageType": "FIFO",
+    "average": 8
+   }
+  },
+  {
+   "name": "tone48.base",
+   "signal": "tone_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {}
+  },
+  {
+   "name": "tone48.filter.Notch",
+   "signal": "tone_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "Notch"
+   }
+  },
+  {
+   "name": "tone48.filter.A",
+   "signal": "tone_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "inputFilter": "A"
+   }
+  },
+  {
+   "name": "silentref48.base",
+   "signal": "silentref_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {}
+  },
+  {
+   "name": "silentref48.mode.LFT",
+   "signal": "silentref_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "LFT"
+   }
+  },
+  {
+   "name": "late48.base",
+   "signal": "pink_late_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {}
+  },
+  {
+   "name": "late48.mode.FFT16",
+   "signal": "pink_late_48k.wav",
+   "ticks": 60,
+   "captures": [
+    1,
+    24,
+    60
+   ],
+   "settings": {
+    "mode": "FFT16"
+   }
+  }
+ ]
+}

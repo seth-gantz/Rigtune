@@ -11,8 +11,8 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 
 | Phase | Content | State |
 |---|---|---|
-| 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, waiting for review |
-| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | Not started |
+| 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
+| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | In progress: Qt 6.12.1 installed; Qt 5 reference captured (§1.2) |
 | 2 | Chart components and a test page | Not started |
 | 3 | App shell, Setup assistant, main workspace | Not started |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
@@ -21,7 +21,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 ## Branches and commits
 
 * Work happens on `v2`, which starts at `tests-ci` (8091474), so the test suite and CI come along. Nothing is pushed. You push, or I ask first.
-* The 14 approved fixes are on the local branch `fixes` (tests-ci + 15 commits). When they join `v2` is open question 1.
+* The 14 approved fixes are on the local branch `fixes` (tests-ci + 15 commits). They join `v2` after the Phase 1 parity comparison (open question 1).
 * One commit per logical step, each building and passing the tests. Commit messages explain why, and end with the session trailers.
 * Files moved from `src/` keep their history (`git mv` in a commit of its own, before any edit) and their copyright headers.
 * New files carry `SPDX-License-Identifier: GPL-3.0-or-later`. OSM's headers say "version 3 … or (at your option) any later version".
@@ -34,10 +34,10 @@ These need your answer. Each says what happens until it is answered.
 
 | # | Question | Recommendation | Until answered |
 |---|---|---|---|
-| 1 | When should the `fixes` branch (14 approved fixes) be merged into `v2`? | **After** the Phase 1 parity check. The Qt 5 reference build is `tests-ci`, so comparing unfixed with unfixed shows that the port alone changes nothing. Then merge `fixes`, and the expected failures turn into passes exactly as they did on `fixes`. | Phase 1 runs against tests-ci behaviour: 418 pass, 33 expected failures, 2 skips. |
+| 1 | ~~When should the `fixes` branch (14 approved fixes) be merged into `v2`?~~ **Answered: after the comparison.** | **After** the Phase 1 parity check. The Qt 5 reference build is `tests-ci`, so comparing unfixed with unfixed shows that the port alone changes nothing. Then merge `fixes`, and the expected failures turn into passes exactly as they did on `fixes`. | Phase 1 runs against tests-ci behaviour: 418 pass, 33 expected failures, 2 skips. |
 | 2 | The app's name. It also sets the bundle ID, the settings location, the session file extension and the installer names. | — | `[APP NAME]` in docs and strings; the CMake variable `APP_NAME` and `APP_ID` default to `app`. It blocks Phase 5. |
 | 3 | `docs/` also holds the Open Sound Meter website (Jekyll, with a `CNAME` for opensoundmeter.com). Move it, delete it on `v2`, or leave it? | Delete it on `v2`: it is OSM's branding and is served from upstream. Git history keeps it. | Left alone; the new docs sit next to it. |
-| 4 | Qt 6.12 in this container: `download.qt.io` and its mirrors are blocked by the network policy, and Ubuntu's apt has only Qt 6.4.2. | Allow `download.qt.io` (and one mirror) for this environment, so `aqtinstall` from PyPI can fetch Qt 6.12. I will ask through the environment's approval prompt at the start of Phase 1. The alternative is building Qt 6 only in CI, which makes every iteration a CI round trip. | Phase 1 cannot build anything with Qt 6 locally. |
+| 4 | ~~Qt 6.12 in this container~~ **Answered: allowed; Qt 6.12.1 is installed with aqtinstall.** Qt 6.12 in this container: `download.qt.io` and its mirrors are blocked by the network policy, and Ubuntu's apt has only Qt 6.4.2. | Allow `download.qt.io` (and one mirror) for this environment, so `aqtinstall` from PyPI can fetch Qt 6.12. I will ask through the environment's approval prompt at the start of Phase 1. The alternative is building Qt 6 only in CI, which makes every iteration a CI round trip. | Phase 1 cannot build anything with Qt 6 locally. |
 | 5 | Music-Noise: the licence of `audio/Music-Noise_*.wav` is not stated. Ask the upstream author, or leave it out? | Leave it out of v1 unless you get a written yes. | Not offered. |
 | 6 | ~~How should CI get the ASIO SDK?~~ **Answered: (a), committed in `third_party/asiosdk/`.** *Download approved and done: SDK 2.3.5, findings in ARCHITECTURE.md §8.* (a) Commit only the ten files the build compiles, plus `LICENSE.txt` and the logo artwork, under `third_party/asiosdk/`. The GPLv3 option and the BSD-style licence of the `host/` files both allow this. (b) Have CI download the zip from steinberg.net and check its SHA-256. | (a). The GPL source of a Windows release must include the SDK files compiled into it anyway, so committing them keeps the source complete. CI then does not depend on a dated download URL that Steinberg replaces with each release. | The Windows build has no ASIO; WASAPI only. |
 | 7 | The performance bar names "a 2020-era laptop". Which machine should the numbers come from? | Your laptop. I add a `--benchmark` mode that runs the 4 × TF scenario with a simulated interface and prints the numbers (Phase 2 for charts, Phase 3 for the full app). CI runners give comparable numbers between runs, but they are not laptops. | I report CI-runner numbers and label them as such. |
@@ -69,35 +69,34 @@ Delivered:
 
 ### 1.2 Capture the Qt 5 reference first
 
-This happens before any engine code changes, so the reference is the code as it is on `tests-ci`.
+This happens before any engine code changes, so the reference is the code as it is on `tests-ci`. *Done for steps 1–4 and 6; step 5 follows with the port.*
 
-1. **The offline runner (`tools/offline-runner`).** A command-line program that reads a two-channel WAV (reference, mic) and a JSON list of measurement settings. It feeds the samples through a real `Measurement` and writes JSON with:
-   * the frequency data: frequency, module, magnitude, phase, coherence, peakSquared, meanSquared;
-   * the impulse response;
-   * the estimated delay;
-   * every meter (RMS, peak, crest factor, THD+N, Leq for each weighting and time).
-2. **Determinism needs a seam.** Today a Measurement pulls audio from `audio::Client` and computes on its own 80 ms timer thread, so results would depend on scheduling. Two changes:
-   * a Measurement constructor that takes its audio client and generator instead of reaching the singletons (T6, T23, T24);
-   * a "manual clock" mode in which the runner calls the same per-tick function the timer calls, after pushing exactly the samples that 80 ms of audio would deliver.
+1. **The offline runner (`tools/offline-runner`, README there).** A command-line program that reads two-channel float WAVs (mic, reference) and a JSON list of cases. It feeds the samples through a real `Measurement` and writes, at chosen ticks:
+   * the frequency data: frequency, module, magnitude, magnitudeRaw, phase (re, im), coherence, peakSquared, crestFactor (crest factor is where meanSquared shows; it has no accessor of its own);
+   * the impulse response (time, value);
+   * the estimated delay and its delta;
+   * the level meters: level and peak for each weighting (A, B, C, K, Z) and time (Fast, Slow), the reference level, and both peak readouts.
 
-   These change control flow only, no math. The Qt 5 side gets the same seam as a patch, `tools/offline-runner/qt5-seam.patch`, applied to a temporary worktree of `tests-ci` that is never committed to `src/`. I will show you the patch before using it.
-3. **Recordings.** `tools/offline-runner/make_signals.py` (numpy/scipy, deterministic seeds, like `tests/reference/generate.py`) writes the test WAVs:
-   * pink noise through a known filter, with a delay and added noise at three signal-to-noise ratios;
-   * a sine sweep;
-   * silence;
-   * a signal that clips;
-   * sample rates 44.1, 48 and 96 kHz.
+   Leq and THD+N are not computed by `Measurement` but by the meter chart (`src/chart/meterplot.cpp`, `levelplot.cpp`); their math is covered by `tst_meter`, and they get runner coverage when they move into the engine (T20).
+2. **Determinism without changing `src/`.** *Changed from the plan:* no seam patch was needed, so there is nothing to approve here. Today a Measurement pulls audio from `audio::Client` and computes on its own 80 ms timer thread. The runner:
+   * links its own `audio::Client` (`fakeclient.cpp`) in place of `src/audio/client.cpp` and the platform plugins. It reports one input device with the signal's sample rate; `openInput()` returns a stream that never delivers audio;
+   * parks the timer thread: a direct connection to `readyRead` blocks that thread inside the first `transform()` it completes (on zeros, before any audio) until the case ends. From then on the runner calls `writeData()` with exactly 80 ms of samples and then `transform()`, as the timer would;
+   * delivers the queued `onSampleRateChanged()` and calls it once more, so the start state does not depend on thread timing, and allocates the Measurement over zeroed memory, so the member its constructor leaves uninitialised (`m_resetDelay`, reported in the Phase 1 report) starts the same in every run;
+   * runs every case twice in fresh objects and fails if the two runs differ in any bit.
 
-   Only the script and the files' SHA-256 values are committed; the WAVs are generated in the build. Real recordings can be added if you supply some.
-4. **Settings matrix.**
-   * every FFT size 2¹⁰–2¹⁶ and LTW;
-   * every window;
-   * averaging off, low-pass at 0.25, 0.5 and 1 Hz, and FIFO 1, 8 and 64;
-   * delay and polarity;
-   * each input filter;
-   * with and without a calibration file.
+   The seam in the API (T6, T23, T24) still comes with the port; the runner does not depend on it. The same `main.cpp` builds against the Qt 5 sources (`tools/offline-runner/qt5/offline-runner.pro`, pointed at a temporary worktree of `tests-ci`) and against the Qt 6 engine.
+3. **Signals.** `tools/offline-runner/make_signals.py` (numpy 2.5.5 and scipy 1.18.1, the versions `tests/reference/generate.py` used; fixed seeds) writes:
+   * pink noise through a modelled loudspeaker and room (3 ms, high-pass, +6 dB peak, a reflection, noise 40 dB down) at 44.1, 48 and 96 kHz;
+   * an exponential sweep, inverted, 10 ms late and low-passed;
+   * a 1 kHz tone (levels, peaks, the notch filter);
+   * noise with a silent reference (the transfer function divides by zero);
+   * pink noise 80 ms late (the delay finder; longer than the small FFT windows);
+   * a microphone calibration file.
+
+   *Changed from the plan:* no clipping signal (the engine does not detect clipping; the tests cover peak meters) and one noise level instead of three (the coherence and averaging paths do not branch on the signal-to-noise ratio). The WAVs are generated, not committed; their SHA-256 values are in the reference, and the comparison checks them first.
+4. **Settings matrix** (`tools/offline-runner/cases.json`, 50 cases, one factor at a time around the defaults FFT 2¹⁴, Hann, low-pass averaging at 0.25 Hz): every FFT size 2¹⁰–2¹⁶ and LTW; every window; averaging off, low-pass at 0.25, 0.5 and 1 Hz, FIFO 1, 8 and 64; delay both ways and polarity; each input filter; a calibration file; the loop reference; gain and offset; swapped channels; and the other sample rates and signals with a few settings each. Each case runs 60 ticks (4.8 s) and is captured after tick 1, tick 24 (the first delay-finder run) and tick 60.
 5. **Saved files.** The Qt 5 build also saves `.osm` fixtures holding every item type (Measurement, Stored, Union, StandardLine, Filter, Windowing, Group, Equalizer), for the Phase 4 loader tests (ARCHITECTURE.md §6).
-6. **The reference outputs are committed** (`tests/parity/reference/`, compressed JSON). They are produced with GCC 13 on Linux x86-64 at `-O2`, the qmake release flags.
+6. **The reference is committed** as `tools/offline-runner/reference/qt5-linux-gcc13.json` (480 KB). *Changed from the plan:* the full outputs are 69 MB, so the file holds, per case and capture, the SHA-256 of every array plus 16 sampled values of each (for the tolerance comparison on other platforms), and the signals' hashes. It was produced with Qt 5.15.13 and GCC 13.3 on Linux x86-64 at the qmake release flags (`-O2 -fno-fast-math -std=gnu++1z`). `parity.py compare` checks a run against it bit for bit; `parity.py diff` compares two full dumps array by array. As a check that the comparison is sensitive, the same Qt 5 code built with `-mfma -ffp-contract=fast` differs in 1390 of the 1800 arrays (the delay estimates stay the same).
 
 ### 1.3 Restructure and port
 

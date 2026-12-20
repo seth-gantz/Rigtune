@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+Branch `v2` builds [APP NAME]: a new desktop app for measuring and tuning sound systems. It runs on the measurement engine of Open Sound Meter 1.5.2 and has an all-new interface.
+
+## Source of truth: `docs/`
+
+Read the relevant document before working, and keep it current in the same change:
+
+* `docs/PLAN.md`: phases, their status and acceptance criteria, and the open questions. Update the status table as phases progress.
+* `docs/ARCHITECTURE.md`: what belongs in `engine/` and what in `app/`; the tangles T1–T27 and how each is resolved; the build.
+* `docs/PARITY.md`: scope. Every old feature is marked v1, v1.1 or dropped.
+* `docs/DESIGN.md`: screens, wording, shortcuts, colours, and the decision log D1….
+* `tests/README.md`: the measurement test suite and its tolerances.
+
+If code and docs disagree, fix one of them in the same commit. If a design choice is left open, take the simpler option, record it in DESIGN.md §19, and keep going.
+
+## Rules
+
+1. **Do not change the measurement math while porting.** If something has to change, show why with a test first and get approval.
+   * Never loosen a tolerance to make a test pass.
+   * Every tolerance states its justification.
+   * Changing a reference value is changing an expectation.
+2. **Do not push, publish releases, or download SDKs** (ASIO, Qt or others) **without asking.**
+3. **`engine/` uses only Qt Core, Network and Gui** (for `QColor`): no Qt Quick, no QML. QML registration lives in the app.
+4. **QML talks only to view models** (`app/viewmodels/`), never to engine classes.
+5. **New QML lives in `app/ui/`.** The old `qml/` folder shows which features exist; never copy code from it.
+6. **Charts use the Qt Quick scene graph only:** geometry nodes and textures. No raw OpenGL or Metal renderers, and no QPainter for live charts.
+7. **Branding.** Never show the Open Sound Meter name or logo in the interface or the installers. There are only two exceptions:
+   * About's "Based on Open Sound Meter by Pavel Smokotnin", with a link to the original project;
+   * naming the `.osm` file format (DESIGN.md D15).
+8. **Licence: GPL-3.0-or-later.**
+   * Files moved from `src/` keep their copyright headers. Move them with `git mv` in their own commit, before editing them.
+   * New files get an SPDX header.
+9. **No new compiler warnings.** The baseline is `cmake/warnings-baseline.txt` once Phase 1 creates it.
+10. **OSM 1.5.x `.osm` files must open.** Item types v1 cannot edit are shown and preserved on save.
+11. **Stop after each phase** and report for review.
+
+## Build and test
+
+* **Until Phase 1 lands:** the Qt 5.15 qmake build. Test instructions are in `tests/README.md` (`qmake ../tests/tests.pro && make check`).
+* **After Phase 1:** CMake with Qt 6.12. The commands go here when Phase 1 lands.
+
+Commit messages explain why, and end with the trailers the session asks for.

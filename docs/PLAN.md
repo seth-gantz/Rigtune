@@ -1,0 +1,311 @@
+# Plan
+
+How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report what was done and measured, and wait for your review before starting the next phase.
+
+* Scope comes from `docs/PARITY.md`.
+* Structure from `docs/ARCHITECTURE.md`.
+* Screens from `docs/DESIGN.md`.
+* The rules are in `CLAUDE.md`.
+
+## Status
+
+| Phase | Content | State |
+|---|---|---|
+| 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, waiting for review |
+| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | Not started |
+| 2 | Chart components and a test page | Not started |
+| 3 | App shell, Setup assistant, main workspace | Not started |
+| 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
+| 5 | Packaging in CI (dmg, Inno Setup + zip, AppImage) | Not started |
+
+## Branches and commits
+
+* Work happens on `v2`, which starts at `tests-ci` (8091474), so the test suite and CI come along. Nothing is pushed. You push, or I ask first.
+* The 14 approved fixes are on the local branch `fixes` (tests-ci + 15 commits). When they join `v2` is open question 1.
+* One commit per logical step, each building and passing the tests. Commit messages explain why, and end with the session trailers.
+* Files moved from `src/` keep their history (`git mv` in a commit of its own, before any edit) and their copyright headers.
+* New files carry `SPDX-License-Identifier: GPL-3.0-or-later`. OSM's headers say "version 3 … or (at your option) any later version".
+
+---
+
+## Open questions
+
+These need your answer. Each says what happens until it is answered.
+
+| # | Question | Recommendation | Until answered |
+|---|---|---|---|
+| 1 | When should the `fixes` branch (14 approved fixes) be merged into `v2`? | **After** the Phase 1 parity check. The Qt 5 reference build is `tests-ci`, so comparing unfixed with unfixed shows that the port alone changes nothing. Then merge `fixes`, and the expected failures turn into passes exactly as they did on `fixes`. | Phase 1 runs against tests-ci behaviour: 418 pass, 33 expected failures, 2 skips. |
+| 2 | The app's name. It also sets the bundle ID, the settings location, the session file extension and the installer names. | — | `[APP NAME]` in docs and strings; the CMake variable `APP_NAME` and `APP_ID` default to `app`. It blocks Phase 5. |
+| 3 | `docs/` also holds the Open Sound Meter website (Jekyll, with a `CNAME` for opensoundmeter.com). Move it, delete it on `v2`, or leave it? | Delete it on `v2`: it is OSM's branding and is served from upstream. Git history keeps it. | Left alone; the new docs sit next to it. |
+| 4 | Qt 6.12 in this container: `download.qt.io` and its mirrors are blocked by the network policy, and Ubuntu's apt has only Qt 6.4.2. | Allow `download.qt.io` (and one mirror) for this environment, so `aqtinstall` from PyPI can fetch Qt 6.12. I will ask through the environment's approval prompt at the start of Phase 1. The alternative is building Qt 6 only in CI, which makes every iteration a CI round trip. | Phase 1 cannot build anything with Qt 6 locally. |
+| 5 | Music-Noise: the licence of `audio/Music-Noise_*.wav` is not stated. Ask the upstream author, or leave it out? | Leave it out of v1 unless you get a written yes. | Not offered. |
+| 6 | May I download Steinberg's ASIO SDK (the official ZIP from steinberg.net)? | Yes, once, at the start of Phase 1, to read its licence and usage guidelines before deciding how CI gets it (fetched and checked against a pinned SHA-256, or committed if the guidelines allow it). | The Windows build has no ASIO. WASAPI only. |
+| 7 | The performance bar names "a 2020-era laptop". Which machine should the numbers come from? | Your laptop. I add a `--benchmark` mode that runs the 4 × TF scenario with a simulated interface and prints the numbers (Phase 2 for charts, Phase 3 for the full app). CI runners give comparable numbers between runs, but they are not laptops. | I report CI-runner numbers and label them as such. |
+| 8 | Icon set: Lucide (ISC)? | Yes (DESIGN.md D12). | Lucide. |
+| 9 | Linux packaging: linuxdeploy + linuxdeploy-plugin-qt + appimagetool, each pinned to a release and a SHA-256? | Yes. | Planned that way. |
+| 10 | The fork's public URL, for About ▸ Source code (the GPL source offer) and for the CI badge. | — | Placeholder in About; blocks Phase 5. |
+| 11 | Copyright line for new files ("Copyright (C) 2026 *name*"). | Your name or "[APP NAME] contributors". | "[APP NAME] contributors". |
+
+---
+
+## Phase 0: documentation (done)
+
+Delivered:
+* `docs/ARCHITECTURE.md`: layers, what goes into the engine, the 27 places engine and interface are tangled today, the engine API sketch, chart design, session files, build, audio backends, branding and licence.
+* `docs/PARITY.md`: every OSM 1.5.2 interface feature marked v1, v1.1 or dropped, with reasons.
+* `docs/DESIGN.md`: wireframes and rules for every v1 screen, with 20 recorded decisions.
+* This plan, and `CLAUDE.md`.
+
+---
+
+## Phase 1: engine on Qt 6 with CMake
+
+**Goal:** the measurement engine builds as a library on Qt 6.12 with CMake, with no Qt Quick or QML dependency. Every tests-ci test passes with the same tolerances, and recorded signals give the same results through the old Qt 5 code and the new engine.
+
+### 1.1 Toolchain
+
+* **Locally:** Qt 6.12 through `aqtinstall` (needs open question 4), CMake ≥ 3.24 and Ninja from PyPI or apt, GCC 13.
+* **CI:** `jurplel/install-qt-action`, pinned to a commit SHA like the existing actions, with Qt 6.12 on all three platforms. Check that it supports 6.12 and read Qt 6.12's list of supported platforms and compilers. That list sets the minimum macOS, Windows and Linux versions we can claim, and whether C++20 is usable (ARCHITECTURE.md §7).
+
+### 1.2 Capture the Qt 5 reference first
+
+This happens before any engine code changes, so the reference is the code as it is on `tests-ci`.
+
+1. **The offline runner (`tools/offline-runner`).** A command-line program that reads a two-channel WAV (reference, mic) and a JSON list of measurement settings. It feeds the samples through a real `Measurement` and writes JSON with:
+   * the frequency data: frequency, module, magnitude, phase, coherence, peakSquared, meanSquared;
+   * the impulse response;
+   * the estimated delay;
+   * every meter (RMS, peak, crest factor, THD+N, Leq for each weighting and time).
+2. **Determinism needs a seam.** Today a Measurement pulls audio from `audio::Client` and computes on its own 80 ms timer thread, so results would depend on scheduling. Two changes:
+   * a Measurement constructor that takes its audio client and generator instead of reaching the singletons (T6, T23, T24);
+   * a "manual clock" mode in which the runner calls the same per-tick function the timer calls, after pushing exactly the samples that 80 ms of audio would deliver.
+
+   These change control flow only, no math. The Qt 5 side gets the same seam as a patch, `tools/offline-runner/qt5-seam.patch`, applied to a temporary worktree of `tests-ci` that is never committed to `src/`. I will show you the patch before using it.
+3. **Recordings.** `tools/offline-runner/make_signals.py` (numpy/scipy, deterministic seeds, like `tests/reference/generate.py`) writes the test WAVs:
+   * pink noise through a known filter, with a delay and added noise at three signal-to-noise ratios;
+   * a sine sweep;
+   * silence;
+   * a signal that clips;
+   * sample rates 44.1, 48 and 96 kHz.
+
+   Only the script and the files' SHA-256 values are committed; the WAVs are generated in the build. Real recordings can be added if you supply some.
+4. **Settings matrix.**
+   * every FFT size 2¹⁰–2¹⁶ and LTW;
+   * every window;
+   * averaging off, low-pass at 0.25, 0.5 and 1 Hz, and FIFO 1, 8 and 64;
+   * delay and polarity;
+   * each input filter;
+   * with and without a calibration file.
+5. **Saved files.** The Qt 5 build also saves `.osm` fixtures holding every item type (Measurement, Stored, Union, StandardLine, Filter, Windowing, Group, Equalizer), for the Phase 4 loader tests (ARCHITECTURE.md §6).
+6. **The reference outputs are committed** (`tests/parity/reference/`, compressed JSON). They are produced with GCC 13 on Linux x86-64 at `-O2`, the qmake release flags.
+
+### 1.3 Restructure and port
+
+1. Add the CMake skeleton (ARCHITECTURE.md §7): `engine` as a static library, the tests via CTest, and `offline-runner`. The CMake build uses the same optimisation flags as qmake (`-O2`, no fast-math, the same floating-point contraction setting), so results can be compared exactly.
+2. `git mv` the engine sources from `src/` into `engine/` (ARCHITECTURE.md §2), in a commit of their own.
+3. Untangle, one commit each: T2, T3 (engine side), T6, T7, T15, T19, T20 (engine side), T21–T24 and T26 (ARCHITECTURE.md §3).
+4. Port Qt 5 APIs that Qt 6 removed. Examples: the `QVariant::Type` switch in the remote server becomes `QMetaType::Type`, and `QRegExp` becomes `QRegularExpression`. The full list is recorded as it is found. Each change is mechanical, with no math involved.
+5. Port the 12 test executables from qmake to CMake without touching test code, tolerances or reference data. Only the build files change.
+6. Add the remote-API snapshot test (T15): it lists the published properties per class and compares with a committed file.
+7. Add a dependency check: the `engine` target must link only Qt6::Core, Qt6::Gui and Qt6::Network, checked in CMake and in CI.
+8. **Old code stays in the tree as reference:** `qml/`, `src/chart/` and the remaining `src/` files the new app replaces. They are no longer built. They are deleted at the end of Phase 4, after the parity review.
+
+### 1.4 Warnings baseline
+
+* Record the warnings that inherited code produces today under `-Wall -Wextra` (GCC/Clang) and `/W4` (MSVC), per file, in `cmake/warnings-baseline.txt`.
+* New code (`app/`, and new files in `engine/`) builds with warnings as errors.
+* For inherited files, a CI step compares the warning count per file with the baseline and fails if any count goes up.
+* Fixing an inherited warning lowers the baseline in the same commit. A fix that touches math needs a test and your approval, like any math change.
+
+### 1.5 CI
+
+* New jobs: CMake + Qt 6.12 on Linux, macOS and Windows; ASan+UBSan and TSan on Linux; the parity comparison.
+* The qmake/Qt 5 jobs are removed when the qmake project is.
+* The TSan job stays "allowed to fail" until `fixes` is merged, because the known generator races (U11) are only fixed there.
+* All actions are pinned to commit SHAs. `actionlint` stays clean.
+
+### 1.6 Acceptance
+
+* `ctest` passes locally on Linux and in CI on all three platforms, with exactly the tests-ci counts: **418 pass, 33 expected failures, 2 skips**. If open question 1 is answered "merge first", the counts are fixes' 418 pass, 0 expected failures, 2 skips.
+* **Parity on Linux x86-64 with GCC 13:** the Qt 6 engine's output is **bit-identical** to the Qt 5 reference for every recording and every setting.
+* **Parity on macOS and Windows** (different compilers, and arm64 on Apple Silicon, where the compiler may fuse multiply-adds): differences are reported per quantity. They must be within the tolerances already justified in the tests-ci suite for the same quantity. Any difference outside them is investigated and explained before acceptance, and no tolerance is loosened to pass.
+* The engine has no Qt Quick or QML dependency (the check from 1.3 step 7).
+* No new warnings against the baseline. ASan+UBSan are clean.
+* **Report:** what moved, every non-mechanical change with its reason, parity results, and test counts.
+
+---
+
+## Phase 2: charts and a test page
+
+**Goal:** the scene-graph chart components from ARCHITECTURE.md §5, proven fast enough before any screen is built on them.
+
+### 2.1 Components (`app/charts/`)
+
+* `FrequencyAxis`: the shared log axis, zoom state and the crosshair frequency.
+* `TraceLineItem`: one trace as a CPU-built triangle strip, 1–3 px, with optional per-vertex alpha for the coherence fade and split at phase wraps.
+* `BarsItem` for RTA bars, `GridItem`, axis labels in QML, `CrosshairItem`, and a values-table model.
+* `SpectrogramItem`: a texture ring buffer with the inferno colour map (DESIGN.md §9.5).
+* Band reduction comes from `engine/analysis/bandLevels()` (T19).
+
+### 2.2 Test page
+
+* `chart-gallery` is a small executable, not shipped. Its pages show every plot type with synthetic data, both themes and three scales.
+* A stress page runs **4 transfer-function measurements at 48 kHz with FFT 16384** through the real engine, fed by the simulated interface.
+* The **simulated interface** is an `audio::Plugin` that produces a reference signal and a "mic" signal through a known filter, delay and noise. It is used for tests, the gallery and `--benchmark`, and the app never offers it in its device list.
+
+### 2.3 Tests
+
+* Unit tests for geometry: band → vertices, triangle-strip widths, wrap splitting, axis mapping, buffer reuse (no allocations after warm-up, checked with a counting allocator in the test).
+* A smoke render on each CI platform:
+  * Linux: Mesa llvmpipe under `xvfb-run`;
+  * macOS: Metal;
+  * Windows: WARP Direct3D.
+  * The test checks that the item renders without errors and draws pixels where expected.
+* No golden-image comparisons: they are fragile across GPUs and drivers.
+
+### 2.4 Measuring "does not freeze the interface"
+
+The stress page records, for 60 s:
+
+| Metric | How | Target |
+|---|---|---|
+| GUI-thread stall | A 1 ms `QTimer` probe on the GUI thread records the longest gap between ticks | Max ≤ 100 ms, 99th percentile ≤ 20 ms |
+| Frame interval | `QQuickWindow::frameSwapped` timestamps | 99th percentile ≤ 33 ms (≥ 30 fps) at a 60 Hz display |
+| Lock hold time on the render thread | Time inside each source's `Data` lock in `updatePaintNode` | Reported; above 2 ms prompts a design review (ARCHITECTURE.md notes on threading) |
+| CPU use | Process CPU time over wall time | Reported |
+
+* `--benchmark` prints these as one JSON line plus a readable table.
+* The report gives the CI runners' numbers. Your laptop's numbers come once you run it (open question 7).
+
+### 2.5 Acceptance
+
+* Every plot type is on the test page on all three platforms.
+* The stress targets are met on the CI runners.
+* Tests and the warnings check pass.
+* **Report:** screenshots of the gallery (dark and light themes, 100% and 200% scale) and the benchmark numbers.
+
+---
+
+## Phase 3: app shell, Setup assistant, main workspace
+
+**Goal:** the app a user starts. DESIGN.md §2–§6, §9–§12, §15 (open and save in the new format) and §16 (About, Preferences).
+
+### 3.1 Tasks
+
+1. **App skeleton:**
+   * `main.cpp` registers only view models and chart items (T1);
+   * a QML module with ahead-of-time compilation;
+   * Fusion style, the `Theme` singleton and Lucide icons;
+   * settings through an app-side service (T11), window state (T12), the log folder;
+   * the file dialog from `QtQuick.Dialogs` (T17).
+2. **Audio additions (T25):** supported sample rates, setting the rate, and reporting the buffer size, on CoreAudio, WASAPI (report only), ALSA and ASIO (if built). Tested with the simulated interface. Real devices are checked by hand on your hardware.
+3. **`InputMonitor`:** level meters for any channel without a Measurement, for Setup step ②.
+4. **View models:**
+   * `DeviceListViewModel`, `SetupViewModel` (with `SetupThresholds`);
+   * `TracesViewModel` (selection, order, colours, quality badge), `TraceViewModel`, `MeasurementSettingsViewModel`, `SnapshotViewModel`;
+   * `GeneratorViewModel` (with the stepped fade-in, D2), `LayoutViewModel`, `StatusViewModel`, `CommandRegistry`, `AppearanceViewModel`.
+   * Each is a thin QObject over the engine, unit-tested without QML.
+5. **Setup assistant**, all steps and both paths (DESIGN.md §6).
+6. **Workspace:** toolbar, plot stack with the five layouts, Traces panel, Inspector, status bar, empty states, banners, tooltips, menus (DESIGN.md §4–§5).
+7. **Command palette and shortcut sheet,** generated from `CommandRegistry` (§11, §12).
+8. **Save and open the new session format,** and autosave with recovery prompt (T13). Opening `.osm` arrives in Phase 4.
+
+### 3.2 Tests
+
+* View-model tests (Qt Test).
+* Qt Quick Test for the Setup flow with the simulated interface: both paths, the level-check messages for each threshold row, delay found within one sample of the simulated delay.
+* A keyboard-only run through Setup and the main actions.
+
+### 3.3 Measurements
+
+* **Time to a ready Setup assistant:** `QElapsedTimer` from the start of `main()` to the first `frameSwapped` of the Setup sheet, with its device list populated or showing "Looking for audio interfaces…". Logged on every start, and in `--benchmark`.
+  * Target: under 3 s cold on the CI runners. Your laptop's figure is reported separately.
+* **The Phase 2 freeze metrics, re-run in the full app,** with the Transfer function layout, 4 measurements, the Traces panel and the Inspector open.
+
+### 3.4 Acceptance
+
+* Setup can be completed with the simulated interface in CI, and with a real interface on your machine (manual check).
+* The workspace matches DESIGN.md.
+* The performance targets are met.
+* No new warnings. All tests pass on all three platforms.
+* **Report:** screenshots, a short screen recording if possible, and the numbers.
+
+---
+
+## Phase 4: Compare, SPL, presets, `.osm` open, undo/redo, accessibility
+
+### 4.1 Tasks
+
+1. **Compare** (DESIGN.md §8). Choose Union Subtract or Diff by test: the difference must equal A(dB) − B(dB) at every bin. If neither does, a new engine operation is needed. That would count as a math change, so I would show you the test first.
+2. **SPL panel** (§7), from `engine/analysis/levels` (T20). Plus Calibrate SPL (§16.2).
+3. **Presets** (§13): I/O, layout, analysis; Manage presets; start-up preset.
+4. **Opening `.osm` files from OSM 1.5.x:**
+   * every item type;
+   * v1.1 types shown and preserved (PARITY.md, general rule);
+   * the single-snapshot and equaliser file shapes;
+   * Export ▸ Session as OSM 1.5 file.
+5. **Import and export** of snapshots: txt, cal, csv, frd, wav.
+6. **Undo/redo** (§14) with `QUndoStack`, merged slider steps and named commands.
+7. **Accessibility pass** (§17):
+   * names, roles and descriptions;
+   * focus order, F6 regions, the values table;
+   * contrast at 200% scale;
+   * VoiceOver and Narrator checks.
+8. **Parity review:** go through PARITY.md row by row in the app. Then delete `qml/`, `src/chart/` and the other replaced `src/` files.
+
+### 4.2 Tests
+
+* **`.osm` loading:**
+  * the Phase 1 fixtures saved by OSM 1.5.2 load, and their data arrays match exactly;
+  * a round trip (load → save → load) preserves every key, including v1.1 types;
+  * a truncated or malformed file gives a plain-language error and never crashes (also run under ASan).
+* **Own format:** a round trip, and readers ignore unknown keys.
+* **Undo:** every undoable command undoes and redoes to identical state.
+* **SPL:** values equal the engine meters (no formatting drift).
+* **Compare:** the difference test above.
+* **Accessibility (automated):**
+  * a test walks the QML tree and fails on any interactive item without `Accessible.name`;
+  * a script checks every `Theme` token pair against its contrast target (DESIGN.md §9.1);
+  * a Qt Quick Test performs keyboard traversal.
+
+### 4.3 Acceptance
+
+* Every PARITY.md v1 row is present and checked.
+* All tests pass on all three platforms.
+* **Report:** the parity checklist with results, and the screen-reader check notes.
+
+---
+
+## Phase 5: packaging in CI
+
+Packaging runs only in CI release jobs, triggered by a tag or by hand. It never publishes: artifacts are uploaded to the workflow run. Creating a GitHub release is your step, or I ask first.
+
+| Platform | Steps |
+|---|---|
+| macOS | Universal build (`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"`, with universal Qt from install-qt-action) → `macdeployqt` → ad-hoc code signing, inside out (frameworks and plugins, then the app; `codesign -s -`) → `.dmg` with `hdiutil`. The README explains how to open an app that is not notarised. |
+| Windows | `windeployqt` → Inno Setup installer (version pinned and installed in the job, not taken from whatever the runner image has) → portable `.zip` of the same folder. ASIO is included if open question 6 is settled. |
+| Linux | Build on the oldest supported Ubuntu runner (for glibc compatibility) → AppImage with `linuxdeploy` + `linuxdeploy-plugin-qt` + `appimagetool`. Each tool is downloaded from a fixed release URL and checked against a committed SHA-256. The job fails on mismatch. |
+
+Every package includes `LICENSE` (GPL-3.0) and the third-party notices (DESIGN.md §16.1).
+
+**Branding check, a CI step on every package:** search the installer metadata, the bundle `Info.plist`, the `.desktop` file, the AppStream data and the app's strings for "Open Sound Meter" and "opensoundmeter". Only three strings are allowed: the About attribution, the original project's URL, and the `.osm` file-format mentions (DESIGN.md D15). No OSM icon may be in any package.
+
+**Acceptance:** all three packages build in CI from a clean checkout. Each installs and starts on a clean machine: a CI smoke test starts the app with `--version`, and a manual install check runs on your machines. The branding check passes.
+
+---
+
+## Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| Qt 6.12 not installable here (open question 4), or install-qt-action/aqtinstall lagging behind 6.12 | Slow iteration, or no Qt 6 at all | Ask for the hosts at Phase 1 start; otherwise CI-only builds. Pin the action and Qt version; fall back to aqtinstall directly in CI. |
+| Floating-point differences between compilers and architectures | Parity check is not bit-identical off Linux | Exact match is required only on the reference platform. Elsewhere, compare within the justified test tolerances and explain each difference. |
+| Scene-graph lines built on the CPU cost more than expected with 4 × FFT 16384 traces | Interface stalls | Banding reduces points to ~12 per octave before building vertices. Reuse buffers. Measure in Phase 2, before screens depend on it. |
+| Render-thread lock contention with the 80 ms compute threads | Dropped frames | Measure lock hold time in Phase 2. Double buffering per source is the fallback; it is a threading change, so it would be shown to you first. |
+| WASAPI shared mode cannot set the sample rate | Setup step ① cannot offer rates on Windows without ASIO | Show the rate read-only with the explanation (DESIGN.md §6.1). Exclusive mode is not in v1. |
+| ASIO SDK terms (logo, notice, redistribution) | Packaging changes, or ASIO left out | Read the guidelines before writing any build integration (open question 6). |
+| Headless rendering in CI (llvmpipe, WARP) behaves differently from real GPUs | Smoke tests miss driver issues | Smoke tests only. Manual checks on real machines each phase. |
+| Remote protocol tied to `Q_PROPERTY` names | A rename silently breaks the iOS companion | Snapshot test (T15) fails CI on any change. |
+| Music-Noise and other assets with unknown licences | Cannot ship them | Not shipped unless cleared (ARCHITECTURE.md §9). |
+| The brief's "2020-era laptop" is not available to me | Performance bar cannot be confirmed by me alone | `--benchmark` for you to run (open question 7). |
+| CI minutes: three platforms, sanitizers, parity, packaging | Slow or costly CI | Packaging only on tags or by hand. Sanitizers and parity on Linux only. Cache Qt. |

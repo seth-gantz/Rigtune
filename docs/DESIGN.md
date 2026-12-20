@@ -1,0 +1,923 @@
+# Interface design
+
+This describes every v1 screen as a text wireframe, plus the rules behind them. It is the reference for Phases 3 and 4 of `docs/PLAN.md`. Feature scope comes from `docs/PARITY.md` and code structure from `docs/ARCHITECTURE.md`.
+
+[APP NAME] stands for the working name until it is chosen. The interface and installers never show the Open Sound Meter name or logo. The only exception is the About screen's attribution (§16.1).
+
+Wireframes use logical pixels at 100% scale. They show layout and content, not final styling. `[Button]` is a button, `[Choice ▾]` a drop-down, `( ) / (•)` a radio button, `[✓]` a checkbox, `━━●━━` a slider, and `▮▮▮▯▯` a level meter.
+
+Where the brief leaves a choice open, this document takes the simpler option and records it in §19 ("Decisions taken"), numbered D1, D2, and so on.
+
+---
+
+## 1. Principles and how they are applied
+
+| Principle (from the brief) | What it means in this design |
+|---|---|
+| One main window; the next step is always visible | All work happens in one window. Dialogs exist only for short tasks (Setup assistant, Calibrate SPL, Export, Preferences, About). Every empty state names its next step and has a button for it (§5.9). |
+| Plain language first | Labels describe the job, not the algorithm: "Resolution", not "Transform mode"; "Smoothing", not "Points per octave"; "Test signal", not "Generator". Technical terms stay available in Advanced sections and tooltips. The glossary is §18. |
+| Good defaults | Defaults are OSM 1.5.2's measurement defaults (FFT 16384, Hann window, low-pass averaging at 0.25 Hz, 1/12-octave smoothing, coherence threshold 0.7), so results match what OSM users expect. Only the test-signal start level is quieter (§5.1). |
+| Nothing important only in right-click menus | Every action has a visible control: a button, a `⋯` menu button, the menu bar or the command palette. Right-click opens the same `⋯` menu as a shortcut. |
+| Dark theme default, plus light | §9. A third option, "Follow system", is available. |
+| Readable at arm's length | Base text is 14 px. Status-bar numbers are 15 px and SPL numbers 72 px. The crosshair readout is 14 px with tabular figures. The interface can be scaled to 200% (§17.3). |
+
+---
+
+## 2. Window map
+
+```
+┌─────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Menu bar (native on macOS, in the window on Windows and Linux)                              │
+├─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ Toolbar (48 px): measuring · test signal · layout · store snapshot · setup · search         │
+├───────────────┬─────────────────────────────────────────────────────────────┬───────────────┤
+│ Traces panel  │ Plot stack                                                  │ Inspector     │
+│ (260 px,      │ (fills the rest; plots share one frequency axis)            │ (300 px,      │
+│ collapsible)  │                                                             │ collapsible)  │
+│               │                                                             │               │
+├───────────────┴─────────────────────────────────────────────────────────────┴───────────────┤
+│ Status bar (28 px): input meters · sample rate & buffer · CPU · delay · test signal state   │
+└─────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+* Default window size: 1280 × 800. Minimum: 960 × 540, which is a 1920 × 1080 screen at 200% scaling.
+* Below 1280 px of width the Inspector starts collapsed. Its toggle button in the toolbar opens it as an overlay on the right. Below 1100 px the Traces panel does the same on the left. The toggles stay visible at every size (D1).
+* Panels can be resized by dragging their inner edge, and collapsed with View ▸ Traces panel (Ctrl+Alt+1) or View ▸ Inspector (Ctrl+Alt+2).
+* Keyboard regions, in Tab order: toolbar → Traces panel → plot stack → Inspector → status bar. F6 and Shift+F6 jump between regions (§17.1).
+
+---
+
+## 3. Start-up
+
+* **First launch** opens the Setup assistant over an empty workspace (§6).
+* **Later launches** reopen the last session, with its traces and layout, measurements stopped and the test signal off. A banner reads: "Press Start (Space) to measure with *Preset name*." The same input settings are used if the device is present. If the device is missing: "*Focusrite USB* is not connected. Connect it, or pick another interface." with [Choose interface…].
+* **After a crash** (the autosave marker is still present): a dialog asks "[APP NAME] closed unexpectedly. Restore the session from 21:14?" with [Restore] and [Start fresh]. This replaces OSM's silent reload.
+* **Time to a ready Setup assistant: under 3 s** (quality bar). The assistant opens immediately. The device list fills in as devices are found; slow enumeration shows "Looking for audio interfaces…" in the list.
+
+---
+
+## 4. Menus
+
+The menu bar is the complete list of commands. The toolbar and panels repeat the common ones. The command palette (§11) searches all of them.
+
+| Menu | Items (shortcut) |
+|---|---|
+| File | New session (Ctrl+N) · Open… (Ctrl+O) · Open recent ▸ (… · Clear list) · Save (Ctrl+S) · Save as… (Ctrl+Shift+S) · Import… (Ctrl+I) · Export ▸ (Snapshot… · Session as OSM 1.5 file… · Plot image…) · Quit (Ctrl+Q) |
+| Edit | Undo (Ctrl+Z) · Redo (Ctrl+Shift+Z; also Ctrl+Y on Windows) · Rename (F2) · Duplicate (Ctrl+D) · Delete (Delete) · Select all traces (Ctrl+A, when the Traces panel has focus) · Preferences… (Ctrl+,; on macOS in the application menu) |
+| Measure | Start / Stop (Space) · New measurement (Ctrl+Shift+N) · Store snapshot (S) · Store all live measurements (Shift+S) · Reset averages (R) · Find delay (D) · Average selected traces · Compare selected traces (C) · Calibrate SPL… · Setup assistant… |
+| Signal | Play / Stop (G) · signal types (radio items) · Signal settings… |
+| View | Layouts ▸ (Transfer function Ctrl+1 · RTA + SPL Ctrl+2 · Impulse Ctrl+3 · Spectrogram Ctrl+4 · Custom Ctrl+5) · Save layout as preset… · Show hidden traces (Shift+H) · Traces panel (Ctrl+Alt+1) · Inspector (Ctrl+Alt+2) · Reset view (Ctrl+0) · Theme ▸ (Dark · Light · Follow system) |
+| Help | Keyboard shortcuts (F1 or ?) · Wavelength calculator · Show log folder · About [APP NAME] |
+
+"Ctrl" means Cmd on macOS throughout this document. Qt maps it automatically.
+
+---
+
+## 5. Main workspace
+
+### 5.0 Full wireframe (Transfer function layout, measuring, test signal playing)
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [■ Stop] ● Measuring │▌● PINK NOISE PLAYING −18 dBFS ━━●━ [■ STOP SIGNAL]▐│ [Transfer function ▾]                        │
+│                                                    [◧ Store snapshot] [⚙ Setup] [⌕ Search Ctrl+K] [◨]                    │
+├──────────────────────────┬──────────────────────────────────────────────────────────────────┬────────────────────────────┤
+│ TRACES       [+ New ▾]   │ Smoothing [1/12 oct ▾]          [Export image] [⋯ Plots]         │ ● Main L          live     │
+│                          │ ┌ Magnitude [⋯] ─────────────────────────────────────────────┐   │ ────────────────────────── │
+│ LIVE                     │ │ +12┤                                    ┌───────────────┐  │   │ Inputs                     │
+│ ⋮⋮ ● Main L   ✓ Good ◉ ⋯ │ │    ┤   ╭─╮        ╭──╮                  │ 1.25 kHz      │  │   │  Interface [Scarlett ▾]    │
+│ ⋮⋮ ● Main R   ✓ Good ◉ ⋯ │ │   0┼───╯ ╰────────╯  ╰─────╮            │ 0.80 ms·27 cm │  │   │  Mic       [In 1 ▾] ▮▮▮▯   │
+│ ⋮⋮ ● Sub      ! Fair ◉ ⋯ │ │    ┤                       ╰──          │ ● Main L      │  │   │  Reference [In 2 ▾] ▮▮▮▮   │
+│                          │ │ −12┤                                    │  +2.1 dB −34° │  │   │                            │
+│ SNAPSHOTS  [Show hidden] │ ├ Phase [⋯] ──────────────────────────────│  98%          │──┤   │ Resolution                 │
+│ ⋮⋮ ● Main L 21:14 ✓  ◉ ⋯ │ │+180┤ ─╮    ╭───╮                        │ ● Main R      │  │   │  ( ) Fast                  │
+│ ⋮⋮ ● Before EQ    ✓  ◉ ⋯ │ │   0┼  ╰────╯   ╰─────╮                  │  +1.7 dB −41° │  │   │  (•) Balanced              │
+│                          │ │−180┤                 ╰─────             │  97%          │  │   │  ( ) Detailed              │
+│                          │ ├ Coherence [⋯] ──────────────────────────└───────────────┘──┤   │  16384-point FFT ·         │
+│                          │ │100%┤▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                   │   │  2.9 Hz bins · 341 ms      │
+│                          │ │ 70%┤- - - - - - - - - - - - - - - - - -                    │   │ Averaging [Long ▾]         │
+│                          │ │   0┤                                                       │   │ Smoothing [1/12 oct ▾]     │
+│                          │ └────┴──────┬───────┬────────┬────────┬───────┬─────────────┘    │ Delay 12.35 ms (4.24 m)    │
+│ 2 selected               │      20    100     1k     10k      20k  Hz                       │       [Find delay  D]      │
+│ [Average] [Compare] [Del]│                                                                  │ ▸ Advanced                 │
+├──────────────────────────┴──────────────────────────────────────────────────────────────────┴────────────────────────────┤
+│ In 1 ▮▮▮▮▯ −23  In 2 ▮▮▮▮▮ −9 │ 48 kHz · 256 samples │ CPU 11% │ Delay 12.35 ms │ ● Pink noise −18 dBFS                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+(The toolbar is drawn on two lines only to fit the page; in the app it is one 48 px row. Real proportions follow §2. The readout box is the crosshair readout, §5.5.)
+
+### 5.1 Toolbar
+
+Left to right:
+
+1. **Start/Stop measuring.** A primary button: "▶ Start" when stopped and "■ Stop" when measuring, with the text "Measuring" and a pulsing dot beside it. Space toggles it, unless a text field has focus. It starts and stops every live measurement that is not individually paused.
+2. **Test signal group.**
+   * **Stopped:** `Test signal [Pink noise ▾]  −40 dBFS ━●━━━━  [▶ Play]`.
+   * **Playing:** the whole group becomes a high-attention bar on an amber background (`warning` colour §9, with dark text). It shows an icon, the words "PINK NOISE PLAYING" (the signal's name), the level, the slider, and a large "■ STOP SIGNAL" button at least 120 × 36 px. Colour is never the only cue: the words change too.
+   * **Signal types:** the drop-down lists Pink noise, White noise, Sine, Sine sweep, then a "More signals" section with Brown noise, Burst, MLS, Sine burst and Music-Noise. Music-Noise appears only if its licence is confirmed (PARITY.md §4). Per-signal settings (sine frequency, sweep range and duration, output channels, even-channel polarity) are under `[⋯]` next to the drop-down, as a popover.
+   * **Level:** a slider from −60 to 0 dBFS in 1 dB steps, plus a typed value. The first-ever start level is −40 dBFS. After that, the last level used is remembered. Before release, Phase 3 checks how OSM's generator defines level, peak or RMS, and the label follows it.
+   * **Fade-in:** Play fades in from −60 dBFS to the set level in 1 dB steps every 50 ms. The app does this by stepping the generator gain, so the engine does not change (D2). Stop is immediate.
+   * G toggles Play/Stop. The status bar repeats the state.
+3. **Layout picker.** `Layout [Transfer function ▾]` with the five layouts (§5.2). Ctrl+1–5.
+4. **Store snapshot.** Stores the selected live measurement(s), or every live measurement if none is selected. S stores; Shift+S stores all. After storing, the button briefly shows "Stored 'Main L 21:14'", the new row is highlighted, and Undo is offered.
+5. **Setup.** Opens the Setup assistant (§6) with the current settings filled in.
+6. **Search** `[⌕ Search  Ctrl+K]`. Opens the command palette (§11).
+7. **Panel toggles** for the Traces panel and the Inspector (icons with tooltips and accessible names).
+
+Undo and Redo are not on the toolbar. They are in the Edit menu, the command palette and on the keyboard (D3).
+
+### 5.2 Plot stack and layouts
+
+The plot stack shows 1 to 4 plots, stacked vertically. Plots with a frequency axis share it: zooming or panning one zooms or pans them all, and only the bottom plot draws the axis labels. Plots with a time axis (impulse, step response, level over time) each have their own axis. Dividers between plots can be dragged; double-clicking a divider restores the layout's proportions.
+
+| Layout (shortcut) | Plots, top to bottom (height share) | Default trace data |
+|---|---|---|
+| **Transfer function** (Ctrl+1), default | Magnitude (45%), Phase (35%), Coherence (20%) | All visible traces |
+| **RTA + SPL** (Ctrl+2) | RTA (60%), then the SPL panel (40%): big-number tiles over a level-over-time strip (§7) | All visible live measurements and snapshots on the RTA; SPL numbers from the selected live measurement |
+| **Impulse** (Ctrl+3) | Impulse response (100%) | All visible traces |
+| **Spectrogram** (Ctrl+4) | Spectrogram (70%), RTA (30%), sharing the frequency axis | The spectrogram shows the selected live measurement; the RTA shows all visible traces |
+| **Custom** (Ctrl+5) | Up to 4 plots, picked from: Magnitude, Phase, Coherence, RTA, Group delay, Impulse, Step response, Level over time, Spectrogram | As above |
+
+* Every plot has a header with its name and a visible `[⋯]` settings button. This replaces the old per-chart properties panel. Plot settings include: axis range ("Set range…" with exact numbers), phase range (±180° or 0–360°) and rotation, coherence display (normal, squared, SNR) and threshold, "Fade low-coherence data" (on by default for magnitude and phase, as in OSM), RTA style (line, bars), RTA scale (dBFS or SPL), peak hold, impulse Y scale (linear or log) and normalise, spectrogram dB range, magnitude linear mode, invert Y, and "Show values table" (§17.4).
+* `[⋯ Plots]` in the stack header is where the Custom layout is edited: a list of plot types with checkboxes and up/down buttons. Picking any layout and then changing plots turns it into Custom (D4).
+* **Coherence** is shown in percent (0–100%) with a dashed threshold line at 70%, OSM's default threshold. Display scaling only; the value is the same as OSM's "normal" coherence.
+* **Spectrogram** shows one trace at a time: the selected live measurement. With none selected it shows the empty state (§5.9). Its colour map is §9.5.
+* A plot that would show nothing for the current traces says why, inside the plot. For example, an Impulse plot with only RTA measurements reads: "Impulse needs a reference input. Set one in the Inspector."
+
+### 5.3 Smoothing
+
+* There is one smoothing control, at the top left of the plot stack: `Smoothing [1/12 oct ▾]`. The choices are Off, 1/3, 1/6, 1/12, 1/24 and 1/48 octave; 1/12 is the default, as in OSM. It applies to every frequency plot in the stack.
+* The Inspector's Basic section repeats the same control (the same setting, not a second one), so it can be changed without moving the mouse back to the plots.
+* In the engine this is OSM's "points per octave" setting, with the same banding math: 1/N octave means N points per octave, and Off means raw FFT bins. OSM had one setting per chart; v1 has one per plot stack (PARITY.md §5).
+* Smoothing is part of a layout preset and of an analysis preset (§13).
+
+### 5.4 Resolution
+
+The Inspector's Basic section offers `Resolution  ( ) Fast  (•) Balanced  ( ) Detailed`, and shows what that means below:
+
+| Choice | FFT size | At 48 kHz: bin width · window length | At 96 kHz |
+|---|---|---|---|
+| Fast | 8192 | 5.9 Hz · 171 ms | 11.7 Hz · 85 ms |
+| **Balanced** (default, OSM's default) | 16384 | 2.9 Hz · 341 ms | 5.9 Hz · 171 ms |
+| Detailed | 32768 | 1.5 Hz · 683 ms | 2.9 Hz · 341 ms |
+
+* The line under the choices always shows the real numbers for the current sample rate, for example "16384-point FFT · 2.9 Hz bins · 341 ms window".
+* The FFT size is fixed per choice. It does not change with sample rate (D5); the line under the choices makes the effect of a higher sample rate visible.
+* Advanced ▸ "FFT size" offers every OSM mode: 1024 to 65536, and the log time window (LTW). When the exact size is not one of the three above, Basic shows "(•) Custom: 4096-point FFT" or "(•) Custom: log time window".
+* Tooltip: "Higher resolution shows more detail in the low frequencies, but reacts more slowly and uses more processor time."
+
+### 5.5 Crosshair, zoom and pan
+
+* **Crosshair.** Moving the pointer over any plot draws a vertical line through every frequency plot at the same frequency.
+* **Readout box**, pinned to the top-right corner of the plot stack. It moves to the top-left while the pointer is in the right third, so it never covers the cursor (D6). It shows:
+  * the frequency, its period and its wavelength (343 m/s, metres or feet per Preferences);
+  * one row per visible trace: colour swatch, name, and that trace's value in every visible plot type (magnitude dB, phase °, coherence %, RTA level).
+  * The values use tabular figures, so they do not jitter as they change.
+* **Pinning.** A click pins the crosshair at that frequency (a small marker on the axis), so the values stay readable while adjusting something else. Click again, or press Esc, to unpin.
+* **Keyboard.** With a plot focused, ←/→ moves the crosshair by 1/48 octave (Shift: 1/6 octave), and Enter pins it.
+* **Zoom.** The scroll wheel zooms the shared frequency axis around the pointer. Shift+wheel zooms the Y axis of the plot under the pointer. A trackpad or touchscreen pinch zooms the frequency axis. The + and − keys zoom around the crosshair.
+* **Pan.** Drag to pan. Two-finger scroll on a trackpad pans horizontally.
+* **Reset.** Double-click a plot to reset its Y axis and the shared frequency axis. Ctrl+0 resets every plot.
+* Each plot type has its own default range, as in OSM. The frequency axis runs from 20 Hz to 20 kHz.
+
+### 5.6 Traces panel
+
+```
+┌ TRACES ─────────────── [+ New ▾] ┐
+│ LIVE                             │
+│ ⋮⋮ ● Main L      ✓ Good 97%  ◉ ⋯ │   ← selected row: accent background, delete button shown
+│ ⋮⋮ ● Main R      ✓ Good 95%  ◉ ⋯ │
+│ ⋮⋮ ● Sub         ! Fair 81%  ◉ ⋯ │
+│ ⋮⋮ ● Mic only    RTA         ◉ ⋯ │   ← measurement without a reference: no badge
+│                                  │
+│ SNAPSHOTS          [Show hidden] │
+│ ⋮⋮ ● Main L 21:14 ✓ Good 96% ◉ ⋯ │
+│ ⋮⋮ ○ Before EQ   (hidden)    ◌ ⋯ │   ← hidden trace, shown only with "Show hidden"
+│                                  │
+│ ─────────────────────────────────│
+│ 2 selected                       │
+│ [Average] [Compare] [Hide] [Del] │
+└──────────────────────────────────┘
+```
+
+* **Two sections.** LIVE (measurements, and traces computed from live data such as averages) on top, SNAPSHOTS below. A trace's section follows its kind; it cannot be dragged between sections.
+* **Row contents:** a drag handle `⋮⋮`, a colour swatch (click for the palette popover §9.3), the name, a quality badge, a show/hide eye, and a `⋯` menu.
+  * **Name:** double-click or F2 to edit in place.
+  * **Quality badge** for transfer-function traces: the average coherence, in words with an icon and a number:
+    * ✓ Good: 90% and above;
+    * ! Fair: 70% to 90%;
+    * ✕ Poor: below 70%.
+    * The number is the mean of the trace's coherence at 1/3-octave band centres from 100 Hz to 10 kHz. It is a new display summary computed in `engine/analysis` with its own tests; it does not change any measurement value (D7).
+    * Measurements without a reference show "RTA" instead.
+    * Tooltip: "How much of the mic signal is explained by the reference. Low values mean noise, reflections or a wrong delay."
+  * **The `⋯` menu:** Rename, Duplicate, Store snapshot (live only), Pause / Resume (live only), Find delay (live only), Export… (snapshots), Delete. Right-click opens the same menu.
+* **Selection.** Click selects one trace; Ctrl+click adds to the selection; Shift+click selects a range; ↑/↓ move the selection; Ctrl+A selects all in the panel. The selected trace drives the Inspector. In plots it is drawn 3 px wide (others 2 px) and on top.
+* **Hover highlight.** Hovering a row, or a trace in a plot, dims the other traces to 35% opacity, so one line can be found among many.
+* **Multi-select action bar.** With two or more traces selected, a bar appears at the bottom of the panel:
+  * **Average** creates an Average trace (OSM's Union "Average") in LIVE if any input is live, otherwise in SNAPSHOTS.
+  * **Compare** opens Compare (§8) with the first two selected traces.
+  * **Hide/Show**, and **Delete** (undoable).
+* **Delete:** the trash button (`[Del]` in the wireframes; Lucide trash-2) on the selected row, the Delete or Backspace key, or the `⋯` menu. Deleting a live measurement that a computed trace depends on asks first: "Average 1 uses Main L. Delete both?".
+* **Reorder:** drag by the handle, or Alt+↑/↓. The order is also the drawing order: the top row is drawn last, on top.
+* **`[+ New ▾]`:** New measurement (Ctrl+Shift+N), Import file… (Ctrl+I).
+* **Groups and other v1.1 trace types** from `.osm` files appear as normal rows. A group's members are shown flat, with the group name as a prefix ("Main ▸ L"); see PARITY.md §2.
+* **Show hidden** (Shift+H) shows hidden traces greyed out with a crossed-out eye, so they can be found and shown again.
+
+### 5.7 Inspector
+
+The Inspector shows the selected trace. With several traces selected, it shows the action bar's actions and their names. With none selected, it says "Select a trace to see its settings."
+
+**Header:** colour swatch, name (editable), and kind ("live", "snapshot", "average", …).
+
+**Live measurement, Basic section** (always open):
+
+```
+Inputs
+  Interface   [Scarlett 2i2 ▾]
+  Mic         [In 1 ▾]   ▮▮▮▮▯▯ −23 dBFS
+  Reference   [In 2 ▾]   ▮▮▮▮▮▯  −9 dBFS     (options include "No loopback cable (internal reference)" and "None (RTA only)")
+  Mic calibration  [Load file…]  [✓] Use   "MyMic-1234.txt"
+Resolution  ( ) Fast  (•) Balanced  ( ) Detailed        16384-point FFT · 2.9 Hz bins · 341 ms window
+Averaging   [Long ▾]        Off · Short · Medium · Long
+Smoothing   [1/12 oct ▾]    (same setting as the plot stack, §5.3)
+Delay       12.35 ms  (4.24 m)   [Find delay  D]
+Analysis preset  [Default ▾]  [Save…]
+```
+
+* **Averaging** maps Basic choices to OSM's own settings, so no new averaging math is added (D8):
+  * Off = no averaging;
+  * Short = low-pass 1 Hz;
+  * Medium = low-pass 0.5 Hz;
+  * Long = low-pass 0.25 Hz (OSM's default, and the default here).
+  * Tooltip: "Longer averaging gives a steadier trace but reacts more slowly to changes."
+  * Phase 3 measures how long each choice takes to settle, and the tooltip states it.
+* **Find delay** (D) reads the measurement's estimated delay (the impulse peak, as in OSM's "apply estimated delay") and applies it. If coherence is too low for a clear peak, it says: "Couldn't find a clear delay. Make sure the test signal is playing and the mic hears it." Distance uses 343 m/s (D9).
+
+**Live measurement, Advanced section** (collapsed by default; the open or closed state is remembered):
+
+```
+Window          [Hann ▾]                 (Rectangular, Hann, Hamming, Flat top, Blackman-Harris, HFT223D, Exponential)
+FFT size        [16384 ▾]                (1024 … 65536, Log time window)
+Averaging type  [Low-pass ▾] [0.25 Hz ▾] (Off · Low-pass 0.25/0.5/1 Hz · Average of last N [8 ▾])
+Delay           [ 593 ] samples          (= 12.35 ms)
+Polarity        [ ] Invert
+Gain            [  0.0 ] dB
+Level offset    [  0.0 ] dB              (set by Calibrate SPL…)
+Input filter    [None ▾]                 (None, A-weighting, C-weighting, Notch, Band-pass 100 Hz, Low-pass 200 Hz)
+[Reset averages  R]
+```
+
+**Snapshot:**
+* Basic: Notes (multi-line), Gain (dB), Delay (ms, with distance).
+* Advanced: Polarity invert, Flip magnitude, Ignore coherence.
+* A read-only "Measured with" block: date and time, resolution, window, averaging.
+* [Export…].
+
+**Average and Difference traces:** the list of inputs (read-only in v1) and the operation name.
+
+**v1.1 trace types** (Filter, Equaliser, Windowing, Standard line, Sum, Min, Max, Apply, Remote): name, colour, visibility, and the note "Editing this kind of trace comes in a later version. It is kept unchanged when you save."
+
+**Every control** has a tooltip, also shown on keyboard focus after 700 ms. Its text is the control's `Accessible.description` (§17.2).
+
+### 5.8 Status bar
+
+```
+In 1 ▮▮▮▮▯ −23  In 2 ▮▮▮▮▮ CLIP │ 48 kHz · 256 samples │ CPU 11% │ Delay 12.35 ms (4.24 m) │ ● Pink noise −18 dBFS
+```
+
+* **Input meters.** One per input channel used by any live measurement: a peak meter bar plus the peak in dBFS, held for 1 s.
+  * At or above −0.1 dBFS the meter latches a red "CLIP" label (white text on `#c62828`, an icon, and the word). It stays until clicked or until R resets averages.
+  * More than 4 inputs collapse to "In 1–8 ▾", which opens a popover with all meters.
+  * Clicking a meter selects the measurement that uses that input.
+* **Sample rate and buffer size**, from the audio backend. Buffer size needs the engine addition T25 (ARCHITECTURE.md). Where a backend cannot report it, only the sample rate is shown.
+* **CPU:** this process's CPU use, updated once per second.
+* **Delay:** the selected measurement's applied delay, in ms and distance.
+* **Test signal state:** "● Pink noise −18 dBFS" in amber while playing; "Test signal off" otherwise. Clicking it toggles the signal.
+
+### 5.9 Empty states, banners and tooltips
+
+Every empty area says what to do next and offers the button for it.
+
+| Where | Condition | Text | Button |
+|---|---|---|---|
+| Plot stack | No traces | "Nothing to show yet. Run Setup to connect your interface, or add a measurement." | [Open Setup] [New measurement] |
+| Plot stack | Traces exist, nothing measuring, no snapshots visible | "Press Start (Space) to begin measuring." | [▶ Start] |
+| Plot stack | All traces hidden | "All traces are hidden. Show them in the Traces panel." | [Show all] |
+| Transfer function plots | Measuring, test signal off, no coherent data | "Waiting for a signal. Start the test signal, or play music through the system: any broadband signal works." | [▶ Play test signal] |
+| Spectrogram | No live measurement selected | "Select a live measurement in Traces to see its spectrogram." | — |
+| SNAPSHOTS section | Empty | "Snapshots you store (S) appear here. Store one before you change the EQ, to compare later." | [Store snapshot] |
+| Inspector | Nothing selected | "Select a trace to see its settings." | — |
+| Status bar meters | No inputs in use | "No inputs in use" | — |
+
+**Banners** sit at the top of the plot stack, one at a time, newest first, with an action and a close button:
+* device lost: "*Scarlett 2i2* was disconnected. Measuring has stopped." [Reconnect] [Choose interface…];
+* SPL not calibrated, in SPL views: "Levels are in dBFS because this measurement isn't calibrated." [Calibrate SPL…];
+* restored session: "Restored the session from 21:14.";
+* sample rate changed by another app: "The interface switched to 44.1 kHz. Measurements restarted."
+
+Engine errors that OSM showed through `Notifier` become banners with plain-language text.
+
+---
+
+## 6. Setup assistant
+
+A modal sheet over the workspace, 720 × 560, with a step bar on top and the buttons at the bottom. It opens on first launch, from the toolbar's Setup button, and from Measure ▸ Setup assistant….
+
+```
+┌ Setup ─────────────────────────────────────────────────────────────────────────────────┐
+│  ① Interface ── ② Channels ── ③ Level ── ④ Delay ── ⑤ Save                         [✕] │
+│ ────────────────────────────────────────────────────────────────────────────────────── │
+│                                                                                        │
+│  (step content)                                                                        │
+│                                                                                        │
+│ ────────────────────────────────────────────────────────────────────────────────────── │
+│  [Back]                                                  [Skip this step]   [Next ▸]   │
+└────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+* **Step 0, the first launch only**, asks what the user wants to do. A choice made once can be changed later in step ①.
+  ```
+  What do you want to do?
+  ┌────────────────────────────────────┐  ┌────────────────────────────────────┐
+  │ Tune a sound system                │  │ Measure level and spectrum only    │
+  │ Compare the mic with the signal    │  │ Just a mic: RTA and SPL meters.    │
+  │ sent to the speakers (transfer     │  │ No test signal needed.             │
+  │ function). Needs an output and a   │  │                                    │
+  │ loopback cable, or uses the        │  │                                    │
+  │ internal reference.                │  │                                    │
+  └────────────────────────────────────┘  └────────────────────────────────────┘
+  ```
+  "Measure only" skips the reference, the test signal and delay: the steps are ① Interface → ② Mic → ③ Level (no test signal; offers Calibrate SPL) → ⑤ Save.
+* **The step bar** is clickable for steps already visited. Esc or ✕ asks "Leave setup? Your choices so far are kept." [Leave] [Stay]. Settings take effect as each step is completed, so leaving early keeps what was done.
+* **Test signal safety.** The signal plays only in steps ③ and ④, always starts quiet (§6.3), and the sheet always shows the large "■ STOP SIGNAL" button while it plays. G works here too.
+
+### 6.1 Step ①: Interface and sample rate
+
+```
+Which audio interface are you using?
+
+  Use a saved setup  [— none — ▾]            (I/O presets, §13; picking one fills in every step)
+
+  Driver         [ASIO ▾]                     (Windows only: WASAPI · ASIO, if built with ASIO)
+  Interface      [Scarlett 2i2 USB ▾]         2 inputs · 2 outputs
+  Test signal to [Same interface ▾]           (or another output device)
+  Sample rate    [48 kHz ▾]                   (the rates the device reports)
+  Buffer size    256 samples (5.3 ms)          Change it in the interface's own control panel.  [Open control panel]   (ASIO only)
+
+  ⓘ 48 kHz is a good choice for live sound. Higher rates use more processor time.
+```
+
+* The list fills in as devices are found and updates when a device is plugged in or removed.
+* Only devices with at least one input are listed for "Interface". "Measure only" does not ask for an output.
+* Sample-rate selection and buffer-size reporting need T25 (ARCHITECTURE.md). If a backend cannot set the rate (for example WASAPI in shared mode), the row shows the current rate read-only, with: "Windows sets this rate. Change it in Sound settings, or use ASIO."
+* Next is enabled once an interface is chosen.
+
+### 6.2 Step ②: Channels
+
+```
+Which input is which?                                     Live levels — tap the mic to see it move
+                                                          In 1  ▮▮▮▯▯▯ −41   (•) Mic        ( ) Reference
+  ┌─ How to connect ──────────────────────────────────┐   In 2  ▮▮▮▮▮▯ −12   ( ) Mic        (•) Reference
+  │                                                   │   In 3  ▯▯▯▯▯▯  −∞   ( ) Mic        ( ) Reference
+  │   [Out 1]──┬──────────────▶ mixer / speakers ◀))  │   In 4  ▯▯▯▯▯▯  −∞   ( ) Mic        ( ) Reference
+  │            │                                      │
+  │            └──(loopback cable)──▶ [In 2] Reference│   Test signal goes to   [✓] Out 1  [ ] Out 2
+  │                                                   │
+  │   mic ◀))) ─────────────────────▶ [In 1] Mic      │   [ ] No loopback cable (internal reference)
+  └───────────────────────────────────────────────────┘       Less accurate: doesn't include the interface's
+                                                              own delay. Use a cable when you can.
+  Mic calibration file (optional)  [Load file…]
+```
+
+* The diagram is drawn from the current choices: the channel numbers in it change as the radio buttons change. With "No loopback cable", the loopback branch is replaced by the note "Internal reference".
+* The meters run live as soon as the step opens (InputMonitor, ARCHITECTURE.md). Tapping the mic moves its meter.
+* Validation, inline in plain words:
+  * Mic and Reference on the same input: "The mic and the reference must be different inputs."
+  * No output ticked: "Choose at least one output for the test signal."
+* More than 8 inputs: the meter list scrolls, and a filter field "Show inputs…" appears.
+
+### 6.3 Step ③: Level check
+
+```
+Let's check the levels.                                            [ ■ STOP SIGNAL ]
+
+  Test signal  Pink noise   −40 dBFS  ━━●━━━━━━━  [Quieter −3 dB] [Louder +3 dB]
+
+  Mic         In 1  ▮▮▮▮▯▯▯▯▯▯  −32 dBFS      ✓ Good — 24 dB above the room noise
+  Reference   In 2  ▮▮▮▮▮▮▯▯▯▯  −18 dBFS      ✓ Good
+
+  Room noise (measured before the signal started): −56 dBFS
+```
+
+The sequence:
+1. For 2 s the mic's level is recorded with the signal off; this is the "room noise". The screen says "Listening to the room… keep it quiet for 2 seconds."
+2. The test signal then fades in from −60 to −40 dBFS (D2).
+3. The user raises the level with the slider or the Louder/Quieter buttons until both rows show Good. Next is always enabled: the user may continue with warnings showing.
+
+Messages, checked continuously, first match per row. The thresholds live in one place in the app (`SetupThresholds`), so they can be tuned in Phase 3 testing:
+
+| Row | Condition | Message |
+|---|---|---|
+| Either | Peak ≥ −0.1 dBFS (latched) | ✕ "Clipping. Turn down the input gain on your interface." |
+| Reference | Peak < −60 dBFS | ✕ "No signal on the reference input. Check the loopback cable from Out 1 to In 2." |
+| Reference | Peak > −3 dBFS | ! "The reference is very hot. Turn down its input gain a little." |
+| Mic | Less than 3 dB above the room noise | ✕ "The mic doesn't hear the test signal. Is the amp on? Is the mic plugged into In 1, with phantom power if it needs it?" |
+| Mic | 3–10 dB above the room noise | ! "Too quiet. Turn up the test signal or the amp, or move the mic closer." |
+| Mic | 10–20 dB above the room noise | ! "Usable, but louder gives cleaner results." |
+| Mic | 20 dB or more above the room noise, and peak < −3 dBFS | ✓ "Good — 24 dB above the room noise." |
+| Reference | Otherwise | ✓ "Good" |
+
+"Above the room noise" compares the RMS level with the signal on to the room-noise RMS level, both Z-weighted and Slow. This uses the existing meters; there is no new math.
+
+In "Measure only" mode, this step shows the mic meter and the room level, and offers [Calibrate SPL…] (§16.2).
+
+### 6.4 Step ④: Delay
+
+```
+Finding the delay between the reference and the mic…
+
+  ┌ Impulse ────────────────────────────────────────────┐
+  │            │                                        │
+  │            │▲ peak                                  │
+  │ ───────────┘╰─────────────────────────────────────  │
+  │ 0          12.35 ms                         50 ms   │
+  └─────────────────────────────────────────────────────┘
+
+  Delay   12.35 ms   ≈ 4.24 m (13.9 ft) from the speaker       ✓ Clear peak
+
+  [Find again]                       The delay is applied to the measurement automatically.
+```
+
+* The step runs the measurement and reads its estimated delay, the same value as D in the workspace. It shows a small impulse plot with the peak marked, the delay in ms, and the distance at 343 m/s (D9) in the user's units, plus the other unit in brackets.
+* "Clear peak" means coherence above 70% over 100 Hz–10 kHz (the quality badge, D7).
+* Otherwise: "! Couldn't find a clear peak. Turn the test signal up, or check that the mic is in front of the speaker." [Find again].
+* Skipping leaves the delay at 0.
+
+### 6.5 Step ⑤: Save as preset
+
+```
+Save these settings so you can use them again.
+
+  Preset name   [ FOH — Scarlett 2i2               ]
+  Includes      Interface, sample rate, mic and reference inputs, test-signal outputs,
+                mic calibration file, delay
+
+  [✓] Use this preset when [APP NAME] starts
+
+  [Finish]
+```
+
+* Saves an I/O preset (§13). The name is pre-filled as "*Interface name*", or "*Interface* (2)" if that name is taken.
+* **Finish** closes the assistant and opens the workspace in the Transfer function layout (RTA + SPL for "Measure only"), with the measurement running. If the test signal was playing in step ④ it keeps playing, because the next thing to look at is the transfer function. The toolbar shows the playing state and the Stop button.
+
+---
+
+## 7. SPL view
+
+The SPL panel appears in the RTA + SPL layout and can be added to Custom.
+
+```
+┌ RTA ────────────────────────────────────────────────────────────────────────── [⋯] ┐
+│  (RTA plot)                                                                        │
+├ SPL — Main L ──────────────────────────────────────── [Calibrate SPL…] [Reset] [⋯] ┤
+│ ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐    │
+│ │ LAeq 10 min     │ │ LA Fast         │ │ LCpeak (max)    │ │ LCeq 10 min     │    │
+│ │                 │ │                 │ │                 │ │                 │    │
+│ │   96.4 dB       │ │   98.1 dB       │ │  121.7 dB       │ │  104.2 dB       │    │
+│ │ ! Over limit    │ │                 │ │                 │ │                 │    │
+│ └─────────────────┘ └─────────────────┘ └─────────────────┘ └─────────────────┘    │
+│ ┌ Level over time (LA Slow) ─────────────────────────────────────────────────────┐ │
+│ │ 100 ┤        ╭╮   ╭──╮                                                         │ │
+│ │  90 ┤ ───────╯╰───╯  ╰────────                                                 │ │
+│ │     └────────────────────────────── 10 min ────────────────── now              │ │
+│ └────────────────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+* **Tiles.** 1 to 8 tiles, 4 by default; the panel's `[⋯]` sets the count.
+  * Numbers are 72 px at 100% scale, with tabular figures. The label above each number is 15 px.
+  * The default tiles are LAeq 10 min, LA Fast, LCpeak (maximum since reset) and LCeq 10 min.
+  * Clicking a tile opens a popover to change what it shows. The choices are exactly OSM's meter types: RMS level, Peak, Crest factor, THD+N, Leq (1, 5, 10, 15, 30, 60, 120 min), Gain, Delay and Time; weighting A, B, C or Z; and time Fast or Slow.
+  * Fast and Slow are labelled "Fast (125 ms average)" and "Slow (1 s average)", because OSM's meters use rectangular averaging windows, not IEC 61672 exponential time weighting (ARCHITECTURE.md notes). The label must not imply a sound level meter class.
+* **Limit (optional, per tile).** When a level is above its limit, the tile shows an icon, the words "Over limit" and an amber border. This is OSM's "threshold".
+* **Source.** The panel follows the selected live measurement. Its header names it ("SPL — Main L"). Snapshots cannot be the source: they hold no level data.
+* **Uncalibrated.** Until the measurement has a level offset, the numbers read in dBFS ("−23.6 dBFS") and the banner from §5.9 shows. Nothing is labelled "dB SPL" until it is calibrated.
+* **Reset** clears Leq integration and peak holds (R does the same, together with averages).
+* **Level over time.** A strip under the tiles, showing one chosen metric (default LA Slow) over the last 10 minutes; the time span is selectable. This is OSM's "Level" chart. It has a pause button in its `[⋯]`.
+
+---
+
+## 8. Compare
+
+Compare is a mode of the workspace, not a separate screen.
+
+* **Entering:** with exactly two traces selected, click Compare (action bar), press C, or choose Measure ▸ Compare selected traces. With fewer than two selected, Compare asks for them in its bar.
+* **Which trace is A.** A is the "after" trace and B the "before" trace. When one of the two is live, it becomes A. When both are snapshots, the newer one becomes A. [⇄ Swap] exchanges them.
+* **The compare bar** sits above the plot stack:
+
+```
+┌ Compare ─────────────────────────────────────────────────────────────────────────────────────────────┐
+│ A (after) [Main L — live ▾]   B (before) [Main L 21:14 ▾]   [⇄ Swap]   Show: [Both | Before | After] │
+│ [✓] Show difference A − B                                                              [Done  Esc]   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+* **Overlay.** Both traces are drawn as usual. Every other trace is dimmed to 35% (not hidden), so context remains.
+* **Before/after toggle.** "Both | Before | After" is a segmented control; B cycles through it. "Before" shows only B and "After" only A, at full strength, for flicking between the two while listening or adjusting.
+* **Difference trace.** When on, a "Difference A − B" plot is inserted directly below Magnitude. It shows A − B in dB, centred on 0 dB, so a positive value means "A is louder here". If Phase is visible, the phase difference is drawn in a second panel of the same plot. A separate plot keeps one Y axis per plot.
+  * The difference trace is drawn in the `textPrimary` colour, so it cannot be mistaken for a measurement.
+  * It updates live when A or B is live.
+  * It is the engine's Union trace (Subtract or Diff, in dB mode). Phase 4 picks which operation by test: the difference must equal magnitude A (dB) − magnitude B (dB) at every bin.
+* **More than two snapshots** can be overlaid by simply showing them. Compare's difference is always between exactly two.
+* **Leaving:** Done or Esc restores the dimmed traces. "Keep difference as a trace" in the bar's `⋯` keeps it in the Traces panel.
+
+---
+
+## 9. Colour and themes
+
+### 9.1 Themes
+
+* **Dark** is the default. **Light** and **Follow system** are under View ▸ Theme and in Preferences.
+* The Qt Quick Controls style is **Fusion**, driven by an application palette (D10). Fusion follows `QPalette`, so both themes come from one set of tokens, and it has desktop density and visible focus frames.
+* Custom components (toolbar groups, trace rows, tiles, plots) read the same tokens from a `Theme` singleton.
+
+| Token | Dark | Light | Contrast (checked with WCAG formula) |
+|---|---|---|---|
+| `window` (app background) | `#121212` | `#f3f3f3` | — |
+| `panel` (Traces, Inspector, bars) | `#222222` | `#f3f3f3` | — |
+| `chartSurface` | `#191919` | `#ffffff` | — |
+| `textPrimary` | `#efefef` | `#191919` | 15.3:1 on dark chart, 13.8:1 on dark panel · 17.6:1 on white |
+| `textSecondary` (axis labels, hints) | `#a6a6a6` | `#5e5e5e` | 7.2:1 / 6.5:1 dark · 6.5:1 / 5.8:1 light (AA ≥ 4.5:1) |
+| `grid` (decorative) | `#3a3a3a` | `#e3e3e3` | 1.6:1 / 1.3:1, recessive on purpose; labels carry the values |
+| `axis` (axis lines, plot frames) | `#707070` | `#8a8a8a` | 3.6:1 · 3.5:1 (≥ 3:1 for graphics) |
+| `accent` (selection, focus ring, primary buttons) | `#6aabf1` | `#1b64be` | 7.3:1 / 6.6:1 dark · 5.8:1 / 5.2:1 light |
+| `warning` (signal playing, over limit) | `#fbb315` background, `#191919` text | `#fbb315` background, `#191919` text; `#a35f00` for warning text on white | 9.7:1 · 5.0:1 |
+| `critical` (clip, errors) | `#dc3c3d`; CLIP label white on `#c62828` | `#b3261e`; CLIP label white on `#c62828` | 4.0:1 graphic · 5.6:1 label · 6.5:1 text |
+| `good` (quality badge, "Good") | `#0aac23` | `#006c10` | 5.8:1 · 6.7:1 |
+
+Status colours always come with an icon and a word; colour is never the only signal (§17).
+
+### 9.2 Trace palette
+
+Trace colours are assigned in this fixed order. They come from a published, CVD-validated categorical palette, the default instance of the data-visualisation method used for this design. The dark column is the same hues stepped for the dark surface.
+
+| Slot | Hue | Dark theme | Light theme |
+|---|---|---|---|
+| 1 | blue | `#338ced` | `#257de0` |
+| 2 | orange | `#e76624` | `#f47230` |
+| 3 | aqua | `#00a888` | `#00b894` |
+| 4 | yellow | `#d28e05` | `#f2a600` |
+| 5 | magenta | `#e24d8b` | `#ee7fac` |
+| 6 | green | `#0aac23` | `#008a17` |
+| 7 | violet | `#9887ef` | `#6a4ce2` |
+| 8 | red | `#eb6263` | `#ec4647` |
+
+Validation results (checked with the validator script on #191919 and #ffffff, December 2026):
+
+* **Neighbouring slots** pass every check in both themes:
+  * worst colour-vision-deficiency separation ΔE 10.1 dark and 11.8 light (target ≥ 8);
+  * normal-vision separation ≥ 20.5 (floor 15).
+* **Any two of the first three slots** (blue, orange, aqua) stay distinguishable under protan and deutan simulation, in both themes: worst ΔE 12.8 dark and 12.6 light, all pairs.
+* **Four or more traces on one plot** cannot all be told apart by colour alone. No eight-colour palette can, and slot 4 (yellow) against slot 2 (orange) falls below the floors. So identity never depends on colour alone:
+  * names in the Traces panel and in the crosshair readout;
+  * hover highlighting that dims every other trace (§5.6);
+  * the selected trace drawn wider and on top;
+  * the values table (§17.4).
+* **Contrast.** Dark theme: all eight are ≥ 3:1 against the chart surface. Light theme: orange, aqua, yellow and magenta are 2.0–2.9:1 against white. The same relief applies (names, readout, table), and traces are never thinner than 2 px.
+
+Assignment rules:
+* A new live measurement takes the lowest slot not used by another live measurement.
+* A snapshot takes its source's colour, so "before" and "after" of the same measurement look related. Compare and hover separate them, and the user can recolour.
+* Colour follows the trace: hiding or deleting a trace never repaints the others.
+* **Colours in files.** Each trace stores its colour in the session file (`.osm` keeps an RGBA colour per source). A trace whose stored colour is one of the slots takes that slot's value for the current theme. Any other colour is kept exactly.
+
+### 9.3 Colour popover
+
+The swatch opens a popover with the 8 slot colours, labelled by hue name for screen readers ("Slot 2, orange"), and [Custom colour…]. Custom colours use the platform colour dialog.
+
+### 9.4 Line styles
+
+* Live and snapshot traces: 2 px solid lines.
+* Selected trace: 3 px.
+* Coherence fade: the line's alpha follows coherence, as in OSM ("Fade low-coherence data"), with a floor so faded segments stay visible.
+* The coherence threshold line: 1 px dashed, `textSecondary`.
+* Crosshair: 1 px, `textSecondary`.
+* Dash patterns per trace, as a second identity channel for colour-blind users, are a v1.1 item. They need a dashed-line material for the scene-graph renderer (D11).
+
+### 9.5 Spectrogram colour map
+
+* A perceptually uniform sequential map whose lightness rises from dark to bright: matplotlib's "inferno" (CC0) for both themes.
+* No rainbow maps.
+* A colour bar with dB labels sits at the right edge of the spectrogram.
+* The dB range (min/max) is set in the plot's `[⋯]`, as in OSM.
+
+---
+
+## 10. Icons and type
+
+### 10.1 Icons
+
+* **Lucide** (ISC licence) SVG icons, bundled as files and rendered with Qt SVG (D12). They replace `fonts/osm.ttf`, whose licence is unknown (ARCHITECTURE.md §9).
+* The alternative, if Lucide lacks something, is Material Symbols (Apache-2.0). Icon sets are not mixed within one toolbar.
+* Every icon-only button has a tooltip and an `Accessible.name`.
+* Planned icons: play, square (stop), circle (measuring), audio-waveform (test signal), layout-grid, camera (store snapshot), settings, search, panel-left, panel-right, eye, eye-off, grip-vertical, more-horizontal, trash-2, plus, copy, download (export), upload (import), triangle-alert, circle-check, circle-x, info, undo-2, redo-2, arrow-left-right (swap), crosshair, maximize (reset view), sliders-horizontal.
+
+### 10.2 Type
+
+* The platform UI font: San Francisco on macOS, Segoe UI on Windows, the system default on Linux (D13). Roboto is no longer bundled.
+* Numeric readouts (readout box, meters, SPL tiles, Inspector values) enable tabular figures with `font.features: { "tnum": 1 }`.
+
+| Use | Size at 100% | Weight |
+|---|---|---|
+| Body, controls, trace names | 14 px | Regular |
+| Section headings (TRACES, Inputs) | 12 px, uppercase, letter-spaced | Semibold |
+| Axis labels, hints | 12 px | Regular |
+| Status bar numbers | 15 px | Medium |
+| Readout box | 14 px | Regular; trace values Medium |
+| SPL tile numbers / labels | 72 px / 15 px | Medium / Regular |
+| Setup step heading | 20 px | Semibold |
+
+---
+
+## 11. Command palette
+
+* Opened with Ctrl+K or the toolbar's Search. A centred box, 560 px wide, with a search field and a result list.
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ ⌕ [ stor                                                   ] │
+│ ──────────────────────────────────────────────────────────── │
+│ ▸ Store snapshot                                        S    │
+│   Store all live measurements                     Shift+S    │
+│   Restore session from autosave…                             │
+│   Go to trace: "Main L 21:14" (snapshot)                     │
+└──────────────────────────────────────────────────────────────┘
+```
+
+* **Contents:** every menu command, every layout, every signal type, theme switching, presets ("Load I/O preset: FOH — Scarlett"), traces by name ("Go to trace: …", which selects it), tools (Wavelength calculator, Calibrate SPL…, Show log folder), and toggles ("Show hidden traces", "Fade low-coherence data").
+* **Matching:** words in any order and initials ("ss" matches Store snapshot). Each row shows its shortcut.
+* **Empty query** shows the 5 most recent commands, then all commands grouped by menu.
+* **Keys:** ↑/↓ move, Enter runs, Esc closes. Disabled commands are listed greyed out, with the reason ("Find delay — needs a measurement with a reference").
+* **Wavelength calculator** (OSM's right-click calculator) is a small panel opened from the palette or Help. It converts between frequency, period, wavelength and half wavelength, in metres or feet, at 343 m/s.
+
+---
+
+## 12. Keyboard shortcuts
+
+* The shortcut sheet opens with F1 or `?`. It is generated from the same action table that registers the shortcuts, so it cannot go out of date.
+* It is a searchable two-column list grouped as below, and can be printed or exported as PDF.
+* Single-letter shortcuts work only when no text field has focus.
+
+| Group | Key | Action |
+|---|---|---|
+| Measuring | Space | Start / stop measuring |
+| | S / Shift+S | Store snapshot / store all live measurements |
+| | R | Reset averages, peak holds and Leq |
+| | D | Find delay for the selected measurement |
+| | Ctrl+Shift+N | New measurement |
+| Test signal | G | Play / stop the test signal |
+| Traces | ↑ / ↓ | Select previous / next trace |
+| | Ctrl+A | Select all traces (Traces panel focused) |
+| | F2 | Rename |
+| | Ctrl+D | Duplicate |
+| | Delete, Backspace | Delete (undoable) |
+| | Alt+↑ / Alt+↓ | Move trace up / down |
+| | H / Shift+H | Hide or show the selected traces / show hidden traces in the list |
+| | C | Compare the two selected traces |
+| | B | In Compare: cycle Both / Before / After |
+| Plots | Ctrl+1 … Ctrl+5 | Layouts |
+| | ← / → (Shift: bigger steps) | Move the crosshair |
+| | Enter / Esc | Pin / unpin the crosshair |
+| | + / − | Zoom the frequency axis |
+| | Ctrl+0 | Reset every plot's view |
+| Session | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+I | New, open, save, save as, import |
+| | Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y on Windows) | Undo / redo |
+| App | Ctrl+K | Command palette |
+| | F1, ? | Shortcut sheet |
+| | Ctrl+, | Preferences |
+| | F6 / Shift+F6 | Next / previous window region |
+| | Ctrl+Alt+1 / Ctrl+Alt+2 | Show/hide Traces panel / Inspector |
+| | Ctrl+Q | Quit |
+
+* Ctrl+H is not used, because Cmd+H hides the application on macOS. "Show hidden traces" is Shift+H instead. PARITY.md §8 is updated to match.
+* Ctrl+D (duplicate) replaces OSM's Ctrl+D (dark mode); Theme is in the View menu and the palette.
+
+---
+
+## 13. Presets
+
+There are three kinds of preset (#139). Each is a JSON file in the app's data folder.
+
+| Kind | Contains | Saved from | Loaded from |
+|---|---|---|---|
+| **I/O** | Driver, interface, sample rate, mic and reference inputs per measurement, test-signal outputs, mic calibration file path, level offset (SPL calibration), delay | Setup step ⑤; "Save I/O preset…" in the command palette | Setup step ①'s "Use a saved setup [▾]"; command palette; start-up (the preset marked "Use this preset when [APP NAME] starts") |
+| **Layout** | Layout, plot list and heights, plot settings, axis ranges, smoothing, SPL tiles | View ▸ Save layout as preset… | The layout picker lists saved layouts below the five built-in ones |
+| **Analysis** | Resolution (FFT size), window, averaging type and value, smoothing, input filter | Inspector ▸ Analysis preset ▸ Save… | Inspector ▸ Analysis preset |
+
+* Built-in presets: "Default" for analysis (OSM's defaults) and the five built-in layouts. They cannot be deleted.
+* Each preset menu ends with "Manage presets…": rename, duplicate, delete, import, export (a `.json` file).
+* Loading an analysis preset changes the selected measurement only. "Apply to all live measurements" is a button in the same menu.
+* Loading a preset is undoable.
+* An I/O preset whose interface is missing loads everything except the device, then shows the "not connected" banner (§3).
+
+---
+
+## 14. Undo and redo
+
+* **Undoable** (one `QUndoStack` per session, in the app layer):
+  * adding, deleting, duplicating and reordering traces;
+  * renaming, recolouring, show/hide;
+  * storing a snapshot (undo removes it);
+  * every Inspector change (measurement and snapshot settings, notes);
+  * Average and Difference trace creation;
+  * Find delay (undo restores the previous delay);
+  * loading a preset;
+  * SPL calibration.
+  * EQ changes join this list in v1.1.
+* **Not undoable:** start/stop measuring, the test signal, view state (zoom, pan, crosshair), layout switching, panel sizes, theme. These are navigation, not edits (D14).
+* **Merging:** dragging a slider or typing in a field is one step, merged until the control loses focus or 1 s passes.
+* **Names:** the Edit menu shows the step name: "Undo Rename 'Main L'", "Redo Delete 2 traces".
+* **Lifetime:** history is cleared on New session and Open. It does not survive a restart.
+
+---
+
+## 15. Files
+
+* Open (Ctrl+O): one dialog with the filter "Session files (*.osm *.[ext])". `[ext]` is the new format's extension, decided with the name; ARCHITECTURE.md §6 uses `.appsession` until then.
+* Opening an OSM 1.5.x `.osm` file shows the banner "Opened an Open Sound Meter 1.5 file. Saving will use the [APP NAME] format; use File ▸ Export ▸ Session as OSM 1.5 file to keep it compatible." This banner is the one place in the app interface, besides About, where the name Open Sound Meter appears: it names the file format, not this app (D15).
+* Save (Ctrl+S) writes the new format.
+* Import (Ctrl+I) opens transfer functions (txt, cal, csv) and impulses (txt, csv, wav) as snapshots. Unclear CSV columns get a small "Which column is which?" step.
+* Export ▸ Snapshot… offers osm, cal, txt, csv, frd and wav, as OSM did.
+* Export ▸ Plot image… writes a PNG of the visible plot stack at 2× resolution, with the legend (trace names and colours) drawn into the image.
+* Autosave runs every 30 s, as in OSM. Recovery is §3.
+
+---
+
+## 16. Dialogs
+
+### 16.1 About
+
+```
+┌ About [APP NAME] ─────────────────────────────────────────┐
+│  [app icon]   [APP NAME]                                  │
+│               Version 1.0.0 (abc1234) · Qt 6.12.x         │
+│                                                           │
+│  Based on Open Sound Meter by Pavel Smokotnin             │
+│  https://github.com/psmokotnin/osm                        │
+│                                                           │
+│  Licensed under the GNU General Public License v3.0.      │
+│  [View licence]  [Source code]  [Third-party notices]     │
+│                                                           │
+│                                               [Close]     │
+└───────────────────────────────────────────────────────────┘
+```
+
+* The attribution line is exactly "Based on Open Sound Meter by Pavel Smokotnin". The link opens the original project's repository in the browser.
+* [Source code] opens this fork's repository. The URL is decided when the fork is published (PLAN.md open questions).
+* Third-party notices list Qt (LGPL-3.0 / GPL-3.0), Lucide (ISC), the inferno colour map (CC0), the ASIO SDK if built with it (with the notice and logo terms its usage guidelines require, checked when the SDK is downloaded), and Music-Noise if included.
+* No OSM logo, no "pay what you want" text, no App Store link or QR code (PARITY.md §6).
+
+### 16.2 Calibrate SPL
+
+```
+Calibrate SPL — Main L (In 1)
+
+ 1. Put your calibrator on the mic and switch it on.
+ 2. Choose its level:  (•) 94 dB   ( ) 114 dB   ( ) Other [    ] dB
+ 3. Current reading:   −26.3 dBFS   ▮▮▮▮▯▯   steady ✓
+                                                    [Cancel] [Calibrate]
+ After calibrating:  0 dBFS = 120.3 dB SPL
+```
+
+* Uses OSM's existing calibration (gain from a reference level). Calibrate is enabled once the reading has been steady within ±0.5 dB for 2 s.
+* Undoable.
+
+### 16.3 Preferences
+
+One page with sections:
+* **Appearance:** theme; interface size 100/125/150/175/200% (needs a restart; §17.3).
+* **Units:** distance in metres or feet, defaulting to the system locale.
+* **Session:** autosave on/off; restore last session at start.
+* **Audio:** buffer and backend information.
+* **Privacy:** "[APP NAME] does not connect to the internet". There is no update check in v1.
+
+### 16.4 Unsaved changes
+
+"Save changes to 'FOH Saturday' before closing?" with [Save] [Don't save] [Cancel]. Shown only when there are unsaved changes.
+
+---
+
+## 17. Accessibility and scaling
+
+Target: WCAG 2.1 AA, applied to a desktop app.
+
+### 17.1 Keyboard
+
+* Everything is reachable and operable by keyboard. There is a visible 2 px focus ring in `accent`, ≥ 3:1 against neighbouring colours.
+* Focus order follows reading order within each region. F6 moves between regions (§2). Esc closes the innermost popover, dialog or mode.
+* Plots are focusable. Their keyboard controls are in §5.5.
+
+### 17.2 Screen readers
+
+* Every control has `Accessible.name` and a role. Tooltip text doubles as `Accessible.description`.
+* A trace row reads "Main L, live measurement, quality good 97 percent, visible".
+* Meters expose their level as a value ("Input 1, −23 dBFS, clipping").
+* A plot exposes a text summary: "Magnitude plot, 3 traces, 20 hertz to 20 kilohertz, crosshair at 1.25 kilohertz". The readout box is accessible text.
+* Test-signal start and stop, clipping, and device loss are reported through the banner area, which is marked as a live region where Qt supports it.
+* Screen reader coverage is checked on macOS VoiceOver and Windows Narrator in Phase 4.
+
+### 17.3 Scaling and size
+
+* Qt 6 follows the operating system's display scaling (100–200%).
+* Preferences ▸ Interface size sets an extra application scale, applied through `QT_SCALE_FACTOR` before start-up. It needs a restart (D16). Every screen is checked at 100%, 150% and 200%, at the minimum window size of 960 × 540 logical pixels.
+* Plot lines and text are drawn by the scene graph at device resolution, so they stay sharp at every scale.
+
+### 17.4 Colour independence
+
+* Status always has icon + word + colour.
+* Trace identity has name + colour, with hover highlighting.
+* **Values table** (plot `[⋯]` ▸ "Show values table"): a table of the visible traces' values at 1/3-octave band centres, 20 Hz–20 kHz, with copy-to-clipboard. It gives screen-reader users and colour-blind users the data without reading lines, and it relieves the light theme's low-contrast trace colours.
+
+### 17.5 Motion
+
+* Animations are short (≤ 150 ms) and used only for panels and popovers. Data is never animated.
+* The "Measuring" pulse stops when the OS asks for reduced motion, where Qt exposes it. Otherwise it is a 1 Hz opacity change, not a flash.
+
+---
+
+## 18. Words
+
+### 18.1 Writing rules
+
+* Sentence case for labels and buttons ("Store snapshot", not "Store Snapshot").
+* Always show units: "−18 dBFS", "12.35 ms (4.24 m)", "2.9 Hz bins".
+* Messages say what happened, then what to do: "No signal on the reference input. Check the loopback cable from Out 1 to In 2."
+* Name the channel or device the user can see ("In 2", "Scarlett 2i2"), not an internal index.
+* No exclamation marks and no blame ("Couldn't find a clear peak", not "You failed to…").
+
+### 18.2 Glossary: OSM terms and v1 labels
+
+| OSM 1.5.2 | v1 label | Tooltip / note |
+|---|---|---|
+| Source | Trace | |
+| Measurement | Live measurement | |
+| Stored | Snapshot | "A frozen copy of a measurement, for comparing later." |
+| Union (Average) | Average | |
+| Union (Diff/Subtract) | Difference | Compare view |
+| Generator | Test signal | |
+| Data channel | Mic (input) | |
+| Reference channel | Reference (input) | "The signal sent to the speakers, fed back into the interface by a loopback cable." |
+| Loop | No loopback cable (internal reference) | |
+| Transform mode / FFT power | Resolution (Basic), FFT size (Advanced) | §5.4 |
+| Points per octave | Smoothing | §5.3 |
+| Average type LPF / FIFO | Averaging (Basic), Averaging type (Advanced) | §5.7 |
+| Estimated delay / apply | Find delay | |
+| Offset | Level offset | Set by Calibrate SPL |
+| Inverse | Flip magnitude | |
+| Ignore coherence | Ignore coherence | |
+| Numeric / Meters | SPL panel, tiles | §7 |
+| Level chart | Level over time | |
+
+---
+
+## 19. Decisions taken
+
+Each one is the simpler option, where the brief left the choice open.
+
+| # | Decision | Simpler than |
+|---|---|---|
+| D1 | Panels collapse to overlays at fixed width breakpoints (Inspector < 1280 px, Traces < 1100 px); no other responsive behaviour | A fully adaptive layout |
+| D2 | Test-signal fade-in is done in the app by stepping the generator gain (1 dB per 50 ms); Stop is immediate | Adding a ramp to the engine's generator (an engine change) |
+| D3 | Undo/Redo are not on the toolbar (menu, palette, keys only) | Extra toolbar buttons competing with the measuring controls |
+| D4 | Editing any built-in layout's plots turns it into Custom; built-in layouts cannot be changed | Editable built-ins with reset logic |
+| D5 | Resolution choices are fixed FFT sizes (8192 / 16384 / 32768) at every sample rate; the real bin width and window length are shown | Sample-rate-dependent mapping |
+| D6 | The crosshair readout box is pinned to a corner of the plot stack (switching sides), not a floating tooltip | Collision-avoiding floating tooltip |
+| D7 | Quality badge = mean coherence at 1/3-octave centres 100 Hz–10 kHz; Good ≥ 90%, Fair ≥ 70% (OSM's threshold), Poor below | Frequency-weighted or user-configurable quality scores |
+| D8 | Basic averaging maps to OSM's existing modes: Off / LPF 1 Hz / 0.5 Hz / 0.25 Hz; FIFO is in Advanced | New FIFO depths or new averaging math |
+| D9 | Speed of sound fixed at 343 m/s (20 °C) | A temperature setting |
+| D10 | Qt Quick Controls Fusion style with an app palette | A fully custom control style, or Material (touch-sized, OSM's look) |
+| D11 | Dash patterns per trace deferred to v1.1; v1 relies on names, hover highlight and the values table | A dashed-line scene-graph material in v1 |
+| D12 | Lucide SVG icons via Qt SVG | Building a new icon font |
+| D13 | Platform UI font; Roboto no longer bundled | Bundling and licensing a font |
+| D14 | Undo covers trace and settings edits only; view navigation is not undoable | Undo for zoom, pan and layout |
+| D15 | The OSM name appears outside About only when naming the `.osm` file format (open banner, export menu) | Hiding which format a file is in |
+| D16 | Interface size uses `QT_SCALE_FACTOR` and needs a restart | Live re-scaling of every component |
+| D17 | Impulse layout is the impulse plot alone; other combinations through Custom | Fixed multi-plot impulse layouts |
+| D18 | Setup level thresholds are fixed constants in one place (`SetupThresholds`), tuned in Phase 3 | User-configurable thresholds |
+| D19 | No automatic detection of which input is the mic or the loopback; live meters plus "tap the mic" | Generating probe signals per output to auto-detect wiring |
+| D20 | SPL panel follows the selected live measurement; one source at a time | Per-tile source selection |
+
+---
+
+## 20. Not in v1 (no placeholders in the interface)
+
+The v1.1 features listed in PARITY.md get no disabled buttons or "coming soon" entries in v1. The only exception is the Inspector note for trace types opened from `.osm` files. These features are:
+* the Tune view (virtual EQ on the magnitude plot, per-filter bypass #122);
+* target curves (#125);
+* crossover alignment;
+* PipeWire and JACK;
+* the remote connection to the iOS companion app;
+* SMAART API compatibility (#132);
+* dash patterns (D11);
+* an update check.

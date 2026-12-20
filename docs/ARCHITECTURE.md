@@ -1,0 +1,276 @@
+# Architecture
+
+This is the target architecture for **[APP NAME]**. It records how the code is split between the measurement engine and the interface, and every place in the inherited Open Sound Meter (OSM) 1.5.2 code where the two are tangled today.
+
+The working name is a placeholder until you choose one. In code it lives in one CMake variable (`APP_NAME`) and one reverse-DNS identifier (`APP_ID`).
+
+Status: written in Phase 0 from a read of `src/`, `qml/`, `OpenSoundMeter.pro` and `tests/` on branch `v2` (started from `tests-ci`, OSM v1.5.2 + tests). Nothing has been moved yet.
+
+## 1. Layers
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ app/ui/            QML only (Qt Quick, Controls, Layouts)      │
+│                    talks to view models, never to the engine   │
+├──────────────────────────────────────────────────────────────┤
+│ app/viewmodels/    thin QObjects: properties, list models,     │
+│                    commands, undo stack                         │
+│ app/charts/        C++ QQuickItems drawing on the scene graph  │
+│ app/persistence/   settings, presets, session files (.osm in,  │
+│                    own format in/out)                           │
+│ app/platform/      CPU meter, file associations, window state   │
+├──────────────────────────────────────────────────────────────┤
+│ engine/            static library, Qt::Core + Qt::Network +    │
+│                    Qt::Gui (QColor only); no Qt Quick or QML     │
+│   audio/  generator/  math/  source/  meta/  container/          │
+│   remote/  abstract/  shared/  analysis/  context/  io/          │
+└──────────────────────────────────────────────────────────────┘
+```
+
+Rules:
+
+1. `engine/` links only `Qt6::Core`, `Qt6::Network` and `Qt6::Gui`. `Qt6::Gui` is there for `QColor` alone; no `QGuiApplication`, `QWindow`, `QPalette`, `QImage` or painting. A CMake check fails the build if an engine target links anything else, and CI greps `engine/` for `QtQml`, `QtQuick`, `QML_ELEMENT`, `qmlRegister` and `QApplication`.
+2. QML never sees an engine type. View models expose plain values (`QString`, `double`, `bool`, `QColor`, enums declared in the view model), list models and invokable commands. Engine pointers stay in C++.
+3. The chart items in `app/charts/` are C++. They read engine data directly, on the render thread, through a narrow read-only interface (section 5). QML only places them and binds view-model properties (visible traces, axis ranges, smoothing).
+4. Persistence (QSettings, presets, recent files, autosave) is app-side. The engine takes plain configuration values and emits changes. It never reads or writes QSettings.
+5. There are no process-wide singletons in the engine. One `engine::Context` owns the audio client, the generator and the source list, and passes them to whoever needs them. Tests create their own `Context`.
+6. The measurement math does not change while porting. Moving a file, renaming a class or replacing an include is fine. Changing a formula, a constant, a buffer size or the order of operations needs a test that shows why, and your approval.
+
+## 2. Engine contents
+
+| Engine directory | From OSM | Notes |
+|---|---|---|
+| `engine/math/` | `src/math/` (34 files), `src/armmath.h` | Pure C++ apart from `QtMath`. `WindowFunction` is a QObject (signals only). Covered by tests-ci. |
+| `engine/container/` | `src/container/` | `array`, `circular`, `fifo`. |
+| `engine/abstract/` | `src/abstract/` | `Data`, `LevelsData`, `Source`. `Source` keeps `QColor`. |
+| `engine/shared/` | `src/shared/` | `Shared::Source` (a `std::shared_ptr` with a `Q_GADGET` face). The gadget part only served QML; keep the smart pointer, drop `Q_GADGET` once the remote code no longer needs it (v1.1). |
+| `engine/meta/` | `src/meta/` | Parameter sets for each source type, without `<QtQml>`. |
+| `engine/source/` | `src/source/`, `src/sourcelist.*`, `src/inputdevice.*`, `src/targettrace.*` | Measurement, Stored, Union, StandardLine, FilterSource, Windowing, Group, Equalizer, SourceList, TargetTrace (data only). |
+| `engine/generator/` | `src/generator/` | All signal types and `GeneratorThread`, without the QML channel model. |
+| `engine/audio/` | `src/audio/` minus `devicemodel.*` | `Client`, plugins: CoreAudio, WASAPI, ALSA, ASIO (Windows, optional at build time). The iOS `audiosession.mm` is dropped. |
+| `engine/remote/` | `src/remote/` | Kept and compiled. Not exposed in the v1 interface (v1.1: iOS companion app). |
+| `engine/io/` | parts of `sourcelist.cpp`, `src/common/wavfile.*`, `stored.cpp` export | `.osm` reading and writing, transfer and impulse import (txt, csv, wav), exports (txt, csv, frd, cal, wav). |
+| `engine/analysis/` | `src/chart/frequencybasedserieshelper.*`, the level logic of `src/chart/meterplot.*` and `levelobject.*` | Fractional-octave banding and meter value selection (RMS, peak, crest, THD+N, Leq and so on). Today this logic sits in the chart folder although it is computation (see T19, T20). |
+| `engine/context/` | new | `engine::Context`: owns `audio::Client`, `GeneratorThread`, `SourceList`, `Notifier`; creates Measurements with those injected. |
+| `engine/monitor/` | new | `InputMonitor`: opens an input device and meters every channel (peak, RMS, clip latch) for the Setup assistant and the status bar. Uses `math::Meter`; no new math. |
+
+Moved to the app layer: `src/model/*`, `src/audio/devicemodel.*`, `src/generator/channelmodel.*`, `src/common/{appearance,autosaver,recentfilesmodel,settings}.*`, `src/chart/*` (rewritten), `src/main.cpp`.
+
+Dropped: `src/filesystem/*` (a QQuickItem file dialog for iOS; Qt Quick Dialogs replace it), `src/chart/metal/*`, `src/chart/opengl/*`, `src/audio/plugins/audiosession.*` (iOS), and the `qml/` folder (kept in history as the parity reference).
+
+`src/common/` splits:
+
+| File | Goes to | Why |
+|---|---|---|
+| `logger.*` | engine (log categories); the message handler moves to the app | The engine logs with `qCDebug(category)`. Only the app installs a handler and chooses the log file. |
+| `notifier.*` | `engine::Context` signal `message(level, title, text)` | Today a singleton registered with QML. |
+| `profiler.*`, `atomic.h` | engine | Plain C++. |
+| `wavfile.*` | `engine/io/` | Used by the WAV generator and import. |
+| `workingfolder.*` | app | Includes `<QApplication>` (Widgets) only for `applicationName()`. |
+| `settings.*` | app | QSettings wrapper with QML-invokable getters and `reactValue()`, which ties engine signals to QSettings keys. |
+| `appearance.*`, `autosaver.*`, `recentfilesmodel.*` | app | `QWindow`, `QGuiApplication`, `QPalette`, `QML_ELEMENT`. |
+
+## 3. Where engine and interface are tangled today
+
+Each item says what is wrong, what the fix is, and which phase does it. "Phase" refers to `docs/PLAN.md`.
+
+| # | Where | Tangle | Resolution | Phase |
+|---|---|---|---|---|
+| T1 | `src/main.cpp` | Registers 15 engine classes with QML (`qmlRegisterType<Measurement>`, `Union`, `Stored`, `StandardLine`, `Settings`, `Source::Group`, `Chart::VariableChart`, `MeterPlot`, …) and sets 10 context properties, 9 of them engine or settings objects (`sourceList`, `generatorModel`, `targetTraceModel`, `remoteServer`, …). | The app's `main.cpp` registers only view models and chart items. Engine objects are created by `engine::Context`. | 3 |
+| T2 | `src/meta/metameasurement.h`, `metawindowing.h`, `metafilter.h` and `src/source/filtersource.h`, `sourcewindowing.h` | Include `<QtQml>`. `filtersource.h` and `sourcewindowing.h` carry `QML_ELEMENT`. | Remove the include and the macro. The classes keep `Q_GADGET` / `Q_OBJECT` and `Q_ENUM`, which need only QtCore. | 1 |
+| T3 | `src/meta/*` `getAvailableModes()`, `getAvailableWindowTypes()`, `getAvailableInputFilters()`, `getAvailableTypes()`; `Generator::getAvailableTypes()`; `StandardLine::modes`; `LevelPlot/MeterPlot::available*` | Return `QVariant` lists of display strings, made for QML combo boxes. Display names ("Exponental", "Transfrom mode") are engine strings. | Engine exposes typed `std::vector<Enum>` (or the existing `std::map<Enum, QString>`). View models own user-facing labels and translations. | 1 (engine side), 3 (labels) |
+| T4 | Every `Q_PROPERTY` and `Q_INVOKABLE` on engine sources (`Measurement` alone declares 25 properties and 6 invokables on top of `Abstract::Source`'s 6 properties; `SourceList` has 29 invokables) | Engine classes are the QML API. QML calls `sourceList.addMeasurement()`, writes `dataObject.gain = …` and reads `dataObject.level` directly. | Keep the properties: the remote protocol depends on them (T15). QML uses view models instead (`TraceViewModel`, `MeasurementSettingsViewModel`, …). | 3 |
+| T5 | `src/sourcelist.h` | UI state in the engine model: `selectedIndex`, `selected`, `highlightColor`, `check()`/`uncheck()`/`checked`, and the trace colour palette (`m_colors`, `nextColor()`). | Selection and multi-selection move to `TracesViewModel`. Colours: the app assigns colours from its colourblind-safe palette (DESIGN.md §9). The engine still stores each source's colour, because `.osm` files carry it. | 3 |
+| T6 | `src/source/measurement.*` | The constructor reaches two singletons, `audio::Client::getInstance()` (via `defaultInputDeviceId`) and `GeneratorThread::getInstance()` (loopback samples). Each Measurement starts its own `QThread` + `QTimer` (80 ms). There is a dead `Settings *m_settings` (always `nullptr`, "TODO: clean and remove"). `#include "chart/type.h"` is unused. | Constructor takes `engine::Context &` (or the audio client and generator). The timer stays as is, so timing is identical. Drop the dead settings code and the chart include. A second constructor without the timer lets tests and the offline runner call `transform()` directly (PLAN.md §1.2, "offline runner"). | 1 |
+| T7 | `src/generator/generator.cpp`, `src/targettrace.cpp`, `src/remote/remoteclient.cpp`, `server.cpp`, `src/sourcelist.cpp` | Load and save their own QSettings keys through `Settings::reactValue()`. | They take initial values and emit change signals. `app/persistence/` saves and restores them. | 1 |
+| T8 | `src/audio/devicemodel.*` | A `QAbstractListModel` registered with QML (`import Audio 1.0`). | `DeviceListViewModel` in the app. The engine keeps `Client::getDeviceList()` and the `deviceListChanged` signal. | 3 |
+| T9 | `src/generator/channelmodel.*` | `QML_ELEMENT` list model of output channels. | App view model. | 3 |
+| T10 | `src/model/sourcemodel.*`, `metertablemodel.*` | QML list models in `src/`. `MeterTableModel` creates `Chart::MeterPlot` objects (chart code) and stores its grid in `Settings`. | `TracesViewModel` and `SplViewModel` in the app. The meter value logic moves to `engine/analysis/` (T20). | 3–4 |
+| T11 | `src/common/settings.*` | `Q_INVOKABLE` `getGroup()` / `value()` / `setValue()` let QML read and write any setting. | App-side settings service with typed accessors. QML gets only view-model properties. | 3 |
+| T12 | `src/common/appearance.*` | Dark mode, "experiment functions", menu bar visibility, window visibility and cursor offset in one QObject that includes `QWindow`, `QGuiApplication` and `QPalette`. | `AppearanceViewModel` (theme, scale) and `WindowStateStore` in the app. "Experiment functions" is dropped (PARITY.md). | 3 |
+| T13 | `src/common/autosaver.*`, `recentfilesmodel.*` | `QML_ELEMENT`; the autosaver runs its own thread and timer, and reloads the last file in its constructor. | App persistence. Autosave runs on the GUI thread through the engine's save function, which already locks the list. Crash recovery is offered with a prompt, not done silently. | 3 |
+| T14 | `src/common/workingfolder.cpp` | `#include <QApplication>` (Widgets) for `applicationName()`. | Moves to the app; uses `QStandardPaths::AppDataLocation`. | 3 |
+| T15 | `src/remote/server.cpp` | The network API is generated from Qt meta-object properties: the server walks `metaObject()->property(i)` of each source and the generator, sends every property whose revision is not `NO_API_REVISION` (`REVISION 1`), and switches on `QVariant::Type` (deprecated in Qt 6). Renaming a `Q_PROPERTY` silently changes the protocol. | Keep property names and revisions frozen in v1. Port the `QVariant::Type` switch to `QMetaType::Type` (no behaviour change). Add a test that lists the published properties per class and compares with a committed file, so a rename fails CI. | 1 |
+| T16 | `src/abstract/source.h`, `src/shared/source_shared.h`, `src/source/group.h`, `src/targettrace.h` | `QColor` in engine headers. | Allowed (`Qt6::Gui` for `QColor`). No change. | — |
+| T17 | `src/filesystem/*` | A `QQuickItem` file dialog with iOS and Widgets backends. | Dropped. The app uses `QtQuick.Dialogs` `FileDialog`, which is native on all three desktops. | 3 |
+| T18 | `src/chart/*` (51 files), `chart/opengl/*` (33), `chart/metal/*` (32) | Plots are `QQuickItem`s whose series render through `QQuickFramebufferObject` with raw OpenGL (Windows, Linux, and macOS by default) or a hand-written Metal path (`GRAPH_BACKEND=METAL`). `main.cpp` forces the OpenGL scene-graph backend. Axes, the cursor and the target trace use `QQuickPaintedItem` (QPainter). | Rewritten in `app/charts/` on the Qt 6 scene graph (section 5). Both renderer folders are deleted. No forced graphics API; Qt picks Metal, Direct3D 11/12 or Vulkan/OpenGL. | 2 |
+| T19 | `src/chart/frequencybasedserieshelper.*` | The fractional-octave banding (which bins form each band) is computation, but lives in the chart folder. Each renderer then reduces each band itself (the #134 sum). | Move the banding to `engine/analysis/bands.*` unchanged (it is covered by `tst_ppobands`). Add `bandLevels(source, ppo, quantity)`, which returns `{start, end, value}` per band, so the charts draw from one function and the band reduction becomes testable. On `tests-ci` the reduction is the sum, and it stays the sum until the #134 fix is merged (PLAN, open question 1). | 1 |
+| T20 | `src/chart/meterplot.*`, `levelobject.*` | Choosing a level from a source (RMS, peak, crest factor, THD+N, Leq, gain, delay, time) and its weighting and time constant is in a chart QObject, mixed with display strings and a timer. | The value selection moves to `engine/analysis/levels.*`. Formatting ("94.1 dB", "‑12.0 dBFS") goes to `SplViewModel`. | 1 (engine), 4 (view) |
+| T21 | `src/chart/type.h` | The chart type enum is included by `measurement.h`. | Stays in the app. Remove the include from the engine. | 1 |
+| T22 | `src/common/notifier.*` | Singleton (`Notifier::getInstance()`) registered with QML, used by the engine to show messages. | `engine::Context::message(level, title, text)` signal; the app shows a banner. | 1 |
+| T23 | `src/audio/client.*` | Singleton (`QSharedPointer<Client> getInstance()`). | Owned by `engine::Context`. The plugin list and the device-change signals stay the same. | 1 |
+| T24 | `src/generator/generatorthread.*` | Singleton, used by `Measurement` for the loopback reference ("Loop" channel). | Owned by `engine::Context`, injected into Measurements. | 1 |
+| T25 | `src/audio/*` | The audio API has no way to choose a sample rate (it uses each device's default format) and no way to report the buffer size. The Setup assistant and status bar need both. | Add `Format Plugin::supportedSampleRates(id)`, `bool setSampleRate(id, rate)` and `Stream::bufferSize()`, implemented per backend (CoreAudio nominal rate, ASIO `ASIOSetSampleRate`, ALSA `set_rate_near`, WASAPI shared mode: report only, because the rate is the Windows mix format). Audio I/O, not measurement math. | 3 |
+| T26 | `OpenSoundMeter.pro` | One qmake project builds everything. It needs `quick`, `quickcontrols2`, `qml` for the engine sources, enables ASIO when `../asiosdk` exists, and runs `linuxdeployosm.sh` (AppImage) as a post-link step of every Linux release build. | CMake: `engine` (static library), `app`, `tests`, `tools/offline-runner`, and a `packaging` stage that only CI runs (PLAN Phase 5). | 1 |
+| T27 | `src/source/measurement.cpp`, `stored.cpp`, `src/math/meter.cpp` | User-facing labels are compiled into the engine ("Measurement" default name, meter time names "Fast"/"Slow", Leq names "  1 min", window names). | Stay for `.osm` compatibility where they are saved (names, mode strings). New display text comes from view models. | 3 |
+
+Not a tangle, but the ports have to handle it:
+
+* **The meters' Fast and Slow are rectangular windows** of 125 ms and 1 s (see `tests/tst_meter`), not the exponential time weightings of IEC 61672. The SPL view must not claim IEC "F" or "S". It shows "Fast (125 ms average)" and "Slow (1 s average)". Changing the meter would be a math change, so it is not part of the port.
+* **The two-generation threading model stays:**
+  * audio callbacks (CoreAudio/WASAPI/ALSA/ASIO threads) write into each Measurement's circular buffers;
+  * each Measurement computes on its own timer thread every 80 ms;
+  * charts read under each source's `Data` mutex on the render thread.
+
+  The port changes none of this. Phase 2 measures lock hold times on the render thread before considering double buffering.
+
+## 4. Engine API sketch
+
+The interface between `engine/` and `app/`. Names are indicative; Phase 1 settles them.
+
+```cpp
+namespace engine {
+
+class Context : public QObject {           // one per app (and per test)
+    Q_OBJECT
+public:
+    explicit Context(QObject *parent = nullptr);
+    audio::Client      &audio();
+    GeneratorThread    &generator();
+    SourceList         &sources();
+    InputMonitor       &inputMonitor();
+
+    Shared::Source addMeasurement(const MeasurementConfig &);
+    Shared::Source store(const Shared::Source &);   // snapshot
+    io::LoadResult load(const QString &path);       // .osm and own format
+    io::SaveResult save(const QString &path, const QJsonObject &appState);
+signals:
+    void message(engine::Level, QString title, QString text);
+};
+
+struct MeasurementConfig {                  // plain values, no QSettings
+    audio::DeviceInfo::Id device;
+    unsigned measurementChannel, referenceChannel;   // reference may be "Loop"
+    Meta::Measurement::Mode mode;                    // FFT size or LTW
+    WindowFunction::Type window;
+    Meta::Measurement::AverageType averageType;
+    unsigned fifoDepth;  Filter::Frequency lpf;
+    int delaySamples;  float gainDb;  bool polarity;
+};
+
+} // namespace engine
+```
+
+The app keeps `Shared::Source` handles for chart drawing, and talks to sources through their existing setters on the GUI thread, as OSM does today.
+
+## 5. Charts on the Qt Quick scene graph
+
+The charts are drawn by `QQuickItem::updatePaintNode()`, which runs on the render thread while the GUI thread is blocked. That is the same synchronisation point the OSM renderers use today.
+
+| Element | Scene-graph node | Notes |
+|---|---|---|
+| Trace line (magnitude, phase, coherence, RTA line, impulse, step, group delay, level history) | `QSGGeometryNode`, one per trace | 1 px lines use `DrawLineStrip`. Thicker lines (1.5–3 px, needed at arm's length and on HiDPI) are built as a **triangle strip** on the CPU, because line widths above 1 px are not supported on Metal, Direct3D or Vulkan. Material: `QSGFlatColorMaterial`, or `QSGVertexColorMaterial` when coherence modulates alpha. |
+| RTA bars | `QSGGeometryNode`, triangles | One quad per band. |
+| Phase wrap | split the strip at wraps | No vertical lines across ±180°. |
+| Spectrogram | `QSGSimpleTextureNode` + `QSGTexture` from a `QImage` ring buffer | One column per update; texture upload of the changed column region. The colour map is applied on the CPU (min/mid/max dB as in OSM). |
+| Grid, axes, labels | `QSGGeometryNode` for lines; labels as Qt Quick `Text` items in QML | No `QQuickPaintedItem` for anything that updates live. |
+| Crosshair, hover readout, EQ handles (v1.1) | Qt Quick items in QML, positioned from view-model coordinates | |
+
+Rules:
+
+* Each chart item gets a list of trace handles and a draw style (colour, visible, width) from the `TracesViewModel`.
+* In `updatePaintNode` it locks each source's `Data`, copies only the plotted points (after banding with `engine/analysis/bands`), and unlocks.
+* No allocation per frame after the first: vertex buffers are reused and grow only.
+* All plots in a stack share one `FrequencyAxis` object (log scale, range, zoom state), so zoom and the crosshair stay in sync.
+
+## 6. Session files
+
+### OSM 1.5.x `.osm` (read; also written for snapshots when asked)
+
+These are UTF-8 JSON files, written compact. Three top-level shapes are accepted by `SourceList::load()`.
+
+**1. Session**
+
+```json
+{ "type": "sourcelsist",                     // sic: misspelt in every OSM file
+  "selected": 0,
+  "list": [ { "type": "Measurement", "data": { … } }, … ] }
+```
+
+**2. One snapshot:** `{ "type": "stored", "data": { … } }`
+
+**3. One equaliser:** `{ "type": "Equalizer", "data": { … } }`
+
+Item types in `list` are: `Measurement`, `Stored`, `Union`, `StandardLine`, `Filter`, `Windowing`, `Group` (a nested `list`) and `Equalizer`. Unknown types are skipped.
+
+Every item has the keys of `Abstract::Source::toJSON()`:
+
+* `uuid`
+* `active`
+* `name`
+* `sampleRate`
+* `color`, as `{red, green, blue, alpha}`
+
+| Item type | Further keys |
+|---|---|
+| Measurement | `mode`, `average`, `averageType`, `filtersFrequency`, `window.type`, `delay` (samples), `gain`, `offset`, `polarity`, `dataChanel`, `referenceChanel`, `deviceName`, `inputFilters`, `calibration` (`{enabled, list: [[frequency, gain, phase], …]}`) |
+| Stored | `notes`, `polarity`, `inverse`, `icoherence`, `delay`, `gain`, plus the data itself:<br>`ftdata`: one `[frequency, module, magnitude, phase (rad), coherence, peakSquared, meanSquared]` per bin<br>`impulse`: one `[time ms, value]` per sample |
+| Union | `operation`, `type`, `count`, `sources` (UUIDs), `autoName` |
+| Filter | `type`, `mode`, `order`, `cornerFrequency`, `q`, `gain`, `delay`, `polarity` |
+| Windowing | `source`, `domain`, `mode`, `windowFunctionType`, `wide`, `offset`, `minFrequency`, `maxFrequency` |
+| StandardLine | `mode`, `loudness` |
+| Equalizer | `mode`, `list` (of Filter items) |
+
+The engine's existing `fromJSON()` code reads these. v1 loads every type, including those the v1 interface cannot edit yet (PARITY.md), so nothing is lost when a file is opened and saved again.
+
+### Own format
+
+* The extension is chosen with the name (placeholder `.appsession`). The file is JSON:
+
+```json
+{ "format": "<APP_ID>.session", "version": 1,
+  "engine": { "type": "sourcelsist", "selected": 0, "list": [ … ] },
+  "app":    { "layout": …, "traces": [ { "uuid": …, "visible": true, "order": 0 } ],
+              "plots": …, "presets": … } }
+```
+
+* `engine` is exactly the OSM session object. Old and new code therefore share one reader and writer for measurement data, and a user can extract a `.osm` file from a session.
+* `app` holds interface state only. Readers ignore unknown keys. `version` increases on incompatible changes.
+
+Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by OSM 1.5.2 (made in Phase 1 with the Qt 5 build) and compare the data arrays exactly.
+
+## 7. Build
+
+* **CMake ≥ 3.24 and Qt 6.12** (Core, Gui, Network, Quick, QuickControls2, Qml, QuickDialogs2, Test). C++17 everywhere; C++20 is allowed in the app if Qt 6.12's minimum toolchains accept it (check in Phase 1).
+* **Targets:**
+  * `engine`: a static library;
+  * `app`: the executable, with `qt_add_qml_module` for `app/ui` and QML ahead-of-time compilation (`qmlcachegen`) for the startup target;
+  * `offline-runner`: a CLI that feeds WAV files through a Measurement (Phase 1);
+  * one test executable per area, as today, run by `ctest`.
+* **Options:**
+  * `APP_ENABLE_ASIO` (Windows; needs `ASIO_SDK_DIR`);
+  * `APP_WARNINGS_AS_ERRORS` (on in CI);
+  * `APP_SANITIZE=address;undefined | thread`.
+* **No new compiler warnings.** CI builds with `-Wall -Wextra` (GCC/Clang) and `/W4` (MSVC). Phase 1 records the existing warnings from the inherited code (for example `windowfunction.cpp:94`, `sinburst.cpp:52`, `metafilter.cpp` maybe-uninitialized, `fouriertransform.h:135`) in a baseline. CI fails on any warning that is not in the baseline.
+* **Packaging** (dmg, Inno Setup, portable zip, AppImage) runs only in CI release jobs, never in a normal build (PLAN Phase 5). OSM's post-link AppImage step goes away.
+
+## 8. Audio backends
+
+| Platform | Backend | Status |
+|---|---|---|
+| macOS (universal) | CoreAudio (`src/audio/plugins/coreaudio.cpp`) | Kept. Needs the sample-rate and buffer-size additions (T25). |
+| Windows | WASAPI shared mode (`wasapi.cpp`) | Kept. In shared mode the sample rate is the Windows mix format; the app shows it and explains how to change it. |
+| Windows | ASIO (`asioplugin.cpp`, already in OSM, built only when `../asiosdk` exists) | Enabled with Steinberg's ASIO SDK under its GPLv3 licence option. **The SDK is not downloaded until you approve.** It will be vendored or fetched by CI with a pinned checksum, following the usage guidelines included with the SDK (PLAN.md, open question 6). |
+| Linux | ALSA (`alsa.cpp`) | Kept. PipeWire and JACK are v1.1. PipeWire's ALSA compatibility layer works meanwhile. |
+
+## 9. Branding and licence
+
+* The app stays **GPL-3.0** (`LICENSE` unchanged; each new file gets the GPL-3.0 header with your copyright line).
+* The About screen says "Based on Open Sound Meter by Pavel Smokotnin" and links to `https://github.com/psmokotnin/osm`. The OSM name and logo appear nowhere else.
+* **Places that carry the OSM name or logo today**, all replaced:
+  * the window title;
+  * `QCoreApplication` application name, organisation and domain (they also decide where settings live: new settings, no migration);
+  * `Info.plist` and the bundle ID;
+  * `OpenSoundMeter.desktop`, the icons (`icons/*`), `images.qrc` (logo, App Store and QR images, `pp.jpg`);
+  * file-dialog filters ("Open Sound Meter (*.osm)" becomes "Session files (*.osm)");
+  * the update checker (calls `api.opensoundmeter.com`, dropped);
+  * `linuxdeployosm.sh`.
+* **Bundled assets to review before shipping:**
+
+| Asset | Licence | Plan |
+|---|---|---|
+| `fonts/Roboto` | Apache-2.0 | GPL-3.0 compatible, but no longer needed: v1 uses the platform UI font (DESIGN.md D13). |
+| `fonts/osm.ttf` | A Fontello build; the source icon sets are not recorded, so the licence is unknown | Replace with a permissively licensed SVG icon set (DESIGN.md §10). |
+| `audio/Music-Noise_*.wav` | Not stated in the repository | Ask the upstream author, or leave Music-Noise out. |
+| `src/generator/mnoise.*`, `audio/m-noise_eula_b.pdf` | Meyer Sound M-Noise™ EULA. Compiled in OSM, but not offered in its generator list. | Leave out of the build. |
+| `docs/` (Jekyll site for opensoundmeter.com, with `CNAME`) | OSM website | Not part of the app. PLAN.md asks whether to move or remove it. |

@@ -33,8 +33,10 @@ totals; on `tests-ci` they are 418 pass, 33 expected failures (XFAIL),
 `tst_context` (9 pass). Since the `fixes` branch was merged it has 447 pass,
 no XFAIL and 2 skips (the 33 XFAIL lines were checks inside functions that
 passed, so the pass count did not change). Phase 2 adds `tst_bandlevels`
-(57 pass, 5 XFAIL for the open findings U14 and U15): 504 pass, 5 XFAIL,
-2 skips.
+(57 pass, 5 XFAIL for the open findings U14 and U15) and `tst_simulated`
+(12 pass), and `tst_averaging` gains 3 (1 XFAIL, U16): 519 pass, 6 XFAIL,
+2 skips. `tst_simulated` runs the engine in real time and takes about 10 s;
+the others take under 2 s each.
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -66,7 +68,7 @@ is open question 5 in docs/PLAN.md); no test uses it.
 |---|---|
 | `tst_fouriertransform` | `math/fouriertransform`: exact-bin cosine magnitude and phase, Parseval, round trip, single-channel/ultrafast paths, bin frequencies, DC removal, log (LFT) transform |
 | `tst_windowfunction` | `math/windowfunction`: every window type against scipy coefficients, normalisation, gain |
-| `tst_averaging` | `math/averaging`: mean, eviction at depth, depth changes, NaN handling (#138) |
+| `tst_averaging` | `math/averaging`: mean, eviction at depth, depth changes, NaN handling (#138); `math/bessellpf`, the LPF averaging: its gain at DC (U16) |
 | `tst_coherence` | `math/coherence`: identical and scaled inputs, independent noise against the null distribution, a known SNR |
 | `tst_deconvolution` | `math/deconvolution`: delayed and scaled impulse, forward-transform reuse, NaN handling (#138) |
 | `tst_iirfilters` | `math/biquad`, `bandpass`, `lowpassfilter`, `notch`: response against scipy |
@@ -78,9 +80,10 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_threads` | generator threading as the app uses it, for ThreadSanitizer |
 | `tst_context` | `v2` only. `context/`: two engines share nothing, Measurements are made through their context (also when a session with groups is loaded), and messages from sources, groups and the generator reach the context once (ARCHITECTURE T6, T22–T24) |
 | `tst_bandlevels` | `v2` only. `analysis/bandlevels`: the value of each band for every plotted quantity, against the mean of the band's bins (exact), OSM's group-delay expression (exact), a flat spectrum at every smoothing (#134), a constant phase, a pure delay (U14), the first group-delay band (U15), and no allocation once warmed up (ARCHITECTURE T19) |
+| `tst_simulated` | `v2` only. `audio/plugins/simulated`: the test signal is deterministic for a seed in any block size, the reference is pink at its level, each mic is the reference delayed, filtered and scaled plus independent noise at its level; then through `engine::Context` and `Measurement` in real time (about 10 s): each delay found within one sample, each transfer function within 0.1 dB of its filter, and coherence following the noise |
 | `tst_levels` | `v2` only. `analysis/levels`: the SPL meter values (RMS, peak, crest, gain, THD+N, delay, Leq, peak hold) and which source level each reads (ARCHITECTURE T20) |
 | `tst_remoteapi` | `v2` only. `remote/`: every property of the classes the remote protocol sends or receives, with its JSON conversion and whether changes are published, against `remoteapi.txt` (ARCHITECTURE T15). `qt5/` builds the same test against `tests-ci`; both builds match the same file |
-| `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h` |
+| `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h`, `allocationcounter.h` (replaces the global `operator new` and `delete` to count allocations; include it in one file per test executable) |
 | `reference/` | `generate.py` and the JSON reference data it writes |
 
 ## Reference data
@@ -131,8 +134,8 @@ happens, and only for the check that fails. When the bug is fixed the check
 reports `XPASS`, which Qt Test counts as a failure, so remove the marker in
 the same change as the fix.
 
-The only expected failures are those of the two open findings, U14 and U15
-(5 rows of `tst_bandlevels`). Every bug in the "fixed" tables below was fixed
+The only expected failures are those of the open findings U14, U15 and U16
+(5 rows of `tst_bandlevels`, 1 of `tst_averaging`). Every bug in the "fixed" tables below was fixed
 in its own commit ("Fix #138: ...", "Fix U1: ..."), which also removed its
 marker; the tests that exposed the bugs now guard against regressions. Those
 tables describe each bug as it was before its fix.
@@ -159,14 +162,18 @@ To mark a new bug:
 
 ### Untracked findings (open)
 
-Found in OSM's plot renderers (tests-ci `src/chart/opengl/` and `metal/`,
-which no test could reach), whose per-band expressions `bandLevels()` keeps
-unchanged. Each fix needs approval (CLAUDE.md rule 1).
+U14 and U15 are in OSM's plot renderers (tests-ci `src/chart/opengl/` and
+`metal/`, which no test could reach), whose per-band expressions
+`bandLevels()` keeps unchanged. U16 and U17 were found with `tst_simulated`,
+the first test that runs a live audio thread into a Measurement. Each fix
+needs approval (CLAUDE.md rule 1).
 
 | ID | Finding | Where | Test |
 |---|---|---|---|
 | U14 | Group delay with smoothing on: each band divides the change of the band means of the unwrapped phase by the change of the bands' **last**-bin frequencies, but a band's mean phase follows its **mean** frequency. A pure delay reads wrong: in wide bands (high frequencies) low by about (1 + 1/r) / 2 for the band ratio r = 2^(1/ppo), so 1 ms reads 0.897 ms at 1/3 octave and 0.972 ms at 1/12 (FFT 16384, 48 kHz); where a band holds one or a few bins (low frequencies, and more of the range at fine smoothing) the two steps differ by whole bins, and 1 ms reads anywhere from 0.75 to 1.5 ms between 20 Hz and 20 kHz. Smoothing off (one bin per band) is exact. Proposed fix: divide by the change of the bands' mean bin frequencies. | `analysis/bandlevels.cpp`, `GroupDelay` (OSM: `GroupDelaySeriesRenderer`, both renderers) | `tst_bandlevels::pureDelayReadsAsItsGroupDelay`, rows 3, 12 and 48 ppo |
 | U15 | The first group-delay band reads its mean unwrapped phase over its last frequency, the phase delay modulo 2π, not the group delay. With an inverted polarity a pure 1 ms delay reads −41.7 ms there, and a 100 ms delay reads 14.7 ms (first bin, 11.7 Hz). The plot uses that band only as the first spline control point, so the curve's first drawn value is off by a sixth of that: with smoothing off below 20 Hz, at 1/3 octave from about 17 to 21 Hz. Proposed fix: the first band takes the second band's value. | as U14 | `tst_bandlevels::firstGroupDelayBandReadsItsGroupDelay` |
+| U16 | The default LPF averaging (Bessel, 1/4 Hz) has a gain of 1.0017 at DC (+0.015 dB), so every LPF-averaged magnitude, module (RTA, spectrum) and impulse response reads that much high. Its five feedback coefficients sum to 1 − 2.4·10⁻⁴; rounding each to float moves that difference by 0.17 %, and the gain constant, taken from the decimal coefficients, no longer matches. The 1/2 Hz filter is off by +0.0003 dB, 1 Hz by less. Proposed fix: compute the gain constant from the float coefficients. | `math/bessellpf.h`, `setFrequency()` | `tst_averaging::lpfAveragingHasUnityGain`, row 1/4 Hz |
+| U17 | `Measurement` shares fields between the GUI, timer and audio threads without synchronisation: `setActive()` writes `m_error` (under the data mutex) while `transform()` reads it (without); `updateAudio()` clears `m_audioStream` while `writeData()`, on the audio thread, checks it before taking the mutex; and `writeData()` reads the channel numbers, which the GUI can change while the stream runs. No result in the tests depends on it, but it is undefined behaviour, and the app changes these settings while measuring. Proposed fix: make `m_error` and the channel numbers atomic, and read `m_audioStream` only under the mutex. | `source/measurement.cpp` | reported by ThreadSanitizer on `tst_simulated` (5 reports; the test configures each Measurement while inactive, which avoids the channel race); not in the CI TSan job yet |
 
 ### Untracked findings (fixed)
 
@@ -192,6 +199,8 @@ Also noticed, not tested:
 * `windowfunction.cpp:94` returns without a value on one path (GCC: `-Wreturn-type`).
 * The Exponential window's comment says −140 dB; its edge value is −60.8 dB.
 * `Measurement::clone()` (OSM's "clone" button) does not copy the offset or the input filter, so the copy measures with offset 0 dB and no input filter.
+* `Measurement::setActive()` holds the data mutex while it closes the audio stream, and `writeData()`, which the backends call from their audio threads, takes the same mutex. A backend whose close waits for its audio thread would deadlock whenever that thread is already waiting in `writeData()`. The backends do not wait (ALSA sleeps 30 ms; the simulated interface waits at most 50 ms, then lets the write finish).
+* The transfer-function magnitude is the average of each frame's |data| / |reference|, not a cross-spectrum estimate, so noise raises it: by 0.12 dB at 22 dB SNR, 0.02 dB at 30 dB and 0.003 dB at 40 dB (complex Gaussian noise and reference, by simulation), and a frame in which the reference nearly vanishes in one bin can raise that bin by 1 dB (`tst_simulated::transferFunctionIsTheMicsResponse`). This is how OSM measures, not a slip, so it is not listed as a finding.
 * K weighting is not implemented: `Weighting::operator()` passes K through unchanged, and K is hidden in the UI (`tst_weighting::kIsNotImplemented` skips).
 
 ### Platform notes
@@ -287,6 +296,15 @@ read in `sample()`); since the fix it reports nothing in `tst_generators`,
 `tst_threads` or `tst_context`. The CI TSan job is still allowed to fail;
 make it required (remove `allow_failure` from its matrix entry) once it has
 passed on CI.
+
+`tst_simulated` under TSan reports U17 (5 reports, all in `Measurement`)
+and nothing in the simulated interface. It is not in the CI TSan job until
+U17 is fixed. Its two statistical checks skip there, because a Debug TSan
+build cannot run four FFT-16384 measurements in real time (the test says
+why when it skips); under ASan+UBSan they run. Some runs also report
+`GeneratorThread`'s destructor against its `init()`: `Generator::~Generator()`
+waits for the thread with `QThread::wait()`, whose synchronisation TSan
+cannot see, so that one is a false positive of this setup.
 
 ## Not covered
 

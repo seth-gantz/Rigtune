@@ -12,46 +12,18 @@
  *  Input: a fake source with FFT bins at i * fs / N and per-bin values drawn
  *  from a fixed-seed generator.
  */
-#include <atomic>
 #include <cmath>
 #include <cstdlib>
-#include <new>
 #include <random>
 #include <vector>
 
 #include <QtTest>
 
+#include "allocationcounter.h"
 #include "testutil.h"
 #include "abstract/source.h"
 #include "analysis/bandlevels.h"
 #include "analysis/bands.h"
-
-// Counts heap allocations while `g_counting` is set (noAllocationAfterWarmUp).
-namespace {
-std::atomic<bool> g_counting {false};
-std::atomic<long> g_allocations {0};
-}
-
-void *operator new(std::size_t size)
-{
-    if (g_counting.load(std::memory_order_relaxed)) {
-        g_allocations.fetch_add(1, std::memory_order_relaxed);
-    }
-    if (void *p = std::malloc(size ? size : 1)) {
-        return p;
-    }
-    throw std::bad_alloc();
-}
-
-void operator delete(void *p) noexcept
-{
-    std::free(p);
-}
-
-void operator delete(void *p, std::size_t) noexcept
-{
-    std::free(p);
-}
 
 namespace {
 
@@ -499,19 +471,28 @@ void TestBandLevels::firstGroupDelayBandReadsItsGroupDelay()
 // quantity and smoothing.
 void TestBandLevels::noAllocationAfterWarmUp()
 {
+    {
+        // The counter itself works: a direct call cannot be optimised away.
+        osmtest::AllocationCounter counter;
+        ::operator delete(::operator new(16));
+        QCOMPARE(counter.count(), 1L);
+    }
+
     auto source = makeSource(16384, 48000, 3);
     std::vector<Band> bands;
     for (int quantity = 0; quantity <= static_cast<int>(BandQuantity::Level); ++quantity) {
         for (unsigned int ppo : {0u, 12u}) {
             const auto q = static_cast<BandQuantity>(quantity);
             Analysis::bandLevels(source, ppo, q, bands);   // warm-up
-            g_allocations = 0;
-            g_counting = true;
-            Analysis::bandLevels(source, ppo, q, bands);
-            g_counting = false;
-            QVERIFY2(g_allocations == 0,
+            long allocations;
+            {
+                osmtest::AllocationCounter counter;
+                Analysis::bandLevels(source, ppo, q, bands);
+                allocations = counter.count();
+            }
+            QVERIFY2(allocations == 0,
                      qPrintable(QString("quantity %1, ppo %2: %3 allocation(s)")
-                                .arg(quantity).arg(ppo).arg(g_allocations.load())));
+                                .arg(quantity).arg(ppo).arg(allocations)));
         }
     }
 }

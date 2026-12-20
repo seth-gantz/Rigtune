@@ -77,6 +77,18 @@ void Client::initPlugins()
     refreshDeviceList();
 }
 
+void Client::addPlugin(const QSharedPointer<Plugin> &plugin)
+{
+    if (!plugin) {
+        return;
+    }
+    m_plugins.push_back(plugin);
+    connect(plugin.data(), &Plugin::deviceListChanged, this, [this]() {
+        refreshDeviceList();
+    });
+    refreshDeviceList();
+}
+
 void Client::refreshDeviceList()
 {
     DeviceInfo::List list;

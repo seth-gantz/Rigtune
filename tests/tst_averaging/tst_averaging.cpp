@@ -4,6 +4,9 @@
  *  Values used here (small integers and halves) are exact in float, so
  *  results are compared exactly: the running sum and the final division are
  *  exact for these inputs, and any deviation is a logic change.
+ *
+ *  Also Filter::BesselLPF (math/bessellpf.h), the "LPF" averaging type: its
+ *  gain at DC (lpfAveragingHasUnityGain).
  */
 #include <cmath>
 #include <limits>
@@ -12,6 +15,7 @@
 
 #include "testutil.h"
 #include "math/averaging.h"
+#include "math/bessellpf.h"
 
 class TestAveraging : public QObject
 {
@@ -28,6 +32,8 @@ private slots:
     void unsignedMeanTruncates();
     void nanIsSkippedOnAppend();
     void nanLeavesWindowCleanly();
+    void lpfAveragingHasUnityGain_data();
+    void lpfAveragingHasUnityGain();
 };
 
 // qmake's MSVC x64 mkspec defines WIN64, and the app's Windows-only NaN
@@ -163,6 +169,48 @@ void TestAveraging::nanLeavesWindowCleanly()
     avg.append(0, 3.f);                         // the NaN leaves the window here
     const float value = avg.value(0);
     QVERIFY2(value == 2.f, qPrintable(QString("expected 2 after the NaN left the window, got %1").arg(value)));
+}
+
+void TestAveraging::lpfAveragingHasUnityGain_data()
+{
+    QTest::addColumn<int>("frequency");
+    QTest::addRow("1/4 Hz") << int(Filter::Frequency::FourthHz);
+    QTest::addRow("1/2 Hz") << int(Filter::Frequency::HalfHz);
+    QTest::addRow("1 Hz") << int(Filter::Frequency::OneHz);
+}
+
+// The LPF averaging must pass a steady value unchanged. Measurement filters
+// every bin's magnitude, module, phase and impulse sample with it, once per
+// transform (80 ms). After 10000 steps of a constant input (the slowest
+// filter's largest pole has radius 0.887, so its transient is below 1e-6
+// after 115 steps) the mean of 1000 outputs is its gain at DC, with the
+// float recursion's rounding averaged out.
+//
+// Tolerance 0.001 dB, a requirement: ten times finer than the 0.01 dB the
+// app displays.
+//
+// U16: the 1/4 Hz filter (the default) passes about 1.0017, +0.015 dB. Its five
+// feedback coefficients sum to 1 - 2.4e-4, and rounding each to float moves
+// that small difference by 0.17 %; the gain, from the decimal coefficients,
+// no longer matches. The decimal coefficients give exactly 1 (in double).
+void TestAveraging::lpfAveragingHasUnityGain()
+{
+    QFETCH(int, frequency);
+    Filter::BesselLPF<float> filter;
+    filter.setFrequency(static_cast<Filter::Frequency>(frequency));
+    for (int i = 0; i < 10000; ++i) {
+        filter(1.f);
+    }
+    double sum = 0;
+    for (int i = 0; i < 1000; ++i) {
+        sum += filter(1.f);
+    }
+    const double gain = osmtest::db20(sum / 1000);
+    qInfo("gain at DC: %+.4f dB", gain);
+    if (frequency == Filter::Frequency::FourthHz) {
+        OSM_EXPECT_FAIL_UNTRACKED("1/4 Hz", "U16");
+    }
+    QVERIFY2(std::abs(gain) <= 0.001, qPrintable(QString("%1 dB").arg(gain)));
 }
 
 QTEST_GUILESS_MAIN(TestAveraging)

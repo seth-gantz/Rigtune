@@ -130,7 +130,7 @@ app_warnings(engine_core)
 
 # --- audio client and backends ---------------------------------------------
 
-add_library(engine_audio STATIC audio/client.cpp)
+add_library(engine_audio STATIC audio/client.cpp audio/plugins/simulated.cpp)
 target_include_directories(engine_audio PUBLIC ${ENGINE_INCLUDE_DIRS})
 target_link_libraries(engine_audio PUBLIC Qt6::Core Qt6::Gui)
 app_warnings(engine_audio)

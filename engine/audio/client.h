@@ -50,6 +50,11 @@ public:
     Format deviceInputFormat(const DeviceInfo::Id &id) const;
     Stream *openInput(const DeviceInfo::Id &id, QIODevice *source, const Format &format);
 
+    // Adds a backend after the platform ones; its devices join the list.
+    // For the tests, the chart gallery and --benchmark, which add
+    // audio::SimulatedPlugin; the app adds none (PLAN §2.2).
+    void addPlugin(const QSharedPointer<Plugin> &plugin);
+
 private:
     void initPlugins();
     void refreshDeviceList();

@@ -13,7 +13,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 |---|---|---|
 | 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
 | 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | **Done, approved.** Engine in `engine/`, built with CMake and Qt 6.12; tests 447 pass, 0 XFAIL, 2 skips since `fixes` was merged (447/33/2 before); offline runner bit-identical to the Qt 5 build of the same sources before and after the merge; `.osm` fixtures from OSM 1.5.2; warnings baseline, dependency check, CI for three platforms (written, not yet run: nothing is pushed). |
-| 2 | Chart components and a test page | **In progress.** `Analysis::bandLevels()` (`tst_bandlevels`) and the simulated interface (`tst_simulated`) done; open questions 14–16. |
+| 2 | Chart components and a test page | **Done, waiting for review.** Charts in `app/charts` and `app/ui/charts`, `chart-gallery` with every plot type and a live stress page, `tst_timecurves`, `tst_chartgeometry`, `tst_chartrender`; tests 576 pass, 6 XFAIL, 2 skips. The stress targets are met here only with llvmpipe limited to 2 threads (§2.4). CI written, not run (nothing is pushed). Open questions 14–18. |
 | 3 | App shell, Setup assistant, main workspace | Not started |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
 | 5 | Packaging in CI (dmg, Inno Setup + zip, AppImage) | Not started |

@@ -35,8 +35,9 @@ no XFAIL and 2 skips (the 33 XFAIL lines were checks inside functions that
 passed, so the pass count did not change). Phase 2 adds `tst_bandlevels`
 (57 pass, 5 XFAIL for the open findings U14 and U15) and `tst_simulated`
 (12 pass), and `tst_averaging` gains 3 (1 XFAIL, U16): 519 pass, 6 XFAIL,
-2 skips. `tst_simulated` runs the engine in real time and takes about 10 s;
-the others take under 2 s each.
+2 skips. `engine/analysis/timecurves` adds `tst_timecurves` (12 pass): 531
+pass, 6 XFAIL, 2 skips. `tst_simulated` runs the engine in real time and
+takes about 10 s; the others take under 2 s each.
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -81,6 +82,7 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_context` | `v2` only. `context/`: two engines share nothing, Measurements are made through their context (also when a session with groups is loaded), and messages from sources, groups and the generator reach the context once (ARCHITECTURE T6, T22–T24) |
 | `tst_bandlevels` | `v2` only. `analysis/bandlevels`: the value of each band for every plotted quantity, against the mean of the band's bins (exact), OSM's group-delay expression (exact), a flat spectrum at every smoothing (#134), a constant phase, a pure delay (U14), the first group-delay band (U15), and no allocation once warmed up (ARCHITECTURE T19) |
 | `tst_simulated` | `v2` only. `audio/plugins/simulated`: the test signal is deterministic for a seed in any block size, the reference is pink at its level, each mic is the reference delayed, filtered and scaled plus independent noise at its level; then through `engine::Context` and `Measurement` in real time (about 10 s): each delay found within one sample, each transfer function within 0.1 dB of its filter, and coherence following the noise |
+| `tst_timecurves` | `v2` only. `analysis/timecurves`: the impulse response (linear, log, normalised, with and without its DC offset) and the step response (each zero time) against copies of OSM's `ImpulseSeriesRenderer` and `StepSeriesRenderer` loops, exactly |
 | `tst_levels` | `v2` only. `analysis/levels`: the SPL meter values (RMS, peak, crest, gain, THD+N, delay, Leq, peak hold) and which source level each reads (ARCHITECTURE T20) |
 | `tst_remoteapi` | `v2` only. `remote/`: every property of the classes the remote protocol sends or receives, with its JSON conversion and whether changes are published, against `remoteapi.txt` (ARCHITECTURE T15). `qt5/` builds the same test against `tests-ci`; both builds match the same file |
 | `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h`, `allocationcounter.h` (replaces the global `operator new` and `delete` to count allocations; include it in one file per test executable) |

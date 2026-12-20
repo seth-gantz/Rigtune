@@ -205,8 +205,10 @@ private:
     QSemaphore m_parked, m_open;
 };
 
-//! Measurement allocated over zeroed memory, so that members the constructor
-//! leaves uninitialised (m_resetDelay) start as zero in every run and build.
+//! Measurement allocated over zeroed memory, so that a member the constructor
+//! leaves uninitialised starts as zero in every run and build. OSM 1.5.2 left
+//! m_resetDelay so (U12 initialises it to false, the value zeroing gave);
+//! the zeroing stays for the Qt 5 build of tests-ci, which still has it.
 struct MeasurementDeleter {
     void operator()(Measurement *m) const
     {

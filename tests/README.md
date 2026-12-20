@@ -168,6 +168,7 @@ To mark a new bug:
 | U9 | Bessel high-pass substitutes s → 1/s, which divides by zero at 0 Hz (NaN in bin 0). | `source/filtersource.cpp`, `Bessel()` | `tst_filtersource::magnitudeIsFinite`, BesselHPF rows |
 | U10 | With points per octave "off" (0), `iterate()` draws bin i's value centred on bin i+1 (one bin too high, 2.9 Hz at FFT14/48 kHz), and the last band ends at +inf (`powf(2, 1/0)`). | `chart/frequencybasedserieshelper.cpp` | `tst_ppobands::offModeCentresEachBin` |
 | U11 | Data races in the generator: `GeneratorThread` fields (gain, frequencies, duration, polarity, type, enabled) are written in the generator thread and read directly by `Generator` (GUI thread) and by the audio callback. The same applies to `OutputDevice::m_gain` and the sine/sweep parameters read in `sample()`. | `generator/generatorthread.h`, `outputdevice.h`, `sinnoise.h`, `sinsweep.h` | reported by ThreadSanitizer on `tst_threads` (CI TSan job); no `QEXPECT_FAIL` |
+| U12 | `Measurement` never initialised `m_resetDelay`, which the first `transform()` reads in `updateDelay()`. UBSan reported "load of value 190, which is not a valid value for type 'bool'" when a session was opened. The offline runner's cases allocate the Measurement over zeroed memory, so their results never depended on it, and the fix initialises it to that value, `false`. | `source/measurement.cpp`, constructor | UBSan, `offline-runner --check-fixtures` (CI ASan+UBSan job) |
 
 Also noticed, not tested:
 
@@ -175,7 +176,7 @@ Also noticed, not tested:
 * `windowfunction.cpp:94` returns without a value on one path (GCC: `-Wreturn-type`).
 * The Exponential window's comment says −140 dB; its edge value is −60.8 dB.
 * `Measurement::clone()` (OSM's "clone" button) does not copy the offset or the input filter, so the copy measures with offset 0 dB and no input filter.
-* `Measurement` never initialises `m_resetDelay`. The first `transform()` reads it in `updateDelay()`, and UBSan reports "load of value 190, which is not a valid value for type 'bool'" when the offline runner opens a session (`--check-fixtures`, a heap-allocated Measurement). The runner's cases allocate the Measurement over zeroed memory, which is why their results do not depend on it.
+* `Windowing` never initialises `m_usedMode` and `m_resize`. The first `update()` reads `m_usedMode` in `resizeData()`, and UBSan reports "load of value 3200171710, which is not a valid value for type 'Mode'" when the offline runner opens a session (`--check-fixtures`); Valgrind finds the same read when the runner creates a Windowing (`--fixtures`), and nothing else in the engine on either path. The first update resizes anyway (`timeDomainSize()` is still 0), so no result depends on it. A fix is proposed (PLAN, open question 13).
 * K weighting is not implemented: `Weighting::operator()` passes K through unchanged, and K is hidden in the UI (`tst_weighting::kIsNotImplemented` skips).
 
 ### Platform notes

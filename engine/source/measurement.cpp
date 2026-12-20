@@ -37,6 +37,7 @@ Measurement::Measurement(audio::Client &client, GeneratorThread &generator, QObj
     m_deviceId(client.defaultDeviceId(audio::Plugin::Direction::Input)),
     m_audioStream(nullptr),
     m_currentMode(Mode::FFT10),
+    m_resetDelay(false),
     m_workingDelay(0), m_delayFinderCounter(0),
     m_estimatedDelay(0),
     m_error(false), m_onReset(false),

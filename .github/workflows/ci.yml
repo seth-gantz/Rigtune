@@ -338,10 +338,9 @@ jobs:
             --signals signals --out runner.json
           python3 tools/offline-runner/parity.py compare "$REFERENCE" runner.json
 
-      # Allowed to fail until Measurement::m_resetDelay is initialised (a
-      # proposed fix, tests/README.md): a Measurement read from a file is
-      # heap-allocated, and UBSan reports the uninitialised bool on its first
-      # transform().
+      # Allowed to fail until Windowing::m_usedMode is initialised (proposed
+      # fix 16, docs/PLAN.md open question 13): UBSan reports the
+      # uninitialised enum on a loaded Windowing's first update().
       - name: .osm fixtures under the sanitizers (allowed to fail)
         if: matrix.variant == 'asan'
         continue-on-error: true

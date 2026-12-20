@@ -12,7 +12,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 | Phase | Content | State |
 |---|---|---|
 | 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
-| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | **Done, awaiting review.** Engine in `engine/`, built with CMake and Qt 6.12; tests 447 pass, 0 XFAIL, 2 skips since `fixes` was merged (447/33/2 before); offline runner bit-identical to the Qt 5 build of the same sources before and after the merge; `.osm` fixtures from OSM 1.5.2; warnings baseline, dependency check, CI for three platforms (written, not yet run: nothing is pushed). Open: question 12. |
+| 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | **Done, awaiting review.** Engine in `engine/`, built with CMake and Qt 6.12; tests 447 pass, 0 XFAIL, 2 skips since `fixes` was merged (447/33/2 before); offline runner bit-identical to the Qt 5 build of the same sources before and after the merge; `.osm` fixtures from OSM 1.5.2; warnings baseline, dependency check, CI for three platforms (written, not yet run: nothing is pushed). Open: question 13. |
 | 2 | Chart components and a test page | Not started |
 | 3 | App shell, Setup assistant, main workspace | Not started |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
@@ -45,7 +45,8 @@ These need your answer. Each says what happens until it is answered.
 | 9 | Linux packaging: linuxdeploy + linuxdeploy-plugin-qt + appimagetool, each pinned to a release and a SHA-256? | Yes. | Planned that way. |
 | 10 | The fork's public URL, for About ▸ Source code (the GPL source offer) and for the CI badge. | — | Placeholder in About; blocks Phase 5. |
 | 11 | Copyright line for new files ("Copyright (C) 2026 *name*"). | Your name or "[APP NAME] contributors". | "[APP NAME] contributors". |
-| 12 | Approve fix 15: initialise `Measurement::m_resetDelay` to `false` in the constructor? It is read on the first `transform()` before anything sets it, which UBSan reports when a Measurement is opened from a file (tests/README.md). | Approve. `false` is what the runner's zeroed memory gives, so every result stays bit-identical; a test opens a session under UBSan. | CI runs the fixture check under UBSan as allowed to fail. |
+| 12 | ~~Approve fix 15: initialise `Measurement::m_resetDelay`?~~ **Answered: approved; applied as U12 (tests/README.md).** Approve fix 15: initialise `Measurement::m_resetDelay` to `false` in the constructor? It is read on the first `transform()` before anything sets it, which UBSan reports when a Measurement is opened from a file (tests/README.md). | Approve. `false` is what the runner's zeroed memory gives, so every result stays bit-identical; a test opens a session under UBSan. | CI runs the fixture check under UBSan as allowed to fail. |
+| 13 | Approve fix 16: initialise `Windowing::m_usedMode` to `Mode::FFT10` and `m_resize` to `true` in the constructor? `resizeData()` reads `m_usedMode` on the first `update()` before anything sets it; UBSan reports it once U12 no longer stops the run first (tests/README.md). | Approve. With `m_resize` true the first update sets everything up, as it does today because `timeDomainSize()` is still 0; no result changes. Then the UBSan fixture check in CI becomes required. | CI runs the fixture check under UBSan as allowed to fail. |
 
 ---
 
@@ -82,7 +83,7 @@ This happens before any engine code changes, so the reference is the code as it 
 2. **Determinism without changing `src/`.** *Changed from the plan:* no seam patch was needed, so there is nothing to approve here. Today a Measurement pulls audio from `audio::Client` and computes on its own 80 ms timer thread. The runner:
    * links its own `audio::Client` (`fakeclient.cpp`) in place of `src/audio/client.cpp` and the platform plugins. It reports one input device with the signal's sample rate; `openInput()` returns a stream that never delivers audio;
    * parks the timer thread: a direct connection to `readyRead` blocks that thread inside the first `transform()` it completes (on zeros, before any audio) until the case ends. From then on the runner calls `writeData()` with exactly 80 ms of samples and then `transform()`, as the timer would;
-   * delivers the queued `onSampleRateChanged()` and calls it once more, so the start state does not depend on thread timing, and allocates the Measurement over zeroed memory, so the member its constructor leaves uninitialised (`m_resetDelay`, reported in the Phase 1 report) starts the same in every run;
+   * delivers the queued `onSampleRateChanged()` and calls it once more, so the start state does not depend on thread timing, and allocates the Measurement over zeroed memory, so the member its constructor leaves uninitialised (`m_resetDelay`, until U12 initialised it) starts the same in every run;
    * runs every case twice in fresh objects and fails if the two runs differ in any bit.
 
    The seam in the API (T6, T23, T24) still comes with the port; the runner does not depend on it. The same `main.cpp` builds against the Qt 5 sources (`tools/offline-runner/qt5/offline-runner.pro`, pointed at a temporary worktree of `tests-ci`; it also builds v2's layout) and against the Qt 6 engine.
@@ -138,7 +139,7 @@ This happens before any engine code changes, so the reference is the code as it 
 * **Parity on macOS and Windows** (different compilers, and arm64 on Apple Silicon, where the compiler may fuse multiply-adds): differences are reported per quantity. They must be within the tolerances already justified in the tests-ci suite for the same quantity. Any difference outside them is investigated and explained before acceptance, and no tolerance is loosened to pass.
 * The engine has no Qt Quick or QML dependency (the check from 1.3 step 8).
 * The Windows build includes ASIO, and the SDK files' checksums verify.
-* No new warnings against the baseline. ASan+UBSan are clean. *Met for the tests and the runner's cases (also with `_GLIBCXX_SANITIZE_VECTOR`); opening a saved session is not clean until fix 15 (open question 12).*
+* No new warnings against the baseline. ASan+UBSan are clean. *Met for the tests and the runner's cases (also with `_GLIBCXX_SANITIZE_VECTOR`); opening a saved session is clean of `Measurement` since U12, and of `Windowing` after fix 16 (open question 13).*
 * **Report:** what moved, every non-mechanical change with its reason, parity results, and test counts.
 
 ---

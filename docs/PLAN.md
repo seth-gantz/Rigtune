@@ -50,6 +50,8 @@ These need your answer. Each says what happens until it is answered.
 | 14 | Approve fixes 17 and 18, for the group-delay plot (tests/README.md U14, U15)? **17:** each band divides the change of the band means of the unwrapped phase by the change of the bands' mean bin frequencies, not their last-bin frequencies. **18:** the first band, which has no band below it, takes the second band's value instead of its phase over its frequency. | Approve both. Today a pure 1 ms delay reads 0.897 ms at 1/3 octave in wide bands and 0.75–1.5 ms where bands are one or two bins wide; an inverted polarity bends the curve's low end. With both fixes every band of a pure delay reads the delay within 0.01 ms. The SPL readings, the other plots and the offline-runner results do not change (group delay is computed only for the plot). | The plot keeps OSM's expressions; the tests mark U14 and U15 as expected failures. |
 | 15 | Approve fix 19, for the LPF averaging (tests/README.md U16)? Compute the 1/4 Hz Bessel filter's gain constant from its float coefficients, so that it passes a steady value unchanged. Today it passes 1.0017 (+0.015 dB). | Approve. Every LPF-averaged magnitude, RTA/spectrum level and impulse response then reads 0.015 dB lower, which is correct; the parity reference changes for the cases that use LPF averaging, and the new reference is recorded as for the other fixes. The 1/2 Hz and 1 Hz filters are already within 0.001 dB. | The averaging keeps OSM's filter; the test marks U16 as an expected failure. |
 | 16 | Approve fix 20, for Measurement's threading (tests/README.md U17)? Make `m_error` and the input channel numbers atomic, and read `m_audioStream` in `writeData()` only under the data mutex. | Approve. Threading only: no result changes (the offline runner stays bit-identical), and the app will change channels while measuring. Then `tst_simulated` joins the CI TSan job. | The engine keeps OSM's code; TSan reports it on `tst_simulated`, which CI's TSan job does not run. |
+| 17 | Keep the charts' coherence fade on each band's own coherence (tests/README.md U18)? OSM's renderers carried a running coherence into bands 1–3, so the fade of the first four spline segments differed: up to 26 Hz at 1/12 octave, 42 Hz at 1/3 (FFT 16384, 48 kHz). | Keep. It changes only how faded the lowest segments look, not any value; matching OSM would mean copying an accumulator slip into new code. `tst_chartgeometry` shows the difference and that everything else is OSM's exactly. | The charts use each band's coherence. |
+| 18 | The Linux CI runners have no GPU, so Mesa's llvmpipe rasterises on the CPU, with one thread per core by default; those threads compete with the four measurements, and about 1 % of frames then take 45–75 ms (§2.4). With `LP_NUM_THREADS=2` the same run meets every target. May the Linux CI benchmark set `LP_NUM_THREADS=2`? | Yes, labelled: the benchmark prints the adapter and the setting, and the report gives both runs. A laptop with a GPU does not rasterise on its cores; the setting approximates that, and does not change what the app does. The macOS runner renders with Metal. The Windows runner renders with WARP, Direct3D's software rasteriser, which may contend the same way; I know of no documented setting for its threads, so until its numbers are in, CI reports them without gating on them. | CI runs the benchmark with `LP_NUM_THREADS=2` on Linux and reports both. The target itself is not changed. |
 
 ---
 
@@ -153,6 +155,8 @@ This happens before any engine code changes, so the reference is the code as it 
 
 ### 2.1 Components (`app/charts/`)
 
+*Changed from the plan:* one item per plot family instead of one per element (DESIGN.md D38): `FrequencyPlot` (magnitude, phase, coherence, group delay, RTA line and bars), `TimePlot` (impulse, step response, level over time), `Spectrogram` with `ColorBar`, and `Grid`; the crosshair is QML (D34). ARCHITECTURE.md §5 describes what was built. The impulse and step curves moved to `engine/analysis/timecurves` with OSM's expressions, like the band values (T19).
+
 * `FrequencyAxis`: the shared log axis, zoom state and the crosshair frequency.
 * `TraceLineItem`: one trace as a CPU-built triangle strip, 1–3 px, with optional per-vertex alpha for the coherence fade and split at phase wraps.
 * `BarsItem` for RTA bars, `GridItem`, axis labels in QML, `CrosshairItem`, and a values-table model.
@@ -175,6 +179,8 @@ This happens before any engine code changes, so the reference is the code as it 
   * The test checks that the item renders without errors and draws pixels where expected.
 * No golden-image comparisons: they are fragile across GPUs and drivers.
 
+*Done:* `tst_chartgeometry` (39) and `tst_chartrender` (6). The smoke test checks positions and colours of a few pixels, not images. It found that a scene-graph node first rendered with no vertices stays undrawn (the level history drew nothing), now fixed and covered. Qt's offscreen platform has only the software backend, which draws no charts (DESIGN.md D40), so the smoke test needs a display: `xvfb-run` on Linux.
+
 ### 2.4 Measuring "does not freeze the interface"
 
 The stress page records, for 60 s:
@@ -186,8 +192,10 @@ The stress page records, for 60 s:
 | Lock hold time on the render thread | Time inside each source's `Data` lock in `updatePaintNode` | Reported; above 2 ms prompts a design review (ARCHITECTURE.md notes on threading) |
 | CPU use | Process CPU time over wall time | Reported |
 
-* `--benchmark` prints these as one JSON line plus a readable table.
+* `--benchmark` prints these as one JSON line plus a readable table, with the platform, graphics API, MSAA and adapter (the GPU, or the software rasteriser standing in for one).
 * The report gives the CI runners' numbers. Your laptop's numbers come once you run it (open question 7).
+* *Found:* on a machine without a GPU, Mesa's llvmpipe rasterises with one thread per core, and on 4 cores those threads compete with the four measurements: about 1 % of frames take 45–75 ms although the render thread's own work stays under 15 ms per frame and the chart sync under 6 ms (Qt's `QSG_RENDER_TIMING`). Limited to 2 threads (`LP_NUM_THREADS=2`) the same run meets every target (open question 18).
+* *Found (lock hold):* the 99th percentile is 0.3 ms in every run (60 s, 100 % and 200 % scale). The maximum is 0.6–0.9 ms with `LP_NUM_THREADS=2` and 2.2–2.8 ms with llvmpipe's default of one thread per core, where the process uses 165–250 % CPU on 4 cores: the long holds follow the oversubscription, so they are the thread being descheduled inside the lock rather than slow work there. Not a reason for double buffering now; the Phase 3 metrics re-measure it in the full app.
 
 ### 2.5 Acceptance
 

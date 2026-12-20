@@ -26,8 +26,16 @@ concurrency:
 
 env:
   QT_VERSION: '6.12.1'
-  # Tests never open a window; some link QtGui, which needs a platform plugin.
+  # Tests open no window; some link QtGui, which needs a platform plugin. The
+  # chart smoke test (tst_chartrender) unsets this for itself, and the
+  # gallery steps do too: Qt Quick's software backend, all that offscreen
+  # offers, draws no charts (docs/DESIGN.md D40).
   QT_QPA_PLATFORM: offscreen
+  # tst_chartrender skips where Qt Quick has no GPU backend; in CI that is a
+  # failure (tests/README.md).
+  APP_REQUIRE_RHI: '1'
+  # Xvfb's screen for the Linux window tests: room for the gallery at 200 %.
+  XVFB_SCREEN: -screen 0 2800x1800x24
   # The versions the offline runner's signals were made with
   # (tools/offline-runner/README.md). The reference records the WAVs'
   # hashes, and `parity.py check-signals` compares them.
@@ -144,9 +152,11 @@ jobs:
           arch: ${{ matrix.qt_arch }}
           cache: true
 
-      - name: Install Ninja and ALSA
+      # Xvfb and xcb-cursor for the window tests (tst_chartrender, the
+      # gallery); Mesa's llvmpipe does their OpenGL.
+      - name: Install Ninja, ALSA and a virtual display
         if: runner.os == 'Linux'
-        run: sudo apt-get install -y ninja-build libasound2-dev
+        run: sudo apt-get install -y ninja-build libasound2-dev xvfb libxcb-cursor0 libgl1-mesa-dri
 
       - name: Install Ninja
         if: runner.os == 'macOS'
@@ -244,6 +254,61 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # docs/PLAN.md §2.4 and tools/chart-gallery/README.md. Only the macOS
+      # runner has a GPU (Metal); Linux renders with llvmpipe and Windows
+      # with WARP, software rasterisers that compete with the measurements
+      # for the CPU. Linux runs twice: llvmpipe's default (one thread per
+      # core), reported, and LP_NUM_THREADS=2, checked against the targets
+      # (PLAN.md open question 18). Windows is reported, not checked, until
+      # its numbers are known.
+      - name: Chart benchmark (60 s)
+        if: success() || failure()
+        run: |
+          gallery=build/tools/chart-gallery/chart-gallery
+          case "$RUNNER_OS" in
+            Linux)
+              env -u QT_QPA_PLATFORM xvfb-run -a -s "$XVFB_SCREEN" "$gallery" --benchmark \
+                | tee benchmark-llvmpipe-default.txt
+              env -u QT_QPA_PLATFORM LP_NUM_THREADS=2 xvfb-run -a -s "$XVFB_SCREEN" "$gallery" --benchmark --check \
+                | tee benchmark.txt ;;
+            macOS)
+              env -u QT_QPA_PLATFORM "$gallery" --benchmark --check | tee benchmark.txt ;;
+            Windows)
+              env -u QT_QPA_PLATFORM "$gallery" --benchmark | tee benchmark.txt ;;
+          esac
+
+      - name: Benchmark summary
+        if: success() || failure()
+        run: |
+          for f in benchmark*.txt; do
+            [ -f "$f" ] || continue
+            { echo "### $f (${{ matrix.name }})"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # Every gallery page in both themes (PLAN.md §2.5); 200 % on Linux,
+      # whose virtual screen is large enough for it.
+      - name: Gallery screenshots
+        if: success() || failure()
+        run: |
+          gallery=build/tools/chart-gallery/chart-gallery
+          if [ "$RUNNER_OS" = Linux ]; then
+            env -u QT_QPA_PLATFORM xvfb-run -a -s "$XVFB_SCREEN" \
+              tools/chart-gallery/screenshots.sh "$gallery" screenshots 1 2
+          else
+            env -u QT_QPA_PLATFORM tools/chart-gallery/screenshots.sh "$gallery" screenshots 1
+          fi
+
+      - name: Keep the benchmark and screenshots
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: charts-${{ matrix.qt_host }}
+          path: |
+            benchmark*.txt
+            screenshots/
+          if-no-files-found: ignore
+          retention-days: 30
+
   sanitizers:
     name: Linux · ${{ matrix.name }}
     needs: signals
@@ -294,8 +359,10 @@ jobs:
           arch: linux_gcc_64
           cache: true
 
-      - name: Install Ninja and ALSA
-        run: sudo apt-get install -y ninja-build libasound2-dev
+      # Xvfb before Configure: CTest runs tst_chartrender under xvfb-run when
+      # it finds it (tests/CMakeLists.txt).
+      - name: Install Ninja, ALSA and a virtual display
+        run: sudo apt-get install -y ninja-build libasound2-dev xvfb libxcb-cursor0 libgl1-mesa-dri
 
       - name: Allow sanitizer memory layout
         # Sanitizer runtimes need ASLR entropy of at most 28 bits.

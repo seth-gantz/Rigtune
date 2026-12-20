@@ -35,9 +35,11 @@ no XFAIL and 2 skips (the 33 XFAIL lines were checks inside functions that
 passed, so the pass count did not change). Phase 2 adds `tst_bandlevels`
 (57 pass, 5 XFAIL for the open findings U14 and U15) and `tst_simulated`
 (12 pass), and `tst_averaging` gains 3 (1 XFAIL, U16): 519 pass, 6 XFAIL,
-2 skips. `engine/analysis/timecurves` adds `tst_timecurves` (12 pass): 531
-pass, 6 XFAIL, 2 skips. `tst_simulated` runs the engine in real time and
-takes about 10 s; the others take under 2 s each.
+2 skips. The charts add `tst_timecurves` (12 pass), `tst_chartgeometry`
+(39 pass) and `tst_chartrender` (6 pass; it skips itself where Qt Quick has
+no GPU backend, see below): 576 pass, 6 XFAIL, 2 skips. `tst_simulated` runs
+the engine in real time and takes about 10 s; the others take under 2 s
+each.
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -57,6 +59,12 @@ build/tests/tst_meter "leqSteadyLevel:120 min" # one data row
 ```
 
 CTest sets `QT_QPA_PLATFORM=offscreen` because the tests link QtGui.
+`tst_chartrender` is the exception: it draws the charts in a window, which
+needs a GPU backend of Qt Quick (OpenGL, Metal, Direct3D), and the offscreen
+platform has only the software backend, which draws no charts. On Linux,
+CTest runs it under `xvfb-run` when that is installed (Mesa's llvmpipe then
+does the OpenGL); without a display it skips. CI sets `APP_REQUIRE_RHI=1`,
+which turns that skip into a failure.
 
 `tst_threads::outputDeviceWhileChangingSettings` needs an audio output device
 and skips itself when there is none (on Linux, `modprobe snd-dummy` provides
@@ -83,6 +91,8 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_bandlevels` | `v2` only. `analysis/bandlevels`: the value of each band for every plotted quantity, against the mean of the band's bins (exact), OSM's group-delay expression (exact), a flat spectrum at every smoothing (#134), a constant phase, a pure delay (U14), the first group-delay band (U15), and no allocation once warmed up (ARCHITECTURE T19) |
 | `tst_simulated` | `v2` only. `audio/plugins/simulated`: the test signal is deterministic for a seed in any block size, the reference is pink at its level, each mic is the reference delayed, filtered and scaled plus independent noise at its level; then through `engine::Context` and `Measurement` in real time (about 10 s): each delay found within one sample, each transfer function within 0.1 dB of its filter, and coherence following the noise |
 | `tst_timecurves` | `v2` only. `analysis/timecurves`: the impulse response (linear, log, normalised, with and without its DC offset) and the step response (each zero time) against copies of OSM's `ImpulseSeriesRenderer` and `StepSeriesRenderer` loops, exactly |
+| `tst_chartgeometry` | `v2` only. `app/charts`, without a window: axis mapping, zoom and pan within the limits, ticks, number labels; OSM's spline through the bands (values exactly as OSM's `iterateForSpline`; coherence exactly from the fifth segment, U18) and its ends; strip width, mitre and bevel joins, degenerate joins between runs, decimation keeping each pixel column's envelope, premultiplied colour; phase wrap splitting, RTA bars, the time curves' view window, the spectrogram row; no allocation once the buffers have grown |
+| `tst_chartrender` | `v2` only. The chart items in a window: a magnitude trace drawn where its value is and in its colour, the coherence fade's floor, the spectrogram's texture rows, and the level history (which once drew nothing, ARCHITECTURE.md §5). No golden images |
 | `tst_levels` | `v2` only. `analysis/levels`: the SPL meter values (RMS, peak, crest, gain, THD+N, delay, Leq, peak hold) and which source level each reads (ARCHITECTURE T20) |
 | `tst_remoteapi` | `v2` only. `remote/`: every property of the classes the remote protocol sends or receives, with its JSON conversion and whether changes are published, against `remoteapi.txt` (ARCHITECTURE T15). `qt5/` builds the same test against `tests-ci`; both builds match the same file |
 | `common/` | `testutil.h` (independent double-precision FFT/DTFT/PSD helpers, reference loading, expected-failure macros), `threadutil.h`, `allocationcounter.h` (replaces the global `operator new` and `delete` to count allocations; include it in one file per test executable) |
@@ -167,8 +177,11 @@ To mark a new bug:
 U14 and U15 are in OSM's plot renderers (tests-ci `src/chart/opengl/` and
 `metal/`, which no test could reach), whose per-band expressions
 `bandLevels()` keeps unchanged. U16 and U17 were found with `tst_simulated`,
-the first test that runs a live audio thread into a Measurement. Each fix
-needs approval (CLAUDE.md rule 1).
+the first test that runs a live audio thread into a Measurement. U18 is in
+the same renderers, in what they draw rather than what they compute; the
+charts do not reproduce it, so it is shown but not marked as an expected
+failure (docs/PLAN.md question 17). Each fix needs approval (CLAUDE.md
+rule 1).
 
 | ID | Finding | Where | Test |
 |---|---|---|---|
@@ -176,6 +189,7 @@ needs approval (CLAUDE.md rule 1).
 | U15 | The first group-delay band reads its mean unwrapped phase over its last frequency, the phase delay modulo 2π, not the group delay. With an inverted polarity a pure 1 ms delay reads −41.7 ms there, and a 100 ms delay reads 14.7 ms (first bin, 11.7 Hz). The plot uses that band only as the first spline control point, so the curve's first drawn value is off by a sixth of that: with smoothing off below 20 Hz, at 1/3 octave from about 17 to 21 Hz. Proposed fix: the first band takes the second band's value. | as U14 | `tst_bandlevels::firstGroupDelayBandReadsItsGroupDelay` |
 | U16 | The default LPF averaging (Bessel, 1/4 Hz) has a gain of 1.0017 at DC (+0.015 dB), so every LPF-averaged magnitude, module (RTA, spectrum) and impulse response reads that much high. Its five feedback coefficients sum to 1 − 2.4·10⁻⁴; rounding each to float moves that difference by 0.17 %, and the gain constant, taken from the decimal coefficients, no longer matches. The 1/2 Hz filter is off by +0.0003 dB, 1 Hz by less. Proposed fix: compute the gain constant from the float coefficients. | `math/bessellpf.h`, `setFrequency()` | `tst_averaging::lpfAveragingHasUnityGain`, row 1/4 Hz |
 | U17 | `Measurement` shares fields between the GUI, timer and audio threads without synchronisation: `setActive()` writes `m_error` (under the data mutex) while `transform()` reads it (without); `updateAudio()` clears `m_audioStream` while `writeData()`, on the audio thread, checks it before taking the mutex; and `writeData()` reads the channel numbers, which the GUI can change while the stream runs. No result in the tests depends on it, but it is undefined behaviour, and the app changes these settings while measuring. Proposed fix: make `m_error` and the channel numbers atomic, and read `m_audioStream` only under the mutex. | `source/measurement.cpp` | reported by ThreadSanitizer on `tst_simulated` (5 reports; the test configures each Measurement while inactive, which avoids the channel race); not in the CI TSan job yet |
+| U18 | OSM's frequency-plot renderers reset the coherence sum only once a segment is drawn, which first happens at band 3 (`iterateForSpline` resets the value for bands 0–2, but not the coherence). So bands 1, 2 and 3 each carry the running mean of the bands below them into their own, and the coherence fade of the first four spline segments (bands 0–3 to 3–6) follows those values instead of each band's coherence. Only the fade of the lowest segments is affected (up to 26 Hz at 1/12 octave and 42 Hz at 1/3 octave, FFT 16384, 48 kHz); the values drawn are not. The new charts fade by each band's mean coherence, from `bandLevels()`. Proposed: keep that. | OSM: `chart/opengl/*seriesrenderer.cpp`, `chart/metal/*seriesnode.mm` with `FrequencyBasedSeriesHelper::iterateForSpline` (`engine/analysis/bands.h` on `v2`) | `tst_chartgeometry::firstSegmentsFadeWithTheBandMeans`; `splineCoherenceIsOsmsAfterTheFirstFourSegments` shows the rest is OSM's exactly |
 
 ### Untracked findings (fixed)
 
@@ -307,6 +321,13 @@ why when it skips); under ASan+UBSan they run. Some runs also report
 `GeneratorThread`'s destructor against its `init()`: `Generator::~Generator()`
 waits for the thread with `QThread::wait()`, whose synchronisation TSan
 cannot see, so that one is a false positive of this setup.
+
+The chart gallery's benchmark (`chart-gallery --benchmark`, four live
+measurements drawn on the render thread) is also run under both, by hand,
+under `xvfb-run`: under ASan+UBSan it is clean (LeakSanitizer found the
+streams it once closed after `exec()` returned, ARCHITECTURE.md §8); under
+TSan (with `QT_NO_GLIB=1`) it reports only U17 (3 reports: `m_error`
+twice and `m_audioStream`), nothing in `app/charts`.
 
 ## Not covered
 

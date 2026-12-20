@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import QtQuick
+import App.Charts
+import App.Ui
+
+// A frequency plot with its frame, grid, crosshair and pointer handling
+// (DESIGN.md §5.2, §5.5): magnitude, phase, coherence, group delay or RTA.
+// Plots of a stack share `axis`; each has its own value axis with the
+// plot type's default range (OSM's).
+PlotFrame {
+    id: view
+
+    property int type: FrequencyPlot.Magnitude
+    property alias traces: plot.traces
+    property alias plot: plot
+    property alias valueAxis: valueAxis
+    property FrequencyAxis axis
+    property int pointsPerOctave: 12
+    property int coherenceMode: FrequencyPlot.CoherenceNormal
+    property bool rtaSpl: false
+
+    frequencyAxis: axis
+    yAxis: valueAxis
+
+    title: {
+        switch (type) {
+        case FrequencyPlot.Magnitude: return qsTr("Magnitude")
+        case FrequencyPlot.Phase: return qsTr("Phase")
+        case FrequencyPlot.Coherence: return qsTr("Coherence")
+        case FrequencyPlot.GroupDelay: return qsTr("Group delay")
+        case FrequencyPlot.Rta: return qsTr("RTA")
+        }
+        return ""
+    }
+    unit: valueAxis.unit
+
+    // [default min, default max, lower limit, upper limit, unit, steps]
+    readonly property var range: {
+        switch (type) {
+        case FrequencyPlot.Magnitude: return [-18, 18, -36, 36, "dB", []]
+        case FrequencyPlot.Phase: return [-180, 180, -180, 180, "°", [15, 30, 45, 90, 180]]
+        case FrequencyPlot.Coherence:
+            return coherenceMode === FrequencyPlot.CoherenceSnr
+                    ? [0, 50, -50, 50, "dB", []] : [0, 100, 0, 100, "%", []]
+        case FrequencyPlot.GroupDelay: return [-1, 40, -50, 50, "ms", []]
+        case FrequencyPlot.Rta:
+            return rtaSpl ? [60, 100, 40, 142, "dB SPL", []] : [-140, 0, -140, 40, "dBFS", []]
+        }
+        return [0, 1, 0, 1, "", []]
+    }
+    onRangeChanged: valueAxis.reset()
+
+    ValueAxis {
+        id: valueAxis
+        defaultMin: view.range[0]
+        defaultMax: view.range[1]
+        lowerLimit: view.range[2]
+        upperLimit: view.range[3]
+        unit: view.range[4]
+        steps: view.range[5]
+        Component.onCompleted: reset()
+    }
+
+    Grid {
+        anchors.fill: parent
+        frequencyAxis: view.axis
+        yAxis: valueAxis
+        ySpacing: view.ySpacing
+        color: Theme.grid
+        // the coherence threshold (§5.2): 70 %, OSM's
+        markers: view.type === FrequencyPlot.Coherence && view.coherenceMode !== FrequencyPlot.CoherenceSnr ? [70] : []
+        markerColor: Theme.textSecondary
+    }
+
+    FrequencyPlot {
+        id: plot
+        anchors.fill: parent
+        type: view.type
+        axis: view.axis
+        valueAxis: valueAxis
+        pointsPerOctave: view.pointsPerOctave
+        coherenceMode: view.coherenceMode
+        rtaSpl: view.rtaSpl
+    }
+
+    Crosshair {
+        axis: view.axis
+    }
+
+    PlotPointer {
+        anchors.fill: parent
+        frequencyAxis: view.axis
+        yAxis: valueAxis
+    }
+}

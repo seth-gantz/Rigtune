@@ -114,7 +114,7 @@ Not a tangle, but the ports have to handle it:
   * each Measurement computes on its own timer thread every 80 ms;
   * charts read under each source's `Data` mutex on the render thread.
 
-  The port changes none of this. Phase 2 measures lock hold times on the render thread before considering double buffering.
+  The port changes none of this. Phase 2 measured the render thread's lock hold times with four FFT-16384 measurements (PLAN.md §2.4): 99th percentile 0.3 ms in every run, maximum under 1 ms unless the CPU is oversubscribed. No double buffering for now; the full app re-measures in Phase 3.
 
 ## 4. Engine API sketch
 
@@ -159,23 +159,34 @@ The app keeps `Shared::Source` handles for chart drawing, and talks to sources t
 
 ## 5. Charts on the Qt Quick scene graph
 
-The charts are drawn by `QQuickItem::updatePaintNode()`, which runs on the render thread while the GUI thread is blocked. That is the same synchronisation point the OSM renderers use today.
+The charts are drawn by `QQuickItem::updatePaintNode()`, which runs on the render thread while the GUI thread is blocked. That is the same synchronisation point the OSM renderers use today. They live in `app/charts/` (QML module `App.Charts`); the QML around them (frames, labels, crosshair, pointer handling) is in `app/ui/charts/` (`App.Ui`).
 
-| Element | Scene-graph node | Notes |
+| Item | Draws | Nodes |
 |---|---|---|
-| Trace line (magnitude, phase, coherence, RTA line, impulse, step, group delay, level history) | `QSGGeometryNode`, one per trace | 1 px lines use `DrawLineStrip`. Thicker lines (1.5–3 px, needed at arm's length and on HiDPI) are built as a **triangle strip** on the CPU, because line widths above 1 px are not supported on Metal, Direct3D or Vulkan. Material: `QSGFlatColorMaterial`, or `QSGVertexColorMaterial` when coherence modulates alpha. |
-| RTA bars | `QSGGeometryNode`, triangles | One quad per band. |
-| Phase wrap | split the strip at wraps | No vertical lines across ±180°. |
-| Spectrogram | `QSGSimpleTextureNode` + `QSGTexture` from a `QImage` ring buffer | One column per update; texture upload of the changed column region. The colour map is applied on the CPU (min/mid/max dB as in OSM). |
-| Grid, axes, labels | `QSGGeometryNode` for lines; labels as Qt Quick `Text` items in QML | No `QQuickPaintedItem` for anything that updates live. |
-| Crosshair, hover readout, EQ handles (v1.1) | Qt Quick items in QML, positioned from view-model coordinates | |
+| `FrequencyPlot` (`FrequencyPlotItem`) | magnitude, phase, coherence, group delay, RTA line or bars, for all its traces | one `QSGGeometryNode` per trace (`TraceNode`): a triangle strip, or triangles for RTA bars |
+| `TimePlot` (`TimePlotItem`) | impulse, step response, level over time | as above |
+| `Spectrogram` (`SpectrogramItem`) and `ColorBar` | one trace's level history; the inferno scale | two `QSGSimpleTextureNode`s on one `RowTexture` (a `QSGTexture` that uploads only the rows that changed, through `QRhi`), newest row at the top |
+| `Grid` (`GridItem`) | grid lines and the dashed coherence-threshold marker | one `TraceNode`, 1 px quads snapped to device pixels |
+| `ValuesTableModel` | the values table (DESIGN.md §17.4) | none: a table model for a QML `TableView` |
+| `FrequencyAxis`, `ValueAxis` | the shared log frequency axis (range, zoom, pan, crosshair) and linear axes | none: `QObject`s the plots and QML share |
+| `ChartTrace` | one trace as the plots see it: style, and the engine source it reads | none |
+
+The data path, per frame and per trace:
+
+1. A source's `readyRead` (from its own thread) reaches its `ChartTrace` through a queued connection and bumps the trace's revision on the GUI thread; the plots connected to it call `update()`.
+2. In `updatePaintNode`, a plot reads a trace's source only when the revision or the plot's data settings changed: it locks the source, reduces it (`Analysis::bandLevels()` for the frequency plots, T19; `Analysis::impulseCurve()`/`stepCurve()` in `engine/analysis/timecurves` for the time plots; `Analysis::currentLevel()` for a level sample), unlocks, and keeps the result in the trace's node. `ChartStats` times each lock hold for `--benchmark`.
+3. It rebuilds the trace's vertices when that data or the view changed (axes, size): `chartgeometry.h` maps values to pixels, draws OSM's spline through the bands (DESIGN.md D30) and the coherence fade, splits phase at its wraps, and builds the strip with mitred or bevelled joins (D35) and per-pixel-column decimation (D36). Colours are premultiplied per vertex (`QSGVertexColorMaterial`), so one material serves the fade.
+4. The selected trace's node is drawn last (on top).
 
 Rules:
 
-* Each chart item gets a list of trace handles and a draw style (colour, visible, width) from the `TracesViewModel`.
-* In `updatePaintNode` it locks each source's `Data`, copies only the plotted points (after banding with `engine/analysis/bands`), and unlocks.
-* No allocation per frame after the first: vertex buffers are reused and grow only.
-* All plots in a stack share one `FrequencyAxis` object (log scale, range, zoom state), so zoom and the crosshair stay in sync.
+* The items take `ChartTrace` objects from the view models; QML never sees a source (§1 rule 2).
+* No allocation per frame once the buffers have grown: bands, points and vertices keep their capacity, and a node's vertex buffer only grows, its unused end repeating the last vertex (degenerate triangles). `tst_chartgeometry` checks this with a counting allocator.
+* A node's geometry never has zero vertices: Qt Quick's renderer (6.12) left out a node that had none when it was first rendered, and did not draw it once vertices came (`TraceNode::MINIMUM_CAPACITY`; found by `tst_chartrender`).
+* All frequency plots in a stack share one `FrequencyAxis`, so zoom and the crosshair stay in sync.
+* Lines of every width are triangle strips: line widths above 1 px do not exist on Metal, Direct3D or Vulkan. Edges are smoothed by 4× MSAA on the window (D31).
+* The charts need a GPU backend of Qt Quick; the software backend draws no geometry nodes (DESIGN.md D40).
+* `RowTexture` uses `QRhi` directly (`<rhi/qrhi.h>`, Qt's semi-public RHI API), so `app_charts` links `Qt6::GuiPrivate`. It ties the build to the Qt minor version, which the pinned Qt 6.12 already does.
 
 ## 6. Session files
 
@@ -239,9 +250,13 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 * **Targets:**
   * `engine`: the engine as a whole. It is the static libraries `engine_core` (everything but the audio client) and `engine_audio` (`audio::Client` and the platform backends), linked as one group because they call each other. The offline runner links `engine_core` with its own fake client;
   * `app`: the executable, with `qt_add_qml_module` for `app/ui` and QML ahead-of-time compilation (`qmlcachegen`) for the startup target;
+  * `app_charts` (QML module `App.Charts`, `app/charts/`) and `app_ui` (`App.Ui`, `app/ui/`): static libraries with their QML plugins (Phase 2). `qt_standard_project_setup(REQUIRES 6.12)` sets the QML policies;
   * `offline-runner`: a CLI that feeds WAV files through a Measurement (Phase 1);
+  * `chart-gallery` (`tools/chart-gallery/`, QML module `App.Gallery` in `app/ui/gallery/`): every plot with synthetic data, a live stress page, `--screenshot` and `--benchmark` (Phase 2, PLAN §2.2). Not shipped;
   * one test executable per area, as today, run by `ctest`.
 * **Options:**
+  * `APP_BUILD_UI` (on by default): the app's QML modules, their tests and the gallery. Off, only the engine, its tests and the offline runner build, without Qt Quick;
+  * `APP_BUILD_TOOLS` (on by default): the offline runner, and the gallery when `APP_BUILD_UI` is on;
   * `APP_ENABLE_ASIO` (Windows; on by default; compiles the SDK files in `third_party/asiosdk/`);
   * `APP_SANITIZE=address;undefined | thread`.
 * **No new compiler warnings.** CI builds with `-Wall -Wextra` (GCC/Clang) and `/W4` (MSVC). `cmake/warnings-baseline.txt` records, per compiler and file, how many warnings the inherited code has (for example `windowfunction.cpp:94`, `sinburst.cpp:52`, `metafilter.cpp` maybe-uninitialized, `fouriertransform.h:135`). `cmake/check_warnings.py` reads a full build log and fails if a file has more warnings than its line allows; a file that is not listed allows none, so new files in `engine/` are held to zero although they share a target with inherited code.
@@ -257,6 +272,8 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 | Windows | ASIO (`asioplugin.cpp`, already in OSM, built only when `../asiosdk` exists) | Enabled with Steinberg's ASIO SDK **2.3.5**, used under its GPLv3 option. Downloaded with your approval on 2026-12-20 from `https://www.steinberg.net/asiosdk` (→ `download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.5_2026-12-10.zip`, SHA-256 `ef5c3d2d6ce0ee83adfd90dad9fc1c77a7e0e82e46218312ff610919503d8da6`). The files the build needs are committed unchanged in `third_party/asiosdk/` (PLAN.md open question 6). See "ASIO SDK" below. |
 | Linux | ALSA (`alsa.cpp`) | Kept. PipeWire and JACK are v1.1. PipeWire's ALSA compatibility layer works meanwhile. |
 | all | Simulated interface (`engine/audio/plugins/simulated.*`, new) | For tests, the chart gallery and `--benchmark` only: they add it with `Client::addPlugin()`, and the app never does, so it never appears in its device list (PLAN §2.2). Inputs only: a pink-noise reference and four "mics", each the reference through a known delay, filter and gain plus independent pink noise, deterministic for a seed on every platform. Each opened stream writes 256-frame blocks from its own thread, paced by the clock; it catches up after a delay of up to 500 ms and counts longer stalls (`stalls()`), so the tests and `--benchmark` can tell whether the input was real time (`tests/tst_simulated`). |
+
+**Shutdown.** Every backend deletes a closed stream with `deleteLater()`, which only the event loop carries out. `QCoreApplication::exec()` still deletes those after `aboutToQuit`, so the app stops its measurements in `aboutToQuit`; a stream closed once `exec()` has returned is never deleted (found by LeakSanitizer in the chart gallery, which does the same).
 
 ### ASIO SDK
 
@@ -305,3 +322,4 @@ What the SDK 2.3.5 package says, read on 2026-12-20:
 | `src/generator/mnoise.*`, `audio/m-noise_eula_b.pdf` | Meyer Sound M-Noise™ EULA. Compiled in OSM, but not offered in its generator list. | Leave out of the build. |
 | ASIO SDK 2.3.5 (Windows builds) | Used under its GPLv3 option; `host/` files under Steinberg's BSD-style licence | Attribution and logo as in "ASIO SDK" above. |
 | `docs/` (Jekyll site for opensoundmeter.com, with `CNAME`) | OSM website | Not part of the app. PLAN.md asks whether to move or remove it. |
+| `app/charts/inferno.h` (Phase 2) | CC0-1.0 | The 256 entries of matplotlib's "inferno" colour map by Nathaniel J. Smith and Stefan van der Walt, generated from `colormaps.py` of github.com/BIDS/colormap (commit `bc549477db0c12b54a5928087552ad2cf274980f`); the header says so. |

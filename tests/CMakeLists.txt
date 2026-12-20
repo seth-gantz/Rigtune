@@ -44,6 +44,35 @@ app_add_test(tst_timecurves)
 app_add_test(tst_levels)
 app_add_test(tst_context)
 
+# The charts (app/charts): their geometry, with no window, and a smoke test
+# that draws them in one. The smoke test needs a GPU backend: Qt Quick's
+# software backend (all that QT_QPA_PLATFORM=offscreen offers) draws no
+# geometry nodes, and the test skips there unless APP_REQUIRE_RHI is set.
+# On Linux it runs under xvfb-run when that is installed.
+if(APP_BUILD_UI)
+    app_add_test(tst_chartgeometry)
+    target_link_libraries(tst_chartgeometry PRIVATE app_charts)
+
+    add_executable(tst_chartrender tst_chartrender/tst_chartrender.cpp)
+    target_link_libraries(tst_chartrender PRIVATE test_common app_charts)
+    app_warnings(tst_chartrender)
+    find_program(XVFB_RUN xvfb-run)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND XVFB_RUN)
+        add_test(NAME tst_chartrender
+            COMMAND ${XVFB_RUN} -a -s "-screen 0 1280x1024x24" $<TARGET_FILE:tst_chartrender>)
+    else()
+        add_test(NAME tst_chartrender COMMAND tst_chartrender)
+    endif()
+    # No D-Bus: the test needs none, and libdbus, which Qt's xcb platform
+    # opens on Linux, leaks a buffer that LeakSanitizer reports. And the
+    # platform's own window system, even where QT_QPA_PLATFORM=offscreen is
+    # set for the other tests (CI sets it for the whole job).
+    set_tests_properties(tst_chartrender PROPERTIES
+        ENVIRONMENT "DBUS_SESSION_BUS_ADDRESS=disabled:"
+        ENVIRONMENT_MODIFICATION "QT_QPA_PLATFORM=unset:"
+        TIMEOUT 120)
+endif()
+
 # The remote protocol's properties against a committed list (ARCHITECTURE T15).
 app_add_test(tst_remoteapi)
 target_compile_definitions(tst_remoteapi PRIVATE

@@ -31,7 +31,7 @@ If code and docs disagree, fix one of them in the same commit. If a design choic
 8. **Licence: GPL-3.0-or-later.**
    * Files moved from `src/` keep their copyright headers. Move them with `git mv` in their own commit, before editing them.
    * New files get an SPDX header.
-9. **No new compiler warnings.** The baseline is `cmake/warnings-baseline.txt` once Phase 1 creates it.
+9. **No new compiler warnings.** `cmake/warnings-baseline.txt` lists the inherited ones per file; a file not listed allows none. Check a full build log with `cmake/check_warnings.py --compiler gcc <log>`, and lower a line when you fix one.
 10. **`third_party/` holds unchanged third-party files** (for now the ASIO SDK subset). Never edit them; each folder's README says where they came from, their licence and how to update them.
 11. **OSM 1.5.x `.osm` files must open.** Item types v1 cannot edit are shown and preserved on save.
 12. **Stop after each phase** and report for review.

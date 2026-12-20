@@ -28,7 +28,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Network Qml)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core Gui Network)
 if(APP_BUILD_TESTS)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
 endif()

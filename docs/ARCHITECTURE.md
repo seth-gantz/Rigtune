@@ -245,7 +245,8 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
   * `APP_ENABLE_ASIO` (Windows; on by default; compiles the SDK files in `third_party/asiosdk/`);
   * `APP_WARNINGS_AS_ERRORS` (on in CI);
   * `APP_SANITIZE=address;undefined | thread`.
-* **No new compiler warnings.** CI builds with `-Wall -Wextra` (GCC/Clang) and `/W4` (MSVC). Phase 1 records the existing warnings from the inherited code (for example `windowfunction.cpp:94`, `sinburst.cpp:52`, `metafilter.cpp` maybe-uninitialized, `fouriertransform.h:135`) in a baseline. CI fails on any warning that is not in the baseline.
+* **No new compiler warnings.** CI builds with `-Wall -Wextra` (GCC/Clang) and `/W4` (MSVC). `cmake/warnings-baseline.txt` records, per compiler and file, how many warnings the inherited code has (for example `windowfunction.cpp:94`, `sinburst.cpp:52`, `metafilter.cpp` maybe-uninitialized, `fouriertransform.h:135`). `cmake/check_warnings.py` reads a full build log and fails if a file has more warnings than its line allows; a file that is not listed allows none, so new files in `engine/` are held to zero although they share a target with inherited code.
+* **Engine dependencies.** `engine/CMakeLists.txt` stops the configure step if `engine_core` or `engine_audio` links a Qt module other than Core, Gui and Network, and `cmake/check_engine_sources.sh` (run in CI) fails on a Qt Quick, QML or Widgets include or a QML registration under `engine/`.
 * **Packaging** (dmg, Inno Setup, portable zip, AppImage) runs only in CI release jobs, never in a normal build (PLAN Phase 5). OSM's post-link AppImage step goes away.
 
 ## 8. Audio backends

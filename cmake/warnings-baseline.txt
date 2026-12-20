@@ -1,0 +1,23 @@
+# Warnings of the inherited code, per file and compiler (docs/PLAN.md §1.4).
+#
+# Each line: the number of distinct warnings (line, column, flag, text) the
+# file may have in a full build with -Wall -Wextra (GCC, Clang) or /W4
+# (MSVC). A file that is not listed may have none: new code builds without
+# warnings. cmake/check_warnings.py checks a build log against this file;
+# CI runs it on every platform.
+#
+# Fixing an inherited warning lowers its line in the same commit. A fix that
+# touches measurement math needs a test and approval, like any math change.
+# [gcc] is GCC 13 on Linux. [clang] (Apple clang, macOS) and [msvc] (/W4,
+# Windows) are added from their first CI run, which prints them.
+
+
+[gcc]
+1 engine/generator/sinburst.cpp
+1 engine/math/fouriertransform.h
+1 engine/math/windowfunction.cpp
+2 engine/meta/metafilter.cpp
+1 engine/remote/generatorremote.cpp
+1 engine/source/measurement.cpp
+10 engine/source/sourcewindowing.cpp
+1 engine/source/targettrace.cpp

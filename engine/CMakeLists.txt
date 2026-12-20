@@ -168,3 +168,17 @@ endif()
 add_library(engine INTERFACE)
 add_library(engine::engine ALIAS engine)
 target_link_libraries(engine INTERFACE "$<LINK_GROUP:RESCAN,engine_core,engine_audio>")
+
+# --- dependency check (docs/ARCHITECTURE.md §1, PLAN.md §1.3 step 8) ---------
+# The engine uses Qt Core, Gui (QColor) and Network only: no Qt Quick, QML or
+# Widgets. Configuring fails if an engine target links another Qt module;
+# cmake/check_engine_sources.sh checks the sources in CI.
+foreach(_engine_target engine_core engine_audio)
+    get_target_property(_engine_libs ${_engine_target} LINK_LIBRARIES)
+    foreach(_engine_lib IN LISTS _engine_libs)
+        if(_engine_lib MATCHES "^Qt[0-9]*::" AND NOT _engine_lib MATCHES "^Qt[0-9]*::(Core|Gui|Network)$")
+            message(FATAL_ERROR "${_engine_target} links ${_engine_lib}: the engine may use only "
+                                "Qt Core, Gui and Network (docs/ARCHITECTURE.md §1)")
+        endif()
+    endforeach()
+endforeach()

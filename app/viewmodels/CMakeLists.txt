@@ -22,6 +22,7 @@ qt_add_qml_module(app_viewmodels
         sessionviewmodel.cpp sessionviewmodel.h
         setupthresholds.cpp setupthresholds.h
         setupviewmodel.cpp setupviewmodel.h
+        splviewmodel.cpp splviewmodel.h
         statusviewmodel.cpp statusviewmodel.h
         traceviewmodel.cpp traceviewmodel.h
         tracesviewmodel.cpp tracesviewmodel.h

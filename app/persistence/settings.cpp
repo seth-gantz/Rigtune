@@ -167,6 +167,16 @@ void Settings::setLayout(int layout)
     setValue("view/layout", layout);
 }
 
+QString Settings::splTiles() const
+{
+    return value("view/splTiles").toString();
+}
+
+void Settings::setSplTiles(const QString &json)
+{
+    setValue("view/splTiles", json);
+}
+
 int Settings::smoothing() const
 {
     return value("view/smoothing", 3).toInt();

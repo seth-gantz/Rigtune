@@ -28,6 +28,7 @@ qt_add_qml_module(app_ui
         controls/IconButton.qml
         controls/LevelMeter.qml
         dialogs/AboutDialog.qml
+        dialogs/CalibrateSplDialog.qml
         dialogs/CommandPalette.qml
         dialogs/Dialogs.qml
         dialogs/PreferencesDialog.qml
@@ -59,6 +60,8 @@ qt_add_qml_module(app_ui
         workspace/SignalGroup.qml
         workspace/SignalSettings.qml
         workspace/SnapshotInspector.qml
+        workspace/SplPanel.qml
+        workspace/SplTile.qml
         workspace/StatusBar.qml
         workspace/Toolbar.qml
         workspace/TraceRow.qml

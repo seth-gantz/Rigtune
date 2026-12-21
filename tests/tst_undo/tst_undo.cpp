@@ -293,9 +293,9 @@ void TestUndo::everyCommandUndoesAndRedoes_data()
     QTest::newRow("gain") << Command([live](AppViewModel &app) {
         live(app)->setGain(-6);
     }) << "Change gain";
-    QTest::newRow("level offset") << Command([live](AppViewModel &app) {
+    QTest::newRow("reference gain") << Command([live](AppViewModel &app) {
         live(app)->setOffset(94);
-    }) << "Change level offset";
+    }) << "Change reference gain";
     QTest::newRow("input filter") << Command([live](AppViewModel &app) {
         live(app)->setInputFilter(Meta::Measurement::A);
     }) << "Change input filter";

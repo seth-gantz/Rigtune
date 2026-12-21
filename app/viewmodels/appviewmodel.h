@@ -17,6 +17,7 @@
 #include "layoutviewmodel.h"
 #include "sessionviewmodel.h"
 #include "setupviewmodel.h"
+#include "splviewmodel.h"
 #include "statusviewmodel.h"
 #include "tracesviewmodel.h"
 #include "undoviewmodel.h"
@@ -47,6 +48,7 @@ class AppViewModel : public QObject
     Q_PROPERTY(LayoutViewModel *layout READ layout CONSTANT)
     Q_PROPERTY(SessionViewModel *session READ session CONSTANT)
     Q_PROPERTY(SetupViewModel *setup READ setup CONSTANT)
+    Q_PROPERTY(SplViewModel *spl READ spl CONSTANT)
     Q_PROPERTY(StatusViewModel *status READ status CONSTANT)
     Q_PROPERTY(TracesViewModel *traces READ traces CONSTANT)
     Q_PROPERTY(UndoViewModel *undo READ undo CONSTANT)
@@ -76,6 +78,7 @@ public:
     BannerViewModel *banners() const;
     CommandRegistry *commands() const;
     CompareViewModel *compare() const;
+    SplViewModel *spl() const;
     DeviceListViewModel *inputs() const;
     DeviceListViewModel *outputs() const;
     GeneratorViewModel *generator() const;
@@ -122,6 +125,7 @@ private:
     void connectRefresh();
     void showEngineMessage(const QString &title, const QString &text);
     void showNotConnected(const QString &name);   // §3's banner
+    void updateSplBanner();                        // §5.9: SPL not calibrated
 
     std::unique_ptr<engine::Context> m_context;
     std::unique_ptr<Settings> m_settings;
@@ -138,6 +142,8 @@ private:
     TracesViewModel *m_traces;
     UndoViewModel *m_undo;
     CompareViewModel *m_compare;
+    SplViewModel *m_spl;
+    bool m_splBannerWanted = false;
     StatusViewModel *m_status;
     SetupViewModel *m_setup;
     SessionViewModel *m_session;

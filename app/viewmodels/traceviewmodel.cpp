@@ -514,7 +514,7 @@ void MeasurementSettingsViewModel::setOffset(double dB)
     if (!m_measurement || static_cast<float>(dB) == m_measurement->offset()) {
         return;
     }
-    edit(tr("Change level offset"), QStringLiteral("offset"), [&]() {
+    edit(tr("Change reference gain"), QStringLiteral("offset"), [&]() {
         m_measurement->setOffset(static_cast<float>(dB));
     });
     emit m_traces.edited();

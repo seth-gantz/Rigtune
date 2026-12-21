@@ -256,6 +256,7 @@ ApplicationWindow {
             case "help.shortcuts": dialogs.openSheet(); break
             case "help.about": dialogs.openAbout(); break
             case "edit.preferences": dialogs.openPreferences(); break
+            case "measure.calibrate": dialogs.openCalibrateSpl(); break
             case "edit.delete": dialogs.confirmDelete(window.app.traces.selectedRows()); break
             case "edit.rename": window.rename(); break
             case "file.new": dialogs.whenSaved(() => window.app.session.newSession()); break

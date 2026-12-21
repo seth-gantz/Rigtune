@@ -69,8 +69,8 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | Estimated delay display and "apply estimated delay" | properties, Ctrl+9 | v1 | Setup assistant step d; "Find delay" button in the inspector; status bar shows the measured delay. |
 | Polarity inversion | Measurement properties | v1 | Advanced. |
 | Gain (dB) | Measurement properties | v1 | Advanced. |
-| Level offset (dBFS to SPL) | Measurement properties | v1 | Part of SPL calibration. |
-| Auto gain for a 94 dB calibrator | Measurement properties ▸ "94 dB" | v1 | "Calibrate SPL…" dialog: play a 94 dB (or 114 dB) calibrator into the mic, press Calibrate. |
+| Offset (gain of the reference input; OSM's "reference offset") | Measurement properties | v1 | Inspector ▸ Advanced ▸ "Reference gain". Not part of SPL calibration, which sets Gain (DESIGN.md D68). |
+| Auto gain for a 94 dB calibrator | Measurement properties ▸ "94 dB" | v1 | "Calibrate SPL…" dialog: play a 94 dB (or 114 dB) calibrator into the mic, press Calibrate. It sets the measurement's gain with OSM's `applyAutoGain()` (DESIGN.md §16.2, D68). |
 | Microphone calibration file (load, enable) | Measurement properties | v1 | Setup assistant step b (optional) and inspector. |
 | Input filter on the measurement input (Z, A, C, notch, BPF 100, LPF 200) | Measurement properties | v1 | Advanced. |
 | Active on/off checkbox per measurement | trace row | v1 | Pause/resume per measurement (row menu); the global Start/Stop covers the common case. |

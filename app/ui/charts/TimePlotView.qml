@@ -14,6 +14,8 @@ PlotFrame {
     property alias timeAxis: timeAxisItem
     property alias valueAxis: valueAxisItem
     property bool impulseLog: false
+    // Level over time: dB SPL once calibrated, else dBFS (D68)
+    property bool levelSpl: true
     // [min, max] in place of the type's default time range; Reset view
     // returns to it (Setup step ④)
     property var timeRange: []
@@ -22,7 +24,11 @@ PlotFrame {
     yAxis: valueAxisItem
     xUnit: timeAxisItem.unit
 
+    // a caller's title replaces the type's
+    property string customTitle: ""
     title: {
+        if (customTitle.length > 0)
+            return customTitle
         switch (type) {
         case TimePlot.Impulse: return qsTr("Impulse response")
         case TimePlot.Step: return qsTr("Step response")
@@ -39,14 +45,17 @@ PlotFrame {
             return impulseLog ? [-100, 900, -2000, 20000, "ms", -100, 0, -140, 40, "dB"]
                               : [-5, 5, -500, 500, "ms", -1, 1, -2, 2, ""]
         case TimePlot.Step: return [-5, 5, -500, 500, "ms", -1, 1, -2, 2, ""]
-        case TimePlot.Level: return [-60, 0, -600, 0, "s", 62, 140, 20, 140, "dB"]
+        case TimePlot.Level:
+            return levelSpl ? [-60, 0, -600, 0, "s", 62, 140, 20, 140, "dB SPL"]
+                            : [-60, 0, -600, 0, "s", -78, 0, -120, 0, "dBFS"]
         }
         return [0, 1, 0, 1, "", 0, 1, 0, 1, ""]
     }
-    onRangeChanged: {
+    // once the axes' bindings have the new range
+    onRangeChanged: Qt.callLater(() => {
         timeAxisItem.reset()
         valueAxisItem.reset()
-    }
+    })
 
     ValueAxis {
         id: timeAxisItem
@@ -84,6 +93,7 @@ PlotFrame {
         timeAxis: timeAxisItem
         valueAxis: valueAxisItem
         impulseLog: view.impulseLog
+        levelSpl: view.levelSpl
     }
 
     PlotPointer {

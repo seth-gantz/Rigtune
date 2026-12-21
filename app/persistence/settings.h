@@ -64,6 +64,9 @@ public:
     int smoothing() const;                // LayoutViewModel's index, default 1/12 octave
     void setSmoothing(int index);
 
+    QString splTiles() const;             // the SPL panel's tiles as JSON (§7); empty: the defaults
+    void setSplTiles(const QString &json);
+
     QStringList recentCommands() const;   // command palette, newest first
     void setRecentCommands(const QStringList &ids);
 

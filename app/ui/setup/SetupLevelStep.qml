@@ -180,11 +180,11 @@ FocusScope {
         }
 
         Button {
+            objectName: "setupCalibrate"
             visible: !step.tune
             text: qsTr("Calibrate SPL…")
-            enabled: step.app.commands.isEnabled("measure.calibrate")
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Comes in a later version.")
+            enabled: step.app.spl.hasSource
+            onClicked: step.app.commands.trigger("measure.calibrate")
         }
 
         Item {

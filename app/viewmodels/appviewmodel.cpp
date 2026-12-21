@@ -46,6 +46,7 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     m_undo = new UndoViewModel(this);
     m_traces->setUndo(m_undo);
     m_compare = new CompareViewModel(*m_traces, this);
+    m_spl = new SplViewModel(*m_traces, *m_settings, this);
     m_status = new StatusViewModel(m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs, this);
     m_setup = new SetupViewModel(m_context->audio(), m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs,
                                  *m_outputs, *m_layout, *m_appearance, *m_settings, *m_presets, this);
@@ -65,9 +66,13 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
         m_banners->show(QStringLiteral("traces"), text);
     });
     connect(m_session, &SessionViewModel::interfaceMissing, this, &AppViewModel::showNotConnected);
+    connect(m_spl, &SplViewModel::sourceChanged, this, &AppViewModel::updateSplBanner);
+    connect(m_spl, &SplViewModel::calibratedChanged, this, &AppViewModel::updateSplBanner);
+    connect(m_layout, &LayoutViewModel::layoutChanged, this, &AppViewModel::updateSplBanner);
 
     registerCommands();
     connectRefresh();
+    updateSplBanner();
 }
 
 AppViewModel::~AppViewModel()
@@ -77,7 +82,7 @@ AppViewModel::~AppViewModel()
     // which, as members, would go before ~QObject deletes its children:
     // delete them first, newest first.
     // The history first: its steps may hold deleted traces.
-    const QList<QObject *> owned{m_undo,      m_compare, m_session, m_setup,    m_status,  m_traces,
+    const QList<QObject *> owned{m_undo,      m_compare, m_spl,     m_session, m_setup,    m_status,  m_traces,
                                  m_layout,    m_generator, m_outputs, m_inputs, m_commands, m_banners,
                                  m_appearance};
     qDeleteAll(owned);
@@ -161,6 +166,11 @@ UndoViewModel *AppViewModel::undo() const
 CompareViewModel *AppViewModel::compare() const
 {
     return m_compare;
+}
+
+SplViewModel *AppViewModel::spl() const
+{
+    return m_spl;
 }
 
 QString AppViewModel::appName() const
@@ -267,6 +277,7 @@ void AppViewModel::resetAverages()
 {
     m_traces->resetAverages();
     m_status->resetClip();
+    m_spl->reset();   // §7: R clears Leq and peak holds too
 }
 
 void AppViewModel::startStop()
@@ -546,7 +557,15 @@ void AppViewModel::registerCommands()
         Command leave{"compare.done", tr("Leave Compare"), {}, tracesGroup, {}, {}};
         leave.sheetKeys = {"Esc"};
         m_commands->add(leave);
-        m_commands->add(notYet({"measure.calibrate", tr("Calibrate SPL…"), measure, {}, {}, ui("measure.calibrate")}));
+        Command calibrate{"measure.calibrate", tr("Calibrate SPL…"), measure, {}, {}, ui("measure.calibrate")};
+        calibrate.enabled = [this]() {
+            return m_spl->hasSource();
+        };
+        calibrate.reason = []() {
+            return tr("Add a measurement first.");
+        };
+        calibrate.keywords = tr("calibrator 94 dB 114 dB level SPL");
+        m_commands->add(calibrate);
         m_commands->add({"measure.setup", tr("Setup assistant…"), measure, {}, {}, [this]() {
                              m_setup->start(false);
                          }});
@@ -750,6 +769,26 @@ void AppViewModel::showNotConnected(const QString &name)
                     });
 }
 
+// Shown while an SPL panel is on screen for a measurement that is not
+// calibrated; once dismissed, not again until that changes.
+void AppViewModel::updateSplBanner()
+{
+    const bool wanted = m_layout->plotTypes().contains(LayoutViewModel::SplPanel) && m_spl->hasSource()
+                        && !m_spl->calibrated();
+    if (wanted == m_splBannerWanted) {
+        return;
+    }
+    m_splBannerWanted = wanted;
+    if (wanted) {
+        m_banners->show(QStringLiteral("spl"), tr("Levels are in dBFS because this measurement isn't calibrated."),
+                        BannerViewModel::Info, {tr("Calibrate SPL…")}, [this](int) {
+                            emit uiAction(QStringLiteral("measure.calibrate"));
+                        });
+    } else {
+        m_banners->hide(QStringLiteral("spl"));
+    }
+}
+
 void AppViewModel::connectRefresh()
 {
     auto refresh = [this]() {
@@ -767,4 +806,5 @@ void AppViewModel::connectRefresh()
     connect(m_inputs, &DeviceListViewModel::countChanged, this, refresh);
     connect(m_undo, &UndoViewModel::changed, this, refresh);
     connect(m_compare, &CompareViewModel::changed, this, refresh);
+    connect(m_spl, &SplViewModel::sourceChanged, this, refresh);
 }

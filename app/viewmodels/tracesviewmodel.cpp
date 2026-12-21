@@ -447,6 +447,11 @@ QList<Charts::ChartTrace *> TracesViewModel::transferTraces() const
     return list;
 }
 
+Charts::ChartTrace *TracesViewModel::chartTrace(int row) const
+{
+    return valid(row) ? m_traces.at(row).chart.data() : nullptr;
+}
+
 Charts::ChartTrace *TracesViewModel::spectrogramTrace() const
 {
     if (valid(m_currentRow) && m_traces.at(m_currentRow).kind == Live) {

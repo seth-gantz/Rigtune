@@ -262,8 +262,8 @@ FFT size        [16384 ▾]                (1024 … 65536, Log time window)
 Averaging type  [Low-pass ▾] [0.25 Hz ▾] (Off · Low-pass 0.25/0.5/1 Hz · Average of last N [8 ▾])
 Delay           [ 593 ] samples          (= 12.35 ms)
 Polarity        [ ] Invert
-Gain            [  0.0 ] dB
-Level offset    [  0.0 ] dB              (set by Calibrate SPL…)
+Gain            [  0.0 ] dB              (set by Calibrate SPL…)
+Reference gain  [  0.0 ] dB              (scales the reference input; OSM's "Offset", D68)
 Input filter    [None ▾]                 (None, A-weighting, C-weighting, Notch, Band-pass 100 Hz, Low-pass 200 Hz)
 [Reset averages  R]
 ```
@@ -483,9 +483,9 @@ The SPL panel appears in the RTA + SPL layout and can be added to Custom.
 │  (RTA plot)                                                                        │
 ├ SPL — Main L ──────────────────────────────────────── [Calibrate SPL…] [Reset] [⋯] ┤
 │ ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐    │
-│ │ LAeq 10 min     │ │ LA Fast         │ │ LCpeak (max)    │ │ LCeq 10 min     │    │
+│ │ LAeq 10 min     │ │ LA Fast         │ │LCpeak Fast (max)│ │ LCeq 10 min     │    │
 │ │                 │ │                 │ │                 │ │                 │    │
-│ │   96.4 dB       │ │   98.1 dB       │ │  121.7 dB       │ │  104.2 dB       │    │
+│ │  96.4 dB SPL    │ │  98.1 dB SPL    │ │ 121.7 dB SPL    │ │ 104.2 dB SPL    │    │
 │ │ ! Over limit    │ │                 │ │                 │ │                 │    │
 │ └─────────────────┘ └─────────────────┘ └─────────────────┘ └─────────────────┘    │
 │ ┌ Level over time (LA Slow) ─────────────────────────────────────────────────────┐ │
@@ -500,13 +500,15 @@ The SPL panel appears in the RTA + SPL layout and can be added to Custom.
   * Numbers are 72 px at 100% scale, with tabular figures. The label above each number is 15 px.
   * The default tiles are LAeq 10 min, LA Fast, LCpeak (maximum since reset) and LCeq 10 min.
   * Clicking a tile opens a popover to change what it shows. The choices are exactly OSM's meter types: RMS level, Peak, Crest factor, THD+N, Leq (1, 5, 10, 15, 30, 60, 120 min), Gain, Delay and Time; weighting A, B, C or Z; and time Fast or Slow.
-  * "Maximum since reset" (peak hold) is available for RMS level, Peak, Crest factor, Leq and Gain (D25).
+  * "Maximum since reset" (peak hold) is available for RMS level, Peak, Crest factor, Leq and Gain (D25); its tile's name ends in "(max)".
+  * Numbers are written as OSM's meters wrote them: one decimal, the clock to the minute. THD+N reads in percent, with two decimals below 1 % (OSM's "‰" there was 100 times the value: U21, open question 21).
+  * The tiles, their count and their limits are a preference, kept between sessions (D68).
   * Fast and Slow are labelled "Fast (125 ms average)" and "Slow (1 s average)", because OSM's meters use rectangular averaging windows, not IEC 61672 exponential time weighting (ARCHITECTURE.md notes). The label must not imply a sound level meter class.
 * **Limit (optional, per tile).** When a level is above its limit, the tile shows an icon, the words "Over limit" and an amber border. This is OSM's "threshold".
-* **Source.** The panel follows the selected live measurement. Its header names it ("SPL — Main L"). Snapshots cannot be the source: they hold no level data.
-* **Uncalibrated.** Until the measurement has a level offset, the numbers read in dBFS ("−23.6 dBFS") and the banner from §5.9 shows. Nothing is labelled "dB SPL" until it is calibrated.
-* **Reset** clears Leq integration and peak holds (R does the same, together with averages).
-* **Level over time.** A strip under the tiles, showing one chosen metric (default LA Slow) over the last 10 minutes; the time span is selectable. This is OSM's "Level" chart. It has a pause button in its `[⋯]`.
+* **Source.** The panel follows the current trace when it is a live measurement, else the first live measurement (D68). Its header names it ("SPL — Main L"). Snapshots cannot be the source: they hold no level data. With no live measurement the tiles show "—" and the panel offers [New measurement].
+* **Uncalibrated.** Until the measurement is calibrated (its gain is not 0 dB, D68), the numbers read in dBFS ("−23.6 dBFS") and the banner from §5.9 shows: "Levels are in dBFS because this measurement isn't calibrated. [Calibrate SPL…]". Nothing is labelled "dB SPL" until it is calibrated.
+* **Reset** clears Leq integration and peak holds (R does the same, together with averages). A change of the measurement's gain, Calibrate SPL included, does it too (D68).
+* **Level over time.** A strip under the tiles, showing one chosen metric (LA, LC or LZ, Slow or Fast; default LA Slow) over the last 1, 5 or 10 minutes (default 10). This is OSM's "Level" chart. Its unit follows the tiles' (dB SPL or dBFS). The panel's `[⋯]` chooses the tile count, the metric and the span, and pauses the strip.
 
 ---
 
@@ -716,7 +718,7 @@ There are three kinds of preset (#139). Each is a JSON file in the app's data fo
 
 | Kind | Contains | Saved from | Loaded from |
 |---|---|---|---|
-| **I/O** | Driver, interface, sample rate, mic and reference inputs per measurement, test-signal outputs, mic calibration file path, level offset (SPL calibration), delay | Setup step ⑤; "Save I/O preset…" in the command palette | Setup step ①'s "Use a saved setup [▾]"; command palette; start-up (the preset marked "Use this preset when [APP NAME] starts") |
+| **I/O** | Driver, interface, sample rate, mic and reference inputs per measurement, test-signal outputs, mic calibration file path, gain (SPL calibration) and reference gain, delay | Setup step ⑤; "Save I/O preset…" in the command palette | Setup step ①'s "Use a saved setup [▾]"; command palette; start-up (the preset marked "Use this preset when [APP NAME] starts") |
 | **Layout** | Layout, plot list and heights, plot settings, axis ranges, smoothing, SPL tiles | View ▸ Save layout as preset… | The layout picker lists saved layouts below the five built-in ones |
 | **Analysis** | Resolution (FFT size), window, averaging type and value, smoothing, input filter | Inspector ▸ Analysis preset ▸ Save… | Inspector ▸ Analysis preset |
 
@@ -742,7 +744,7 @@ There are three kinds of preset (#139). Each is a JSON file in the app's data fo
   * EQ changes join this list in v1.1.
 * **Not undoable:** start/stop measuring, the test signal, view state (zoom, pan, crosshair), layout switching, panel sizes, theme. These are navigation, not edits (D14).
 * **Merging:** dragging a slider or typing in a field is one step, merged until the control loses focus or 1 s passes. The second runs from the last change, so a long drag stays one step; a step merged back to where it started is dropped (D65).
-* **Names:** the Edit menu shows the step name: "Undo Rename 'Main L'", "Redo Delete 2 traces". Steps: Rename 'X', Show/Hide 'X', Hide N traces, Show all traces, Change colour of 'X', Move 'X', Duplicate 'X', Delete 'X' / Delete N traces, Store snapshot of 'X' / Store N snapshots, Add 'X' (a new measurement or average), Find delay, Load calibration file, Use calibration / Stop using calibration, and Change ⟨setting⟩ for the Inspector's fields ("Change delay", "Change averaging").
+* **Names:** the Edit menu shows the step name: "Undo Rename 'Main L'", "Redo Delete 2 traces". Steps: Rename 'X', Show/Hide 'X', Hide N traces, Show all traces, Change colour of 'X', Move 'X', Duplicate 'X', Delete 'X' / Delete N traces, Store snapshot of 'X' / Store N snapshots, Add 'X' (a new measurement or average), Find delay, Load calibration file, Use calibration / Stop using calibration, Calibrate SPL of 'X', and Change ⟨setting⟩ for the Inspector's fields ("Change delay", "Change averaging").
 * **Lifetime:** history is cleared on New session and Open. It does not survive a restart.
 * **What a step keeps** (D65): only the values it changed, so undoing it leaves changes made outside the history alone; a deleted trace is kept as itself, not a copy, until history lets its step go. A Find delay that puts the old delay back (§5.7) takes its step with it. The Setup assistant's changes are not a step (D64).
 
@@ -803,8 +805,11 @@ Calibrate SPL — Main L (In 1)
  After calibrating:  0 dBFS = 120.3 dB SPL
 ```
 
-* Uses OSM's existing calibration (gain from a reference level). Calibrate is enabled once the reading has been steady within ±0.5 dB for 2 s.
-* Undoable.
+* Uses OSM's existing calibration: Calibrate sets the measurement's gain so that its LA Slow level reads the calibrator's level, with 0 dBFS = 140 dB SPL before gain (`applyAutoGain()`, OSM's "94 dB" button). The reading is LA Slow; the line under it gives 0 dBFS in dB SPL once calibrated.
+* Calibrate is enabled once the reading has been steady within ±0.5 dB (a spread of 1 dB) for 2 s. A reading below −150 dBFS (shown "—") is no signal and never steady.
+* Opening the dialog starts measuring if it is stopped (as Start does) and resumes the measurement if it is paused (D68).
+* One undo step, "Calibrate SPL of 'Main L'".
+* Measure ▸ Calibrate SPL…, the SPL panel's header, its banner, and Setup step ③ of "Measure level and spectrum only" open it.
 
 ### 16.3 Preferences
 
@@ -886,7 +891,7 @@ Target: WCAG 2.1 AA, applied to a desktop app.
 | Points per octave | Smoothing | §5.3 |
 | Average type LPF / FIFO | Averaging (Basic), Averaging type (Advanced) | §5.7 |
 | Estimated delay / apply | Find delay | |
-| Offset | Level offset | Set by Calibrate SPL |
+| Offset | Reference gain | Scales the reference input (OSM's tooltip: "reference offset"). Calibrate SPL sets Gain, not this (D68) |
 | Inverse | Flip magnitude | |
 | Ignore coherence | Ignore coherence | |
 | Numeric / Meters | SPL panel, tiles | §7 |
@@ -949,7 +954,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D47 | The status bar's meters read the input monitor on the first live measurement's device. Where a backend will not open that device twice, the measurements' own Z Slow peaks stand in, and the app latches CLIP itself | One input monitor per device |
 | D48 | Setup's mic row has one line the §6.3 table leaves out: loud enough (20 dB or more above the room) with the peak at −3 dBFS or above reads ! "The mic is very hot. Turn down its input gain a little." | Falling through to "Good" with the peak near clipping |
 | D49 | Step ⑤ is outside steps ③–④, so the test signal stops there (§6); Finish starts it again, with the usual fade-in, if it was playing as step ④ was left (§6.5's "keeps playing") | An exception to the signal rule for step ⑤ |
-| D50 | Until Phase 4, the commands it brings (Import, the Export items, Undo, Redo, Compare, Calibrate SPL, Save layout as preset, Wavelength calculator) are in the menus and the palette, disabled, with the reason "Comes in a later version." All of them work in v1; §20's no-placeholder rule is about v1.1 features. Phase 4 turns each on as it lands: Undo, Redo, Compare and Export ▸ Session as OSM 1.5 file so far | Menus that change shape between phases |
+| D50 | Until Phase 4, the commands it brings (Import, the Export items, Undo, Redo, Compare, Calibrate SPL, Save layout as preset, Wavelength calculator) are in the menus and the palette, disabled, with the reason "Comes in a later version." All of them work in v1; §20's no-placeholder rule is about v1.1 features. Phase 4 turns each on as it lands: Undo, Redo, Compare, Export ▸ Session as OSM 1.5 file and Calibrate SPL so far | Menus that change shape between phases |
 | D51 | The status bar's CPU figure is the process's share of the whole machine (100 % = every core busy) | Per-core percent, which passes 100 % on a multi-core machine |
 | D52 | The Traces panel's order lives in the view model and the session's `app` part; the engine's source list keeps the order items were added in. Phase 4's `.osm` export writes the panel's order | Reordering the engine's list on every move |
 | D53 | §16.4's question comes before New, Open and Open recent whenever the session has unsaved changes. Quit asks for a session with a file, and for an untitled one only when "Restore last session at start" is off: otherwise the untitled session reopens at the next start | Asking at every Quit of an untitled session that would come back anyway |
@@ -967,6 +972,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D65 | An undo step keeps only the values it changed (a trace's settings, colour slot, visibility, RTA only) and puts back only those; a deleted trace stays in its step as the same object, measuring stopped, until history drops the step, then it is destroyed. Merging runs from the last change | Restoring a trace's whole state (it would undo the Setup assistant's later changes too); deleting at once and recreating from JSON |
 | D66 | Compare (§8). Its difference plot shows magnitude only until open question 20 is answered: the engine's phase for Subtract is mirrored in about half the bins (U19), and fixing that changes the measurement math (CLAUDE.md rule 1). A kept "Difference N" trace, and Subtract or Diff traces from files, show the engine's phase as OSM does, U19 included. Of two live traces or two snapshots, the one made later is A. The difference plot takes a quarter of the stack, ±12 dB, and the readout gives it a magnitude-only row. While comparing, Esc first cancels a rename, unpins a pinned crosshair or closes a popover, then leaves Compare; it narrows a multiple selection only once Compare is over, since that selection is what Compare was made from | Showing the engine's phase difference now; hiding the phase of kept Difference traces too (OSM shows it); a window-wide Esc that took Esc from the rename field and the crosshair |
 | D67 | OSM 1.5 files (§15). The app takes a session's groups apart when it opens it: each member joins the list in its group's place, named with the group as a prefix, and the group's own keys are kept aside; saving in either format gathers the members still there back into their group, in their order, at the place of the first. A one-snapshot or equaliser file adds its trace to the session, as OSM does, as an undo step; a UUID the session already holds gets a new one. After an `.osm` session, Save asks for a file in the new format. Before anything is loaded, the app refuses values the engine would load without checking (fuzzing under UBSan and ASan found each): a number for an enum that the enum does not declare, a measurement delay beyond OSM's ±96 000 samples, a sample rate outside 1 Hz to 768 kHz, a Union count outside OSM's 2 to 10, a filter order outside OSM's 1 to 10, calibration rows of fewer than three values and impulse rows of fewer than two | Group folders in the Traces panel (v1.1, PARITY.md); dropping groups on save; replacing the session with the snapshot; loading such values and hoping |
+| D68 | SPL panel and Calibrate SPL (§7, §16.2). OSM's "Offset" scales the reference input (its tooltip says "reference offset"), and its SPL calibration, the "94 dB" button, sets the gain (`applyAutoGain()`); the Phase 0 docs had mapped "Offset" to a "Level offset" set by Calibrate SPL, which the Inspector now calls "Reference gain". A measurement counts as calibrated when its gain is not 0 dB: then RMS, Peak and Leq read in dB SPL (dBFS + 140 + gain, OSM's fixed offset), and before that in dBFS. The panel follows the current trace when it is a live measurement, else the first live one. A change of the measurement's gain starts Leq and the holds over, since what they held was measured at the old gain. The dialog starts measuring (Start) and resumes a paused measurement, as reading a level needs it running; a reading below −150 dBFS, which Format writes "−∞", is no signal, so a silent input (about −3000 dBFS) cannot be calibrated to a gain of thousands of dB. The tiles and their limits are a preference, not part of the session; a fifth to eighth tile starts as LA Slow, LZpeak Fast, Crest factor A Fast and Time. The level strip shows LA, LC or LZ, Slow or Fast, over 1, 5 or 10 minutes. THD+N reads in percent, two decimals below 1 %, until open question 21 is answered (U21) | Calibrating with the reference gain (it does not scale the level meters); calibrated as a separate flag in the session; tiles in the session file; OSM's "‰" text |
 
 ---
 

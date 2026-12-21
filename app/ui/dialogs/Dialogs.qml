@@ -7,8 +7,9 @@ import App.ViewModels
 import App.Ui
 
 // The window's dialogs (DESIGN.md §3, §11, §12, §15, §16): the command
-// palette, the shortcut sheet, About, Preferences, the file dialogs, the
-// unsaved-changes and delete questions, and the recovery prompt.
+// palette, the shortcut sheet, About, Preferences, Calibrate SPL, the file
+// dialogs, the unsaved-changes and delete questions, and the recovery
+// prompt.
 Item {
     id: host
 
@@ -16,6 +17,7 @@ Item {
 
     readonly property bool anyOpen: commandPalette.opened || sheet.opened || about.opened || preferences.opened
                                     || unsaved.opened || recovery.opened || confirm.opened || message.opened
+                                    || calibrateSpl.opened
 
     function openPalette() { commandPalette.open() }
     function openSheet() { sheet.open() }
@@ -24,6 +26,7 @@ Item {
     function openRecovery() { recovery.open() }
     function openFile() { openDialog.open() }
     function exportOsm() { exportOsmDialog.open() }
+    function openCalibrateSpl() { calibrateSpl.open() }
 
     // Saves under a new name, then runs `then` (may be null).
     function saveFile(then) {
@@ -86,6 +89,11 @@ Item {
 
     PreferencesDialog {
         id: preferences
+        app: host.app
+    }
+
+    CalibrateSplDialog {
+        id: calibrateSpl
         app: host.app
     }
 

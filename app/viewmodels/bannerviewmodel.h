@@ -43,7 +43,7 @@ public:
     void show(const QString &id, const QString &text, int kind = Info, const QStringList &actions = {},
               Action onAction = {});
     void hide(const QString &id);   // wherever it is in the stack
-    bool contains(const QString &id) const;
+    Q_INVOKABLE bool contains(const QString &id) const;
 
     Q_INVOKABLE void dismiss();              // the close button
     Q_INVOKABLE void trigger(int action);    // runs it, then dismisses

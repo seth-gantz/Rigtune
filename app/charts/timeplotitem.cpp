@@ -70,6 +70,16 @@ void TimePlotItem::setLevelSpl(bool value)
 
 #undef CHARTS_SETTER
 
+void TimePlotItem::setLevelPaused(bool value)
+{
+    if (m_levelPaused == value) {
+        return;
+    }
+    m_pausedAt = static_cast<float>(m_clock.nsecsElapsed() / 1e9);
+    m_levelPaused = value;
+    viewSettingChanged();
+}
+
 void TimePlotItem::dataSettingChanged()
 {
     invalidateData();
@@ -134,7 +144,7 @@ void TimePlotItem::readSource(TraceNode &node, const ChartTrace &trace, const Sh
         node.historyCount = 0;
     }
     // a sample per source update; other reads (a new trace list) add none
-    if (node.revision == trace.revision() && node.historyCount) {
+    if (m_levelPaused || (node.revision == trace.revision() && node.historyCount)) {
         return;
     }
     Analysis::LevelSelection selection;
@@ -179,7 +189,7 @@ void TimePlotItem::buildGeometry(TraceNode &node, const ChartTrace &trace)
 
     // the level history, oldest first, against seconds before now
     node.points.clear();
-    const auto now = static_cast<float>(m_clock.nsecsElapsed() / 1e9);
+    const auto now = m_levelPaused ? m_pausedAt : static_cast<float>(m_clock.nsecsElapsed() / 1e9);
     for (size_t k = node.historyCount; k-- > 0;) {
         const size_t i = (node.historyHead + HISTORY - k) % HISTORY;
         node.points.push_back({node.historyTime[i] - now, node.historyValue[i]});

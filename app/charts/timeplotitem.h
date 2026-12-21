@@ -31,6 +31,8 @@ class TimePlotItem : public PlotItem
     Q_PROPERTY(LevelTime levelTime READ levelTime WRITE setLevelTime NOTIFY settingsChanged)
     Q_PROPERTY(bool levelPeak READ levelPeak WRITE setLevelPeak NOTIFY settingsChanged)
     Q_PROPERTY(bool levelSpl READ levelSpl WRITE setLevelSpl NOTIFY settingsChanged)
+    // level: no new samples, and the history stays where it was (§7)
+    Q_PROPERTY(bool levelPaused READ levelPaused WRITE setLevelPaused NOTIFY settingsChanged)
 
 public:
     enum Type { Impulse, Step, Level };
@@ -96,6 +98,11 @@ public:
         return m_levelSpl;
     }
     void setLevelSpl(bool value);
+    bool levelPaused() const
+    {
+        return m_levelPaused;
+    }
+    void setLevelPaused(bool value);
 
     // A curve of (time, value) points as one line: only the points in view
     // and one on each side; decimated when they are denser than the pixels.
@@ -131,6 +138,8 @@ private:
     LevelTime m_levelTime = Slow;
     bool m_levelPeak = false;
     bool m_levelSpl = true;
+    bool m_levelPaused = false;
+    float m_pausedAt = 0;   // seconds on m_clock
 };
 
 } // namespace Charts

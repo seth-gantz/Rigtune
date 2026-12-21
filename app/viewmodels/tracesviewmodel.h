@@ -200,6 +200,7 @@ public:
 
     int addMeasurement(const MeasurementConfig &config);
     Shared::Source source(int row) const;
+    Charts::ChartTrace *chartTrace(int row) const;   // the row's trace in the plots, or nullptr
     Measurement *measurement(int row) const;
     Kind kind(int row) const;
     bool isRtaOnly(int row) const;

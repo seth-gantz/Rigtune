@@ -498,6 +498,74 @@ TestCase {
         }
     }
 
+    // Calibrate SPL (§16.2, D68) from Setup's "Measure level and spectrum
+    // only", then the SPL panel (§7): the dialog over the sheet, a steady
+    // reading (the mic's own pink noise stands in for the calibrator),
+    // Calibrate as one undo step, and the panel's tiles in dB SPL.
+    function test_splPanel() {
+        click("setupMeasureOnly")
+        app.setup.deviceId = harness.deviceId
+        click("setupNext")
+        showInput(0)
+        chooseInputs(1, -1)
+        click("setupNext")
+        compare(app.setup.step, 3)
+        tryVerify(() => !app.setup.listening, 4000)
+        verify(!app.spl.calibrated)
+
+        click("setupCalibrate")
+        const dialog = find("calibrateSplDialog")
+        tryVerify(() => dialog.opened, 2000, "the dialog opens over Setup")
+        verify(dialog.title.startsWith("Calibrate SPL — "), dialog.title)
+        verify(dialog.title.endsWith(" (In 2)"), dialog.title)
+        verify(app.traces.measuring, "the dialog starts the measurement")
+        click("calibrator94")
+        compare(app.spl.calibratorLevel, 94)
+        verify(!find("calibrateButton").enabled, "not before 2 s of steady level")
+        tryVerify(() => app.spl.steady, 8000, "a steady reading")
+        verify(find("calibrationReading").text.endsWith(" dBFS"), find("calibrationReading").text)
+        compare(find("calibrationSteady").text, "steady")
+        snap("calibrate-spl")
+        click("calibrateButton")
+        tryVerify(() => !dialog.opened)
+        verify(app.spl.calibrated)
+        verify(app.undo.undoText.startsWith("Undo Calibrate SPL of '"), app.undo.undoText)
+
+        click("setupNext")
+        compare(app.setup.step, 5)
+        click("setupNext")
+        tryVerify(() => !app.setup.open)
+        compare(app.layout.layout, LayoutViewModel.RtaSpl)
+        verify(!app.banners.contains("spl"), "no dBFS banner once calibrated")
+
+        // §7's tiles, read in dB SPL now
+        const titles = ["LAeq 10 min", "LA Fast", "LCpeak Fast (max)", "LCeq 10 min"]
+        for (let i = 0; i < titles.length; ++i) {
+            const tile = shown("splTile" + i)
+            compare(tile.title, titles[i])
+            compare(tile.unit, "dB SPL")
+        }
+        tryVerify(() => shown("splTile1").valueText !== "—", 2000, "LA Fast has a value")
+        compare(shown("splLevel").unit, "dB SPL")
+
+        // a tile's popover changes what it shows
+        click("splTile1")
+        const quantity = find("splQuantity")
+        tryVerify(() => quantity.visible, 2000, "the popover")
+        snap("spl-tile-popover")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !quantity.visible)
+
+        // undo: back to dBFS, and the banner offers Calibrate SPL…
+        app.undo.undo()
+        verify(!app.spl.calibrated)
+        compare(shown("splTile1").unit, "dBFS")
+        compare(shown("splLevel").unit, "dBFS")
+        verify(app.banners.contains("spl"))
+        wait(1500)
+        snap("spl-panel")
+    }
+
     // Setup and the main actions with the keyboard alone (PLAN §3.2,
     // DESIGN §17.1): Tab, arrows, Space, Return, G, F6 and the shortcuts.
     function test_keyboardOnly() {

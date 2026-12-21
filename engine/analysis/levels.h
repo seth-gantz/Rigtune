@@ -58,9 +58,16 @@ float delayMilliseconds(long samples, unsigned int sampleRate);
 
 // Leq: OSM adds the source's Fast level of the chosen curve once a second,
 // and shows the result in dB SPL whatever the scale.
+//
+// Not copyable or movable: math::Leq's integration tree points into its
+// own storage, so a copy would point into the original's.
 class LeqMeter
 {
 public:
+    LeqMeter() = default;
+    LeqMeter(const LeqMeter &) = delete;
+    LeqMeter &operator=(const LeqMeter &) = delete;
+
     void setCurve(Weighting::Curve curve);
     Weighting::Curve curve() const;
     void setTime(const QString &timeName);   // a name from math::Leq::availableTimes()

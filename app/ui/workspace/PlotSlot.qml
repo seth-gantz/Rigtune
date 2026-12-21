@@ -54,6 +54,7 @@ Item {
     readonly property bool needsReference: frequencyType >= 0 ? frequencyType !== FrequencyPlot.Rta
                                                               : timeType === TimePlot.Impulse || timeType === TimePlot.Step
     readonly property bool difference: plotType === LayoutViewModel.CompareDifference
+    readonly property bool splPanel: plotType === LayoutViewModel.SplPanel
     readonly property var plotTraces: difference ? app.compare.differenceTraces
                                     : needsReference ? traces.transferTraces : traces.chartTraces
 
@@ -68,7 +69,8 @@ Item {
         id: loader
         anchors.fill: parent
         sourceComponent: plotSlot.frequencyType >= 0 ? frequencyComponent
-                       : plotSlot.timeType >= 0 ? timeComponent : spectrogramComponent
+                       : plotSlot.timeType >= 0 ? timeComponent
+                       : plotSlot.splPanel ? splComponent : spectrogramComponent
     }
 
     Component {
@@ -97,7 +99,14 @@ Item {
             type: plotSlot.timeType
             traces: plotSlot.plotTraces
             impulseLog: plotSlot.impulseLog
+            levelSpl: plotSlot.app.spl.calibrated
             plot.normalize: plotSlot.normalize
+        }
+    }
+    Component {
+        id: splComponent
+        SplPanel {
+            app: plotSlot.app
         }
     }
     Component {
@@ -118,7 +127,8 @@ Item {
         implicitHeight: 26
         iconName: "ellipsis"
         tip: qsTr("Plot settings")
-        visible: plotSlot.plotType !== LayoutViewModel.SpectrogramPlot
+        // the SPL panel has its own [⋯] (§7)
+        visible: plotSlot.plotType !== LayoutViewModel.SpectrogramPlot && !plotSlot.splPanel
         onClicked: settings.open()
         Accessible.name: qsTr("Settings of this plot")
         TextMetrics {

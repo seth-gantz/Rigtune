@@ -331,19 +331,23 @@ ColumnLayout {
             onEdited: (decibels) => form.m.gain = decibels
             Layout.fillWidth: true
             Accessible.name: qsTr("Gain")
+            ToolTip.visible: hovered
+            ToolTip.delay: 700
+            ToolTip.text: qsTr("Scales the measured input. Calibrate SPL… sets it.")
         }
 
+        // OSM's "reference offset": scales the reference input (D68)
         FormLabel {
-            text: qsTr("Level offset")
+            text: qsTr("Reference gain")
         }
         DecibelBox {
             decibels: form.m.offset
             onEdited: (decibels) => form.m.offset = decibels
             Layout.fillWidth: true
-            Accessible.name: qsTr("Level offset")
+            Accessible.name: qsTr("Reference gain")
             ToolTip.visible: hovered
             ToolTip.delay: 700
-            ToolTip.text: qsTr("Set by Calibrate SPL…")
+            ToolTip.text: qsTr("Scales the reference input.")
         }
 
         FormLabel {

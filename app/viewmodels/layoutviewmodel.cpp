@@ -59,16 +59,14 @@ QList<int> LayoutViewModel::plotTypes() const
     return types;
 }
 
-// §5.2's table. The SPL panel of "RTA + SPL" arrives in Phase 4 (PLAN);
-// until then its 40 % shows the level over time, the strip under its
-// tiles.
+// §5.2's table
 QVariantList LayoutViewModel::plots() const
 {
     switch (m_layout) {
     case TransferFunction:
         return {plot(Magnitude, 0.45), plot(Phase, 0.35), plot(Coherence, 0.20)};
     case RtaSpl:
-        return {plot(Rta, 0.60), plot(LevelOverTime, 0.40)};
+        return {plot(Rta, 0.60), plot(SplPanel, 0.40)};
     case Impulse:
         return {plot(ImpulseResponse, 1.0)};
     case Spectrogram:
@@ -98,7 +96,7 @@ void LayoutViewModel::setCustomPlots(const QVariantList &types)
     QList<int> custom;
     for (const auto &value : types) {
         const int type = value.toInt();
-        if (type >= Magnitude && type <= SpectrogramPlot && !custom.contains(type) && custom.size() < MAX_PLOTS) {
+        if (type >= Magnitude && type <= SplPanel && !custom.contains(type) && custom.size() < MAX_PLOTS) {
             custom << type;
         }
     }
@@ -117,7 +115,7 @@ void LayoutViewModel::setCustomPlots(const QVariantList &types)
 QStringList LayoutViewModel::plotTypeNames() const
 {
     return {tr("Magnitude"), tr("Phase"), tr("Coherence"), tr("RTA"), tr("Group delay"), tr("Impulse"),
-            tr("Step response"), tr("Level over time"), tr("Spectrogram")};
+            tr("Step response"), tr("Level over time"), tr("Spectrogram"), tr("SPL")};
 }
 
 int LayoutViewModel::smoothing() const

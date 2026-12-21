@@ -341,6 +341,15 @@ QStringList MeasurementSettingsViewModel::averagingNames() const
     return {tr("Off"), tr("Short"), tr("Medium"), tr("Long")};
 }
 
+QString MeasurementSettingsViewModel::averagingTip() const
+{
+    return tr("Longer averaging gives a steadier trace but reacts more slowly to changes. After a change, "
+              "Short settles in about %1 s, Medium in %2 s and Long in %3 s.")
+        .arg(SETTLE_SECONDS[Short])
+        .arg(SETTLE_SECONDS[Medium])
+        .arg(SETTLE_SECONDS[Long]);
+}
+
 int MeasurementSettingsViewModel::averagingType() const
 {
     return m_measurement ? static_cast<int>(m_measurement->averageType()) : -1;

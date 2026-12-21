@@ -41,6 +41,9 @@ class SessionViewModel : public QObject
     Q_PROPERTY(QString defaultSuffix READ defaultSuffix CONSTANT)
     Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged)
     Q_PROPERTY(QString recoveryTime READ recoveryTime NOTIFY recoveryChanged)
+    // Preferences ▸ Session (§16.3)
+    Q_PROPERTY(bool autosave READ autosave WRITE setAutosave NOTIFY preferencesChanged)
+    Q_PROPERTY(bool restoreLastSession READ restoreLastSession WRITE setRestoreLastSession NOTIFY preferencesChanged)
 
 public:
     static constexpr int AUTOSAVE_INTERVAL = 30000;   // ms, as in OSM (§15)
@@ -57,6 +60,10 @@ public:
     QStringList recentFiles() const;
     QStringList nameFilters() const;
     QString defaultSuffix() const;
+    bool autosave() const;
+    void setAutosave(bool on);
+    bool restoreLastSession() const;
+    void setRestoreLastSession(bool on);
     bool recoveryAvailable() const;
     QString recoveryTime() const;
     QString dataFolder() const;
@@ -71,6 +78,11 @@ public:
     Q_INVOKABLE bool save();                     // false: ask for a file (saveAs)
     Q_INVOKABLE bool saveAs(const QUrl &file);
     Q_INVOKABLE bool open(const QUrl &file);
+    // a recent file's path as a URL (QML has no QUrl::fromLocalFile)
+    Q_INVOKABLE static QUrl urlOf(const QString &path)
+    {
+        return QUrl::fromLocalFile(path);
+    }
     Q_INVOKABLE void newSession();
     Q_INVOKABLE void clearRecentFiles();
     Q_INVOKABLE void restoreRecovery();          // "Restore"
@@ -85,6 +97,7 @@ signals:
     void modifiedChanged();
     void recentFilesChanged();
     void recoveryChanged();
+    void preferencesChanged();
     void loaded();
     void error(QString text);
 

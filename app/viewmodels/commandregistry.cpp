@@ -20,6 +20,44 @@ QStringList words(const QString &text)
     return clean.split(' ', Qt::SkipEmptyParts);
 }
 
+// The sheet's keys (§12): each shortcut in the platform's own wording, with
+// the arrow keys as arrows.
+QString sheetKey(const QString &portable)
+{
+    auto text = QKeySequence(portable).toString(QKeySequence::NativeText);
+    text.replace(QStringLiteral("Up"), QStringLiteral("\u2191"));
+    text.replace(QStringLiteral("Down"), QStringLiteral("\u2193"));
+    text.replace(QStringLiteral("Left"), QStringLiteral("\u2190"));
+    text.replace(QStringLiteral("Right"), QStringLiteral("\u2192"));
+    return text;
+}
+
+// sheetKeys {"S", "Shift+S"} reads "S / Shift+S"; {"Ctrl+1", "…", "Ctrl+5"}
+// reads "Ctrl+1 … Ctrl+5". Without them, the shortcuts: "Delete, Backspace".
+QString sheetKeys(const CommandRegistry::Command &command)
+{
+    if (command.sheetKeys.isEmpty()) {
+        QStringList keys;
+        for (const auto &shortcut : command.shortcuts) {
+            keys << sheetKey(shortcut);
+        }
+        return keys.join(QStringLiteral(", "));
+    }
+    const QString range(QChar(0x2026));
+    QString text;
+    for (const auto &key : command.sheetKeys) {
+        if (key == range) {
+            text += QChar(' ') + range + QChar(' ');
+            continue;
+        }
+        if (!text.isEmpty() && !text.endsWith(QChar(' '))) {
+            text += QStringLiteral(" / ");
+        }
+        text += sheetKey(key);
+    }
+    return text;
+}
+
 } // namespace
 
 CommandRegistry::CommandRegistry(Settings &settings, QObject *parent) : QAbstractListModel(parent),
@@ -173,6 +211,18 @@ bool CommandRegistry::isEnabled(const QString &id) const
     return command && (!command->enabled || command->enabled());
 }
 
+bool CommandRegistry::isChecked(const QString &id) const
+{
+    const auto *command = find(id);
+    return command && command->checked && command->checked();
+}
+
+QString CommandRegistry::reason(const QString &id) const
+{
+    const auto *command = find(id);
+    return command && command->reason && !isEnabled(id) ? command->reason() : QString();
+}
+
 QString CommandRegistry::shortcutText(const QString &id) const
 {
     const auto *command = find(id);
@@ -243,6 +293,35 @@ QVariantMap CommandRegistry::entry(const Command &command, bool recent) const
     };
 }
 
+QVariantList CommandRegistry::menuEntries(const QString &menu) const
+{
+    QVariantList list;
+    for (const auto &command : m_commands) {
+        if (command.menu != menu || !command.run) {
+            continue;
+        }
+        auto map = entry(command, false);
+        if (!command.menuText.isEmpty()) {
+            map["text"] = command.menuText;
+        }
+        map["checkable"] = static_cast<bool>(command.checked);
+        map["checked"] = command.checked && command.checked();
+        map["submenu"] = command.submenu;
+        map["separator"] = command.separatorBefore;
+        list << map;
+    }
+    return list;
+}
+
+void CommandRegistry::setSeparatorsBefore(const QStringList &ids)
+{
+    for (auto &command : m_commands) {
+        if (ids.contains(command.id)) {
+            command.separatorBefore = true;
+        }
+    }
+}
+
 QVariantList CommandRegistry::search(const QString &query) const
 {
     QVariantList list;
@@ -304,15 +383,11 @@ QVariantList CommandRegistry::sheet(const QString &filter) const
     QVariantList list;
     for (const auto &group : groups()) {
         for (const auto &command : m_commands) {
-            if (command.group != group || command.shortcuts.isEmpty()) {
+            if (command.group != group || (command.shortcuts.isEmpty() && command.sheetKeys.isEmpty())) {
                 continue;
             }
-            QStringList keys;
-            for (const auto &shortcut : command.shortcuts) {
-                keys << QKeySequence(shortcut).toString(QKeySequence::NativeText);
-            }
             const auto action = command.sheetText.isEmpty() ? command.text : command.sheetText;
-            const auto keyText = keys.join(QStringLiteral(", "));
+            const auto keyText = sheetKeys(command);
             if (!filter.trimmed().isEmpty() && matchScore(filter, action + ' ' + keyText, command.keywords) == 0) {
                 continue;
             }

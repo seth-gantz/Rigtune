@@ -232,6 +232,7 @@ private:
     void updateLevels();
     void startDelay();
     void finishSetup();
+    void resetAveragesWhenSteady();
     void resetChannels();
     int measurementRow() const;
 
@@ -281,6 +282,7 @@ private:
     bool m_presetNameChosen = false;   // typed, or a preset's: keep it
     bool m_useAtStart = true;
     bool m_resumeSignal = false;       // playing as step 4 was left (§6.5, D49)
+    QMetaObject::Connection m_steady;  // resetAveragesWhenSteady() waiting for the fade
 };
 
 #endif // APP_SETUPVIEWMODEL_H

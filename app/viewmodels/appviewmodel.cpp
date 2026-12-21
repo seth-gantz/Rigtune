@@ -355,11 +355,16 @@ void AppViewModel::registerCommands()
                      }});
     m_commands->add({"file.saveAs", tr("Save as…"), file, sessionGroup, {"Ctrl+Shift+S"}, ui("file.saveAs")});
     m_commands->add(notYet({"file.import", tr("Import…"), file, sessionGroup, {"Ctrl+I"}, ui("file.import")}));
-    m_commands->add(notYet({"file.exportSnapshot", tr("Export snapshot…"), file, {}, {}, ui("file.exportSnapshot")}));
+    auto exportItem = [&](const QString &id, const QString &text, const QString &menuText) {
+        Command command{id, text, file, {}, {}, ui(id)};
+        command.submenu = tr("Export");
+        command.menuText = menuText;
+        m_commands->add(notYet(command));
+    };
+    exportItem("file.exportSnapshot", tr("Export snapshot…"), tr("Snapshot…"));
     // Names the file format, as D15 allows.
-    m_commands->add(notYet({"file.exportOsm", tr("Export session as OSM 1.5 file…"), file, {}, {},
-                            ui("file.exportOsm")}));
-    m_commands->add(notYet({"file.exportImage", tr("Export plot image…"), file, {}, {}, ui("file.exportImage")}));
+    exportItem("file.exportOsm", tr("Export session as OSM 1.5 file…"), tr("Session as OSM 1.5 file…"));
+    exportItem("file.exportImage", tr("Export plot image…"), tr("Plot image…"));
     m_commands->add({"file.clearRecent", tr("Clear recent files"), {}, {}, {}, [this]() {
                          m_session->clearRecentFiles();
                      }});
@@ -396,6 +401,7 @@ void AppViewModel::registerCommands()
                         m_traces->selectAll();
                     }};
         all.sheetText = tr("Select all traces (Traces panel focused)");
+        all.sheetKeys = {"Ctrl+A"};
         m_commands->add(all);
         m_commands->add({"edit.preferences", tr("Preferences…"), edit, appGroup, {"Ctrl+,"},
                          ui("edit.preferences")});
@@ -441,6 +447,7 @@ void AppViewModel::registerCommands()
         store.enabled = anyLive;
         store.reason = noLive;
         store.sheetText = tr("Store snapshot / store all live measurements");
+        store.sheetKeys = {"S", "Shift+S"};
         m_commands->add(store);
         Command storeAll{"measure.storeAll", tr("Store all live measurements"), measure, {}, {"Shift+S"}, [this]() {
                              m_traces->storeAllLive();
@@ -525,8 +532,10 @@ void AppViewModel::registerCommands()
                 return m_layout->layout() == layout;
             };
             item.keywords = tr("layout");
+            item.submenu = tr("Layouts");
             if (layout == 0) {
                 item.sheetText = tr("Layouts");
+                item.sheetKeys = {"Ctrl+1", QString(QChar(0x2026)), QStringLiteral("Ctrl+%1").arg(layouts.size())};
             }
             m_commands->add(item);
         }
@@ -538,17 +547,17 @@ void AppViewModel::registerCommands()
             return m_traces->showHidden();
         };
         m_commands->add(hidden);
-        Command panel{"view.tracesPanel", tr("Traces panel"), view, appGroup, {"Ctrl+Alt+1"}, [this]() {
-                          setTracesPanelVisible(!m_tracesPanel);
-                      }};
+        // The window decides: below the D1 widths a toggle opens the panel
+        // as an overlay and leaves the docked setting alone (D54).
+        Command panel{"view.tracesPanel", tr("Traces panel"), view, appGroup, {"Ctrl+Alt+1"},
+                      ui("view.tracesPanel")};
         panel.checked = [this]() {
             return m_tracesPanel;
         };
         panel.sheetText = tr("Show/hide Traces panel / Inspector");
+        panel.sheetKeys = {"Ctrl+Alt+1", "Ctrl+Alt+2"};
         m_commands->add(panel);
-        Command inspector{"view.inspector", tr("Inspector"), view, {}, {"Ctrl+Alt+2"}, [this]() {
-                              setInspectorVisible(!m_inspector);
-                          }};
+        Command inspector{"view.inspector", tr("Inspector"), view, {}, {"Ctrl+Alt+2"}, ui("view.inspector")};
         inspector.checked = [this]() {
             return m_inspector;
         };
@@ -565,6 +574,8 @@ void AppViewModel::registerCommands()
             item.checked = [this, theme]() {
                 return m_appearance->theme() == theme;
             };
+            item.submenu = tr("Theme");
+            item.menuText = QStringList{tr("Dark"), tr("Light"), tr("Follow system")}.at(theme);
             m_commands->add(item);
         }
     }
@@ -587,6 +598,7 @@ void AppViewModel::registerCommands()
         m_commands->add({"app.palette", tr("Command palette"), {}, appGroup, {"Ctrl+K"}, ui("app.palette")});
         Command previous{"traces.previous", tr("Select previous trace"), {}, tracesGroup, {"Up"}, {}};
         previous.sheetText = tr("Select previous / next trace");
+        previous.sheetKeys = {"Up", "Down"};
         m_commands->add(previous);
         Command move{"traces.moveUp", tr("Move trace up"), {}, tracesGroup, {"Alt+Up"}, [this]() {
                          m_traces->moveUp(m_traces->currentIndex());
@@ -594,6 +606,7 @@ void AppViewModel::registerCommands()
         move.enabled = hasCurrent;
         move.reason = selectTrace;
         move.sheetText = tr("Move trace up / down");
+        move.sheetKeys = {"Alt+Up", "Alt+Down"};
         m_commands->add(move);
         Command moveDown{"traces.moveDown", tr("Move trace down"), {}, {}, {"Alt+Down"}, [this]() {
                              m_traces->moveDown(m_traces->currentIndex());
@@ -617,14 +630,28 @@ void AppViewModel::registerCommands()
         };
         hide.reason = selectTrace;
         hide.sheetText = tr("Hide or show the selected traces / show hidden traces in the list");
+        hide.sheetKeys = {"H", "Shift+H"};
         m_commands->add(hide);
         Command crosshair{"plots.crosshair", tr("Move the crosshair"), {}, plotsGroup, {"Left"}};
         crosshair.sheetText = tr("Move the crosshair (Shift: bigger steps)");
+        crosshair.sheetKeys = {"Left", "Right"};
         m_commands->add(crosshair);
-        m_commands->add({"plots.pin", tr("Pin / unpin the crosshair"), {}, plotsGroup, {"Return"}, {}});
-        m_commands->add({"plots.zoom", tr("Zoom the frequency axis"), {}, plotsGroup, {"+"}, {}});
-        m_commands->add({"app.regions", tr("Next / previous window region"), {}, appGroup, {"F6"}, {}});
+        Command pin{"plots.pin", tr("Pin / unpin the crosshair"), {}, plotsGroup, {"Return"}, {}};
+        pin.sheetKeys = {"Return", "Esc"};
+        m_commands->add(pin);
+        Command zoom{"plots.zoom", tr("Zoom the frequency axis"), {}, plotsGroup, {"+"}, {}};
+        zoom.sheetKeys = {"+", "-"};
+        m_commands->add(zoom);
+        Command regions{"app.regions", tr("Next / previous window region"), {}, appGroup, {"F6"}, {}};
+        regions.sheetKeys = {"F6", "Shift+F6"};
+        m_commands->add(regions);
     }
+
+    // the menus' groups (§4)
+    m_commands->setSeparatorsBefore({"file.import", "file.quit", "edit.rename", "edit.preferences", "measure.store",
+                                     "measure.average", "measure.calibrate", "signal.type.0", "signal.settings",
+                                     "view.layout.0", "view.showHidden", "view.resetView", "view.theme.0",
+                                     "help.wavelength", "help.about"});
 
     m_commands->setDynamicProvider([this]() {
         QList<CommandRegistry::Command> list;

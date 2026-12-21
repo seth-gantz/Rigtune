@@ -79,6 +79,17 @@ QHash<int, QByteArray> DeviceListViewModel::roleNames() const
     };
 }
 
+QStringList DeviceListViewModel::drivers() const
+{
+    QStringList list;
+    for (const auto &info : m_devices) {
+        if (!list.contains(info.pluginName())) {
+            list << info.pluginName();
+        }
+    }
+    return list;
+}
+
 int DeviceListViewModel::indexOf(const QString &id) const
 {
     for (int i = 0; i < m_devices.size(); ++i) {

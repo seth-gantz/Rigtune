@@ -30,6 +30,7 @@
 #include "audio/plugins/simulated.h"
 #include "context/context.h"
 #include "monitor/inputmonitor.h"
+#include "math/bessellpf.h"
 #include "source/measurement.h"
 #include "source/stored.h"
 
@@ -146,6 +147,7 @@ private slots:
     void duplicateNames();
     void measuringAndPause();
     void measurementSettings();
+    void averagingSettleTimes();
 
     // sessions
     void sessionRoundTrip();
@@ -471,6 +473,53 @@ void TestViewModels::measurementSettings()
 
 // §15: a session file keeps the traces, their interface state and the
 // layout; opening one leaves the measurements stopped (§3).
+// §5.4: the Averaging tooltip's settle times. A +6 dB step (1 to 2) into
+// the engine's own low-pass filter, once per transform (80 ms) as
+// Measurement runs it, until the output stays within 1 % of the step (D45's
+// measure), plus the time the Balanced window (16384 samples at 48 kHz)
+// takes to fill with the new signal. The step is measured against the
+// filter's own steady output, so U16's +0.17 % gain at 1/4 Hz plays no part.
+//
+// The stated values are whole seconds, compared exactly. Each time must also
+// be at least one transform from a rounding boundary: a compiler that rounds
+// the float recursion differently (FMA on arm64) may move the 1 % crossing
+// by one transform, and that must not change the stated second.
+void TestViewModels::averagingSettleTimes()
+{
+    using Settings = MeasurementSettingsViewModel;
+    const std::pair<int, Filter::Frequency> choices[] = {
+        {Settings::Short, Filter::Frequency::OneHz},
+        {Settings::Medium, Filter::Frequency::HalfHz},
+        {Settings::Long, Filter::Frequency::FourthHz},
+    };
+    const double step = Measurement::TIMER_INTERVAL / 1000.0;
+    const double window = 16384.0 / 48000.0;
+    for (const auto &[choice, frequency] : choices) {
+        Filter::BesselLPF<float> filter;
+        filter.setFrequency(frequency);
+        float before = 0;
+        for (int i = 0; i < 10000; ++i) {
+            before = filter(1.f);
+        }
+        std::vector<float> after(2000);
+        for (auto &value : after) {
+            value = filter(2.f);
+        }
+        const double change = after.back() - before;
+        int settled = 0;
+        for (int i = 0; i < static_cast<int>(after.size()); ++i) {
+            if (std::abs(after[static_cast<size_t>(i)] - after.back()) > 0.01 * change) {
+                settled = i + 1;
+            }
+        }
+        const double seconds = settled * step + window;
+        qInfo("averaging %d: settled to 1 %% after %d transforms, %.2f s with the window", choice, settled, seconds);
+        QCOMPARE(qRound(seconds), Settings::SETTLE_SECONDS[choice]);
+        const double boundary = std::abs(seconds - std::floor(seconds) - 0.5);
+        QVERIFY2(boundary >= step, qPrintable(QString("%1 s is within a transform of a rounding boundary").arg(seconds)));
+    }
+}
+
 void TestViewModels::sessionRoundTrip()
 {
     auto &traces = *m_app->traces();

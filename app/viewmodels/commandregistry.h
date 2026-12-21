@@ -43,6 +43,11 @@ public:
         std::function<bool()> checked;    // non-empty: a checkable item
         QString keywords;                 // more words the palette matches
         QString sheetText;                // the sheet's wording, if not `text`
+        QStringList sheetKeys;            // the sheet's keys, if not `shortcuts`: shown "S / Shift+S";
+                                          // "…" makes a range ("Ctrl+1 … Ctrl+5")
+        QString submenu;                  // "Layouts", "Theme", "Export": a submenu of `menu`
+        QString menuText;                 // the menu's wording, if not `text` ("Snapshot…" in Export)
+        bool separatorBefore = false;     // a menu separator above it
     };
 
     enum Role {
@@ -75,6 +80,8 @@ public:
 
     Q_INVOKABLE bool trigger(const QString &id);
     Q_INVOKABLE bool isEnabled(const QString &id) const;
+    Q_INVOKABLE bool isChecked(const QString &id) const;
+    Q_INVOKABLE QString reason(const QString &id) const;   // why it is disabled
     Q_INVOKABLE QString shortcutText(const QString &id) const;
     Q_INVOKABLE QString text(const QString &id) const;
     // Re-reads every command's enabled and checked state.
@@ -92,6 +99,11 @@ public:
     // True for a text field or text area: single-key shortcuts stay off
     // while one has focus (§12).
     Q_INVOKABLE static bool isTextInput(QObject *item);
+
+    // One menu of the menu bar (§4), in table order: [{commandId, text,
+    // shortcut, enabled, reason, checkable, checked, submenu, separator}].
+    Q_INVOKABLE QVariantList menuEntries(const QString &menu) const;
+    void setSeparatorsBefore(const QStringList &ids);
 
     static int matchScore(const QString &query, const QString &text, const QString &keywords = {});
 

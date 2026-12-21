@@ -71,6 +71,32 @@ void SessionViewModel::setModified(bool modified)
     }
 }
 
+bool SessionViewModel::autosave() const
+{
+    return m_settings.autosave();
+}
+
+void SessionViewModel::setAutosave(bool on)
+{
+    if (on != m_settings.autosave()) {
+        m_settings.setAutosave(on);
+        emit preferencesChanged();
+    }
+}
+
+bool SessionViewModel::restoreLastSession() const
+{
+    return m_settings.restoreLastSession();
+}
+
+void SessionViewModel::setRestoreLastSession(bool on)
+{
+    if (on != m_settings.restoreLastSession()) {
+        m_settings.setRestoreLastSession(on);
+        emit preferencesChanged();
+    }
+}
+
 QStringList SessionViewModel::recentFiles() const
 {
     return m_settings.recentFiles();

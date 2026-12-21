@@ -21,6 +21,8 @@ class DeviceListViewModel : public QAbstractListModel
     QML_UNCREATABLE("Owned by AppViewModel")
 
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    // the audio backends of the listed devices, for Preferences (§16.3)
+    Q_PROPERTY(QStringList drivers READ drivers NOTIFY devicesChanged)
 
 public:
     enum Direction { Inputs, Outputs };
@@ -40,6 +42,7 @@ public:
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
+    QStringList drivers() const;
 
     Q_INVOKABLE int indexOf(const QString &id) const;
     Q_INVOKABLE QString idAt(int row) const;

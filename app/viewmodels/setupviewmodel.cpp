@@ -945,6 +945,7 @@ void SetupViewModel::startDelay()
         m_generator.play();
     }
     measurement->setActive(true);
+    resetAveragesWhenSteady();
     m_finding = true;
     m_clearPeak = false;
     m_delayMessage.clear();
@@ -1030,8 +1031,34 @@ void SetupViewModel::finishSetup()
     if (m_resumeSignal) {
         m_generator.play();
     }
+    resetAveragesWhenSteady();
     emit openChanged();
     emit finished();
+}
+
+// D58: the engine's magnitude is an LPF average of every frame's
+// |data| / |reference|, so the seconds of step 3's room noise (no
+// reference at all) and of each fade-in (the signal below the mic's noise)
+// stay in it for tens of seconds. Setup restarts the averages once the
+// signal is steady: as step 4 starts, for the delay finder, and after
+// Finish, with the delay applied.
+void SetupViewModel::resetAveragesWhenSteady()
+{
+    QObject::disconnect(m_steady);
+    const QUuid uuid = m_measurement;
+    auto reset = [this, uuid]() {
+        m_traces.resetAverage(m_traces.rowOf(uuid));
+    };
+    if (!m_generator.fading()) {
+        reset();
+        return;
+    }
+    m_steady = connect(&m_generator, &GeneratorViewModel::fadingChanged, this, [this, reset]() {
+        if (!m_generator.fading()) {
+            QObject::disconnect(m_steady);
+            reset();
+        }
+    });
 }
 
 QUuid SetupViewModel::measurementUuid() const

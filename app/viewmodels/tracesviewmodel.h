@@ -147,6 +147,10 @@ public:
     Q_INVOKABLE bool move(int from, int to);   // within a section only
     Q_INVOKABLE int duplicate(int row);
     Q_INVOKABLE QStringList dependentsOf(const QList<int> &rows) const;
+    // The question before deleting rows that computed traces use (§5.6):
+    // "Average 1 uses Main L. Delete both?"; empty when nothing depends on
+    // them.
+    Q_INVOKABLE QString deleteQuestion(const QList<int> &rows) const;
     Q_INVOKABLE void remove(const QList<int> &rows);
     Q_INVOKABLE void removeSelected();
     Q_INVOKABLE void hideSelected();
@@ -161,6 +165,7 @@ public:
     // message at once when there is nothing to find, else an empty string.
     Q_INVOKABLE QString findDelay(int row);
     Q_INVOKABLE void resetAverages();
+    void resetAverage(int row);   // one live measurement's
     // Start (Space): every live measurement that is not paused. Measuring
     // lasts until stopAll(), or until no live measurement is left running
     // or paused (a lost device, the last one deleted).
@@ -209,6 +214,9 @@ signals:
     void chartTracesChanged();
     void edited();                       // anything a session saves changed
     void message(QString text);          // for a banner
+    // a snapshot was stored (§5.1): the toolbar shows its name and the
+    // panel flashes its row
+    void snapshotStored(int row, QString name);
     void delayFound(QUuid uuid);
     void delayNotFound(QUuid uuid, QString text);
 

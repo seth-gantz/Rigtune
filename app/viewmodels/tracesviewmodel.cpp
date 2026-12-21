@@ -609,6 +609,26 @@ QStringList TracesViewModel::dependentsOf(const QList<int> &rows) const
     return names;
 }
 
+QString TracesViewModel::deleteQuestion(const QList<int> &rows) const
+{
+    const auto dependents = dependentsOf(rows);
+    if (dependents.isEmpty()) {
+        return {};
+    }
+    QList<int> listed;
+    for (int row : rows) {
+        if (valid(row)) {
+            listed << row;
+        }
+    }
+    if (dependents.size() == 1 && listed.size() == 1) {
+        return tr("%1 uses %2. Delete both?").arg(dependents.first(), m_traces.at(listed.first()).source->name());
+    }
+    const QString names = QLocale().createSeparatedList(dependents);
+    return dependents.size() == 1 ? tr("%1 uses the traces you are deleting. Delete it too?").arg(names)
+                                  : tr("%1 use the traces you are deleting. Delete them too?").arg(names);
+}
+
 void TracesViewModel::remove(const QList<int> &rows)
 {
     // The caller has asked about dependents (§5.6); they go too.
@@ -674,6 +694,7 @@ int TracesViewModel::storeSnapshot(int row)
         if (newRow == m_currentRow) {
             m_current->setTrace(newRow);
         }
+        emit snapshotStored(newRow, snapshot->name());
     }
     return newRow;
 }
@@ -783,6 +804,13 @@ void TracesViewModel::resetAverages()
         if (auto *measurement = qobject_cast<Measurement *>(trace.source.get())) {
             measurement->resetAverage();
         }
+    }
+}
+
+void TracesViewModel::resetAverage(int row)
+{
+    if (auto *measurement = this->measurement(row)) {
+        measurement->resetAverage();
     }
 }
 

@@ -42,6 +42,7 @@ class MeasurementSettingsViewModel : public QObject
     Q_PROPERTY(int fftSizeIndex READ fftSizeIndex WRITE setFftSizeIndex NOTIFY changed)
     Q_PROPERTY(int averaging READ averaging WRITE setAveraging NOTIFY changed)
     Q_PROPERTY(QStringList averagingNames READ averagingNames CONSTANT)
+    Q_PROPERTY(QString averagingTip READ averagingTip CONSTANT)
     Q_PROPERTY(int averagingType READ averagingType WRITE setAveragingType NOTIFY changed)
     Q_PROPERTY(QStringList averagingTypeNames READ averagingTypeNames CONSTANT)
     Q_PROPERTY(int lowPassIndex READ lowPassIndex WRITE setLowPassIndex NOTIFY changed)
@@ -96,6 +97,14 @@ public:
     int averaging() const;
     void setAveraging(int averaging);
     QStringList averagingNames() const;
+    // DESIGN.md §5.4: seconds from a change until Short, Medium and Long
+    // have settled to 1 % of it (D45's measure) at Balanced resolution:
+    // the 341 ms window fills, then the low-pass filter settles (0.9 s,
+    // 1.6 s and 2.7 s, at one step per transform). Rounded to whole seconds
+    // for the tooltip; tst_viewmodels::averagingSettleTimes checks them
+    // against the engine's filters.
+    static constexpr int SETTLE_SECONDS[] = {0, 1, 2, 3};
+    QString averagingTip() const;
     int averagingType() const;
     void setAveragingType(int type);
     QStringList averagingTypeNames() const;

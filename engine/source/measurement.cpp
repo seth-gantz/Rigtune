@@ -116,6 +116,12 @@ QJsonObject Measurement::toJSON() const noexcept
     data["mode"]            = mode();
     data["inputFilters"]    = static_cast<int>(inputFilter());
 
+    data["calibration"] = calibrationJSON();
+    return data;
+}
+
+QJsonObject Measurement::calibrationJSON() const noexcept
+{
     QJsonObject calibration;
     calibration["enabled"] = m_enableCalibration;
 
@@ -128,10 +134,31 @@ QJsonObject Measurement::toJSON() const noexcept
         calibrationListJson.append(calibrationRowJson);
     }
     calibration["list"] = calibrationListJson;
+    return calibration;
+}
 
+void Measurement::setCalibrationJSON(const QJsonObject &calibration) noexcept
+{
+    if (calibration.isEmpty()) {
+        return;
+    }
+    QJsonArray calibrationListJson = calibration["list"].toArray();
+    m_calibrationList.clear();
+    for (auto calibrationRowRef : calibrationListJson) {
+        auto calibrationRowJson = calibrationRowRef.toArray();
+        float
+        frequency   = static_cast<float>(calibrationRowJson[0].toDouble(0.0)),
+        gain        = static_cast<float>(calibrationRowJson[1].toDouble(0.0)),
+        phase       = static_cast<float>(calibrationRowJson[2].toDouble(0.0));
+        QVector<float> calibrationData;
+        calibrationData << frequency << gain << phase;
+        m_calibrationList << calibrationData;
+    }
+    m_calibrationLoaded = (m_calibrationList.count() > 0);
+    emit calibrationLoadedChanged(m_calibrationLoaded);
+    applyCalibration();
 
-    data["calibration"] = calibration;
-    return data;
+    setCalibration(calibration["enabled"].toBool());
 }
 void Measurement::fromJSON(QJsonObject data, const SourceList *list) noexcept
 {
@@ -156,26 +183,7 @@ void Measurement::fromJSON(QJsonObject data, const SourceList *list) noexcept
     selectDevice(        data["deviceName"       ].toString(deviceName()));
     setInputFilter(      data["inputFilters"     ].toInt(inputFilter()));
 
-    QJsonObject calibration = data["calibration"].toObject();
-    if (!calibration.isEmpty()) {
-        QJsonArray calibrationListJson = calibration["list"].toArray();
-        m_calibrationList.clear();
-        for (auto calibrationRowRef : calibrationListJson) {
-            auto calibrationRowJson = calibrationRowRef.toArray();
-            float
-            frequency   = static_cast<float>(calibrationRowJson[0].toDouble(0.0)),
-            gain        = static_cast<float>(calibrationRowJson[1].toDouble(0.0)),
-            phase       = static_cast<float>(calibrationRowJson[2].toDouble(0.0));
-            QVector<float> calibrationData;
-            calibrationData << frequency << gain << phase;
-            m_calibrationList << calibrationData;
-        }
-        m_calibrationLoaded = (m_calibrationList.count() > 0);
-        emit calibrationLoadedChanged(m_calibrationLoaded);
-        applyCalibration();
-
-        setCalibration(calibration["enabled"].toBool());
-    }
+    setCalibrationJSON(data["calibration"].toObject());
 }
 float Measurement::level(const Weighting::Curve curve, const Meter::Time time) const
 {

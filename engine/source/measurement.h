@@ -121,6 +121,11 @@ public:
     bool calibrationLoaded() const noexcept;
     void setCalibration(bool c) noexcept;
     Q_INVOKABLE bool loadCalibrationFile(const QUrl &fileName) noexcept;
+    // The calibration curve and its switch as .osm files keep them
+    // ({enabled, list}); the app's undo puts an earlier curve back with
+    // them. An empty object changes nothing, as in fromJSON().
+    QJsonObject calibrationJSON() const noexcept;
+    void setCalibrationJSON(const QJsonObject &calibration) noexcept;
 
     audio::DeviceInfo::Id deviceId() const;
     void setDeviceId(const audio::DeviceInfo::Id &deviceId);

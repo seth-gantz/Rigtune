@@ -54,6 +54,7 @@ public:
     bool isOpen() const;
     audio::DeviceInfo::Id deviceId() const;
     audio::Format format() const;   // of the open stream; invalid when closed
+    unsigned int bufferSize() const;   // the open stream's (Stream::bufferSize()); 0 when closed or unknown
 
     Level level(unsigned int channel) const;   // a closed or missing channel reads as silence
     QList<Level> levels() const;               // every channel of the open stream

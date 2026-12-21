@@ -124,6 +124,12 @@ public:
     std::lock_guard<std::mutex> lock() const;
 
     QJsonArray  toJSON() const noexcept;
+    // The session object of a .osm file ({type: "sourcelsist" (sic, as
+    // OSM writes it), list, selected}), which the app's own session format
+    // embeds as it is (docs/ARCHITECTURE.md §6). fromSessionJSON() appends
+    // the items.
+    QJsonObject toSessionJSON() const noexcept;
+    bool fromSessionJSON(const QJsonObject &object) noexcept;
     void        fromJSON(const QJsonArray &list, const SourceList *topList) noexcept;
 
 public slots:

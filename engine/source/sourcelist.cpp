@@ -379,6 +379,24 @@ bool SourceList::save(const QUrl &fileName) const noexcept
 
     return false;
 }
+QJsonObject SourceList::toSessionJSON() const noexcept
+{
+    auto guard = lock();
+    QJsonObject object;
+    object["type"] = "sourcelsist";
+    object["list"] = toJSON();
+    object["selected"] = m_selected;
+    return object;
+}
+
+bool SourceList::fromSessionJSON(const QJsonObject &object) noexcept
+{
+    if (object["type"].toString() != "sourcelsist" || !object["list"].isArray()) {
+        return false;
+    }
+    return loadList(QJsonDocument(object), {});
+}
+
 bool SourceList::load(const QUrl &fileName) noexcept
 {
     QFile loadFile(fileName.toLocalFile());

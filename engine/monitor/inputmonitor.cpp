@@ -182,6 +182,11 @@ audio::Format InputMonitor::format() const
     return m_stream ? m_stream->format() : audio::Format {};
 }
 
+unsigned int InputMonitor::bufferSize() const
+{
+    return m_stream ? m_stream->bufferSize() : 0;
+}
+
 InputMonitor::Level InputMonitor::level(unsigned int channel) const
 {
     std::lock_guard<std::mutex> lock(m_state->mutex);

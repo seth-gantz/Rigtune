@@ -22,6 +22,7 @@ set(ENGINE_SOURCES
     analysis/bandlevels.cpp
     analysis/bands.cpp
     analysis/levels.cpp
+    analysis/quality.cpp
     analysis/timecurves.cpp
     abstract/source.cpp
 

@@ -38,7 +38,7 @@ Rules:
 
 ## 2. Engine contents
 
-*Phase 1 moved these files with `git mv` (commit "engine: move the engine sources from src/ to engine/"). The "From OSM" column gives their path on `tests-ci`. Within each directory, file names are unchanged; `inputdevice`, `sourcelist` and `targettrace` went to `engine/source/`, `armmath.h` to `engine/math/`, and `logger`, `notifier`, `profiler`, `atomic.h` and `wavfile` to `engine/common/` for now (`wavfile` moves to `engine/io/` with the session code in Phase 4). `src/chart/frequencybasedserieshelper` became `engine/analysis/bands` in its own move commit (T19). The app-side files (`src/common/settings`, `workingfolder` and the rest, `src/model/`, `devicemodel`, `channelmodel`) stay in `src/` until the app takes them over in Phase 3.*
+*Phase 1 moved these files with `git mv` (commit "engine: move the engine sources from src/ to engine/"). The "From OSM" column gives their path on `tests-ci`. Within each directory, file names are unchanged; `inputdevice`, `sourcelist` and `targettrace` went to `engine/source/`, `armmath.h` to `engine/math/`, and `logger`, `notifier`, `profiler`, `atomic.h` and `wavfile` to `engine/common/` (`wavfile` stayed there in Phase 4; see "file input and output" below). `src/chart/frequencybasedserieshelper` became `engine/analysis/bands` in its own move commit (T19). The app-side files (`src/common/settings`, `workingfolder` and the rest, `src/model/`, `devicemodel`, `channelmodel`) stay in `src/` until the app takes them over in Phase 3.*
 
 | Engine directory | From OSM | Notes |
 |---|---|---|
@@ -51,7 +51,7 @@ Rules:
 | `engine/generator/` | `src/generator/` | All signal types and `GeneratorThread`, without the QML channel model. |
 | `engine/audio/` | `src/audio/` minus `devicemodel.*` | `Client`, plugins: CoreAudio, WASAPI, ALSA, ASIO (Windows, optional at build time). The iOS `audiosession.mm` is dropped. |
 | `engine/remote/` | `src/remote/` | Kept and compiled. Not exposed in the v1 interface (v1.1: iOS companion app). |
-| `engine/io/` | parts of `sourcelist.cpp`, `src/common/wavfile.*`, `stored.cpp` export | `.osm` reading and writing, transfer and impulse import (txt, csv, wav), exports (txt, csv, frd, cal, wav). |
+| (file input and output) | `sourcelist.cpp`, `src/common/wavfile.*`, `stored.cpp` | Planned as `engine/io/`, not made: the code stayed where OSM has it, as moving it would change no behaviour. Import: `SourceList::readTransfer()`, `readImpulse()` and `readWav()` (OSM's import code, split from adding the snapshot in Phase 4); exports: `Stored::save*()`; WAV: `engine/common/wavfile.*`. What the app checks before and after reading a file is in `app/persistence/importfile` and `ImportExportViewModel` (DESIGN.md D70); `.osm` files in `app/persistence/osmfile` (D67). |
 | `engine/analysis/` | `src/chart/frequencybasedserieshelper.*`, the level logic of `src/chart/meterplot.*` and `levelobject.*`, and the per-point expressions of the impulse and step renderers | Fractional-octave banding and band values (`bands`, `bandlevels`), meter value selection (RMS, peak, crest, THD+N, Leq and so on; `levels`), and the impulse and step-response curves (`timecurves`, Phase 2: OSM's `ImpulseSeriesRenderer` and `StepSeriesRenderer` expressions, checked against copies of their loops in `tests/tst_timecurves`). Today this logic sits in the chart folder although it is computation (see T19, T20). |
 | `engine/context/` | new | `engine::Context`: owns `audio::Client`, `GeneratorThread`, `SourceList`; creates Measurements with those injected; collects the engine's messages. |
 | `engine/monitor/` | new | `InputMonitor`: opens an input device and meters every channel (peak, RMS, clip latch) for the Setup assistant and the status bar. Uses `math::Meter`; no new math. |
@@ -67,7 +67,7 @@ Dropped: `src/filesystem/*` (a QQuickItem file dialog for iOS; Qt Quick Dialogs 
 | `logger.*` | engine (log categories); the message handler moves to the app | The engine logs with `qCDebug(category)`. Only the app installs a handler and chooses the log file. |
 | `notifier.*` | `engine::Context` signal `message(title, text)` | Was a singleton registered with QML; removed (T22). |
 | `profiler.*`, `atomic.h` | engine | Plain C++. |
-| `wavfile.*` | `engine/io/` | Used by the WAV generator and import. |
+| `wavfile.*` | engine (`engine/common/`) | Used by the WAV generator and import. |
 | `workingfolder.*` | app | Includes `<QApplication>` (Widgets) only for `applicationName()`. |
 | `settings.*` | app | QSettings wrapper with QML-invokable getters and `reactValue()`, which ties engine signals to QSettings keys. |
 | `appearance.*`, `autosaver.*`, `recentfilesmodel.*` | app | `QWindow`, `QGuiApplication`, `QPalette`, `QML_ELEMENT`. |

@@ -30,6 +30,8 @@ Pane {
     }
     // the plots' heights, from the layout until a divider is dragged
     property var shares: []
+    // true while saveImage() grabs the plots: the image's legend shows
+    property bool capturing: false
     readonly property int dividerSize: 6
 
     function focusFirst() {
@@ -50,6 +52,22 @@ Pane {
     // What a layout preset keeps of the stack itself (§13): the heights,
     // the frequency range, and each plot's settings and ranges.
     // a delegate's PlotSlot: its first child
+    // Export ▸ Plot image (§15, D70): the plots at twice their size, with
+    // the shown traces' names and colours drawn in. A pinned crosshair
+    // and its readout stay; the pointer's crosshair doesn't.
+    function saveImage(file) {
+        const hover = sharedAxis.crosshairPinned ? NaN : sharedAxis.crosshair
+        if (!isNaN(hover))
+            sharedAxis.crosshair = NaN
+        stack.capturing = true
+        plotArea.grabToImage((result) => {
+            stack.capturing = false
+            if (!isNaN(hover) && !sharedAxis.crosshairPinned && isNaN(sharedAxis.crosshair))
+                sharedAxis.crosshair = hover
+            stack.app.importExport.imageWritten(file, result.saveToFile(file))
+        }, Qt.size(plotArea.width * 2, plotArea.height * 2))
+    }
+
     function slotAt(i) {
         const entry = plotRepeater.itemAt(i)
         return entry ? entry.children[0] as PlotSlot : null
@@ -161,10 +179,11 @@ Pane {
                 Layout.fillWidth: true
             }
             IconButton {
+                objectName: "exportImage"
                 iconName: "download"
                 text: qsTr("Export image")
-                enabled: stack.app.commands.isEnabled("file.exportImage")
-                tip: qsTr("Comes in a later version.")
+                tip: qsTr("Save the plots as a PNG image, with a legend")
+                onClicked: stack.app.commands.trigger("file.exportImage")
             }
             IconButton {
                 id: plotsButton
@@ -197,6 +216,7 @@ Pane {
 
         Item {
             id: plotArea
+            objectName: "plotArea"
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 8
@@ -204,6 +224,13 @@ Pane {
             Layout.bottomMargin: 8
 
             readonly property real available: height - stack.dividerSize * Math.max(0, stack.plots.length - 1)
+
+            // the image's background, between the plots (§15)
+            Rectangle {
+                anchors.fill: parent
+                visible: stack.capturing
+                color: Theme.window
+            }
 
             Column {
                 id: plotColumn
@@ -323,6 +350,49 @@ Pane {
                 }
             }
 
+            // the exported image's legend (§15): the shown traces, top left
+            Rectangle {
+                id: imageLegend
+                objectName: "imageLegend"
+                visible: stack.capturing
+                x: 60
+                y: 30
+                z: 2
+                width: legendColumn.implicitWidth + 16
+                height: legendColumn.implicitHeight + 12
+                radius: 4
+                color: Theme.chartSurface
+                border.color: Theme.grid
+                Column {
+                    id: legendColumn
+                    x: 8
+                    y: 6
+                    spacing: 2
+                    Repeater {
+                        model: stack.traces
+                        delegate: Row {
+                            id: legendRow
+                            required property string name
+                            required property color traceColor
+                            required property bool shown
+                            visible: shown
+                            spacing: 6
+                            Rectangle {
+                                width: 12
+                                height: 3
+                                radius: 1
+                                color: legendRow.traceColor
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Label {
+                                text: legendRow.name
+                                color: Theme.textPrimary
+                            }
+                        }
+                    }
+                }
+            }
+
             // the crosshair readout (§5.5): top right, top left while the
             // pointer is in the right third
             ReadoutBox {
@@ -336,7 +406,8 @@ Pane {
                 feet: !stack.app.appearance.metricUnits
                 visible: !isNaN(sharedAxis.crosshair) && stack.readoutTypes.length > 0 && rowCount > 0
                 y: 30
-                x: sharedAxis.toPosition(sharedAxis.crosshair, plotArea.width - 64) + 52 > plotArea.width * 2 / 3
+                // top right in an exported image, where the legend is left
+                x: !stack.capturing && sharedAxis.toPosition(sharedAxis.crosshair, plotArea.width - 64) + 52 > plotArea.width * 2 / 3
                    ? 60 : plotArea.width - width - 20
             }
 

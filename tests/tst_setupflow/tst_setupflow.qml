@@ -675,6 +675,83 @@ TestCase {
         tryVerify(() => !manage.opened)
     }
 
+    // File ▸ Import and Export (§15, D70): two evenly spaced columns ask
+    // which is which; the import is an undo step and the current trace;
+    // Export ▸ Snapshot offers its formats; Export ▸ Plot image writes the
+    // plots at twice their size, the legend shown only in the image. The
+    // file dialogs are the platform's, so the test calls what they call.
+    function test_importExport() {
+        app.setup.close()
+        tryVerify(() => !app.setup.open)
+        verify(!app.commands.isEnabled("file.exportSnapshot"), "no snapshot yet")
+
+        const file = harness.writeFile("bins.txt", "0\t-50\n2.9\t-3\n5.8\t-2\n8.7\t-1\n")
+        compare(app.importExport.importFile(file), -1, "it asks first")
+        const dialog = find("importColumnsDialog")
+        tryVerify(() => dialog.opened, 2000, "Which column is which?")
+        compare(dialog.title, "Which column is which?")
+        verify(find("importAsTransfer").checked, "a transfer function by default")
+        const values = find("importPreview").children.filter(item => item.text !== undefined).map(item => item.text)
+        compare(values, ["0", "-50", "2.9", "-3", "5.8", "-2", "8.7", "-1"])
+        snap("import-columns")
+        click("importAsImpulse")
+        click("importColumnsOk")
+        tryVerify(() => !dialog.opened)
+        tryCompare(app.traces, "count", 1)
+        compare(app.traces.current.name, "bins.txt")
+        compare(app.undo.undoText, "Undo Add 'bins.txt'")
+
+        // an impulse response: the session format and WAV
+        verify(app.commands.isEnabled("file.exportSnapshot"))
+        compare(app.importExport.exportFormats(app.traces.currentIndex).map(format => format.suffix), ["osm", "wav"])
+        waitForPolish(window)
+        verify(shown("exportSnapshot").enabled, "the Inspector's Export…")
+
+        // a transfer function (log-spaced, so no question) to draw
+        let rows = "Frequency\tMagnitude\tPhase\tCoherence\n"
+        for (let i = 0; i <= 120; ++i) {
+            const f = 20 * Math.pow(1000, i / 120)
+            rows += f.toFixed(2) + "\t" + (4 * Math.sin(i / 12)).toFixed(2) + "\t"
+                    + (170 * Math.sin(i / 20)).toFixed(1) + "\t0.98\n"
+        }
+        compare(app.importExport.importFile(harness.writeFile("Speaker.txt", rows)), 1)
+        tryCompare(app.traces, "count", 2)
+        compare(app.importExport.exportFormats(1).map(format => format.suffix), ["osm", "cal", "txt", "csv", "frd"])
+
+        // the plot image: twice the plot area, the legend only while grabbed
+        const stack = find("plotStack")
+        const area = find("plotArea")
+        const legend = find("imageLegend")
+        verify(!legend.visible)
+        const image = harness.file("plots.png")
+        // the pointer's crosshair isn't in the image, and comes back
+        const axis = find("sharedAxis")
+        axis.crosshairPinned = false
+        axis.crosshair = 3000
+        stack.saveImage(image)
+        verify(legend.visible, "the legend while the plots are grabbed")
+        verify(isNaN(axis.crosshair), "no hover crosshair in the image")
+        tryVerify(() => !stack.capturing, 5000, "the image is written")
+        verify(!legend.visible)
+        // back where it was, or where the pointer is when it is over the
+        // plots (an earlier function can leave it there)
+        verify(!isNaN(axis.crosshair), "the pointer's crosshair is back")
+        const size = harness.imageSize(image)
+        compare(size.width, Math.round(area.width * 2))
+        compare(size.height, Math.round(area.height * 2))
+        // a pinned one stays, its readout on the right of the legend
+        axis.crosshair = 100
+        axis.crosshairPinned = true
+        if (harness.screenshots !== "")
+            stack.saveImage(Qt.resolvedUrl("file://" + harness.screenshots + "/plot-image.png"))
+        else
+            stack.saveImage(image)
+        compare(axis.crosshair, 100)
+        const readout = find("readout")
+        verify(readout.x > legend.x + legend.width, "the readout clears the legend")
+        tryVerify(() => !stack.capturing, 5000)
+    }
+
     // Setup and the main actions with the keyboard alone (PLAN §3.2,
     // DESIGN §17.1): Tab, arrows, Space, Return, G, F6 and the shortcuts.
     function test_keyboardOnly() {

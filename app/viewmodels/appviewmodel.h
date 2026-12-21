@@ -14,6 +14,7 @@
 #include "compareviewmodel.h"
 #include "devicelistviewmodel.h"
 #include "generatorviewmodel.h"
+#include "importexportviewmodel.h"
 #include "layoutviewmodel.h"
 #include "presetsviewmodel.h"
 #include "sessionviewmodel.h"
@@ -48,6 +49,7 @@ class AppViewModel : public QObject
     Q_PROPERTY(GeneratorViewModel *generator READ generator CONSTANT)
     Q_PROPERTY(LayoutViewModel *layout READ layout CONSTANT)
     Q_PROPERTY(PresetsViewModel *presets READ presetsViewModel CONSTANT)
+    Q_PROPERTY(ImportExportViewModel *importExport READ importExport CONSTANT)
     Q_PROPERTY(SessionViewModel *session READ session CONSTANT)
     Q_PROPERTY(SetupViewModel *setup READ setup CONSTANT)
     Q_PROPERTY(SplViewModel *spl READ spl CONSTANT)
@@ -86,6 +88,7 @@ public:
     GeneratorViewModel *generator() const;
     LayoutViewModel *layout() const;
     PresetsViewModel *presetsViewModel() const;
+    ImportExportViewModel *importExport() const;
     SessionViewModel *session() const;
     SetupViewModel *setup() const;
     StatusViewModel *status() const;
@@ -143,6 +146,7 @@ private:
     CompareViewModel *m_compare;
     SplViewModel *m_spl;
     PresetsViewModel *m_presetsViewModel;
+    ImportExportViewModel *m_importExport;
     bool m_splBannerWanted = false;
     StatusViewModel *m_status;
     SetupViewModel *m_setup;

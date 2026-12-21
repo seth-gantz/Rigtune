@@ -8,8 +8,9 @@ import App.Ui
 
 // The window's dialogs (DESIGN.md §3, §11, §12, §13, §15, §16): the
 // command palette, the shortcut sheet, About, Preferences, Calibrate SPL,
-// the preset name and Manage presets, the file dialogs, the unsaved-changes
-// and delete questions, and the recovery prompt.
+// the preset name and Manage presets, the file dialogs (sessions, import
+// and its "Which column is which?" step, export), the unsaved-changes and
+// delete questions, and the recovery prompt.
 Item {
     id: host
 
@@ -18,6 +19,7 @@ Item {
     readonly property bool anyOpen: commandPalette.opened || sheet.opened || about.opened || preferences.opened
                                     || unsaved.opened || recovery.opened || confirm.opened || message.opened
                                     || calibrateSpl.opened || presetName.opened || managePresets.opened
+                                    || importColumns.opened
 
     function openPalette() { commandPalette.open() }
     function openSheet() { sheet.open() }
@@ -26,6 +28,21 @@ Item {
     function openRecovery() { recovery.open() }
     function openFile() { openDialog.open() }
     function exportOsm() { exportOsmDialog.open() }
+    function importFile() { importDialog.open() }
+    // §15: the formats the snapshot at `row` has data for
+    function exportSnapshot(row) {
+        const formats = app.importExport.exportFormats(row)
+        if (formats.length === 0)
+            return
+        exportSnapshotDialog.row = row
+        exportSnapshotDialog.formats = formats
+        exportSnapshotDialog.open()
+    }
+    // §15: `write(url)` grabs and writes the plots
+    function exportImage(write) {
+        exportImageDialog.write = write
+        exportImageDialog.open()
+    }
     function openCalibrateSpl() { calibrateSpl.open() }
     // §13. `kind` < 0: the tab it showed last.
     function openManagePresets(kind) { managePresets.openOn(kind) }
@@ -74,6 +91,12 @@ Item {
             message.open()
         }
     }
+    Connections {
+        target: host.app.importExport
+        function onAskColumns(file, preview, columns) {
+            importColumns.ask(file, preview, columns)
+        }
+    }
 
 
     CommandPalette {
@@ -111,6 +134,10 @@ Item {
         id: managePresets
         app: host.app
     }
+    ImportColumnsDialog {
+        id: importColumns
+        app: host.app
+    }
 
     FileDialog {
         id: openDialog
@@ -141,6 +168,41 @@ Item {
         nameFilters: host.app.session.osmNameFilters
         defaultSuffix: "osm"
         onAccepted: host.app.session.exportOsm(selectedFile)
+    }
+    // File ▸ Import (§15): the kind comes from the file
+    FileDialog {
+        id: importDialog
+        title: qsTr("Import")
+        fileMode: FileDialog.OpenFile
+        nameFilters: [qsTr("Transfer functions and impulse responses (*.txt *.csv *.cal *.frd *.wav)"),
+            qsTr("All files (*)")]
+        onAccepted: host.app.importExport.importFile(selectedFile)
+    }
+    // File ▸ Export ▸ Snapshot (§15)
+    FileDialog {
+        id: exportSnapshotDialog
+        property int row: -1
+        property var formats: []
+        title: qsTr("Export snapshot")
+        fileMode: FileDialog.SaveFile
+        nameFilters: formats.map(format => format.filter)
+        onAccepted: {
+            const format = formats[Math.max(0, Math.min(selectedNameFilter.index, formats.length - 1))]
+            host.app.importExport.exportSnapshot(row, selectedFile, format.suffix)
+        }
+    }
+    // File ▸ Export ▸ Plot image (§15)
+    FileDialog {
+        id: exportImageDialog
+        property var write: null
+        title: qsTr("Export plot image")
+        fileMode: FileDialog.SaveFile
+        nameFilters: [qsTr("PNG image (*.png)")]
+        defaultSuffix: "png"
+        onAccepted: {
+            if (write)
+                write(selectedFile)
+        }
     }
 
     // §16.4: [Save] [Don't save] [Cancel]

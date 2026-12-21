@@ -72,6 +72,9 @@ if(APP_BUILD_UI)
     # Presets (DESIGN.md §13, D69); no audio.
     app_add_test(tst_presets)
     target_link_libraries(tst_presets PRIVATE app_viewmodels)
+    # Import and export (DESIGN.md §15, D70); no audio.
+    app_add_test(tst_import)
+    target_link_libraries(tst_import PRIVATE app_viewmodels)
     # OSM 1.5 files (DESIGN.md §15, D67) over the fixtures OSM 1.5.2 wrote.
     app_add_test(tst_osmfiles)
     target_link_libraries(tst_osmfiles PRIVATE app_viewmodels)

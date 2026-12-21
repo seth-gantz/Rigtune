@@ -18,6 +18,7 @@ qt_add_qml_module(app_viewmodels
         devicelistviewmodel.cpp devicelistviewmodel.h
         format.cpp format.h
         generatorviewmodel.cpp generatorviewmodel.h
+        importexportviewmodel.cpp importexportviewmodel.h
         layoutviewmodel.cpp layoutviewmodel.h
         presetsviewmodel.cpp presetsviewmodel.h
         sessionviewmodel.cpp sessionviewmodel.h

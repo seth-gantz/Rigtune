@@ -1021,6 +1021,21 @@ int TracesViewModel::addFromFile(const QJsonObject &root)
     return row;
 }
 
+int TracesViewModel::addImported(const Shared::Source &source)
+{
+    if (!source) {
+        return -1;
+    }
+    // a snapshot with no measurement to take its colour from (D70)
+    m_assignSlot = m_slotOfAll = true;
+    m_sources->appendItem(source, false);
+    m_assignSlot = m_slotOfAll = false;
+    const int row = rowOf(source->uuid());
+    select(row);
+    recordAdded(tr("Add %1").arg(quotedName(source->uuid())), {source->uuid()});
+    return row;
+}
+
 int TracesViewModel::addDifference(const QUuid &a, const QUuid &b)
 {
     const auto first = source(rowOf(a)), second = source(rowOf(b));
@@ -1916,9 +1931,10 @@ void TracesViewModel::insertTrace(const Shared::Source &source)
     trace.visible = trace.kind == Live || source->active();
 
     // Colour slots (§9.2): a new trace takes a free slot, a snapshot its
-    // source's, and a colour from a file the slot it names, if any.
+    // source's, an imported one a slot no trace uses (D70), and a colour
+    // from a file the slot it names, if any.
     if (m_assignSlot) {
-        trace.slot = freeSlot();
+        trace.slot = freeSlot(m_slotOfAll);
     } else if (!m_slotFrom.isNull()) {
         const int from = rowOf(m_slotFrom);
         trace.slot = from >= 0 ? m_traces.at(from).slot : -1;
@@ -2116,13 +2132,14 @@ TracesViewModel::Kind TracesViewModel::kindOf(const Shared::Source &source)
     return Other;
 }
 
-int TracesViewModel::freeSlot() const
+int TracesViewModel::freeSlot(bool everyTrace) const
 {
-    // The lowest slot no trace in LIVE uses (§9.2); with all eight taken,
-    // the least used one.
+    // The lowest slot no trace in LIVE uses (§9.2), or with `everyTrace`
+    // no trace at all (an import, D70); with all eight taken, the least
+    // used one.
     std::array<int, AppearanceViewModel::SLOTS> uses{};
     for (const auto &trace : m_traces) {
-        if (trace.live && trace.slot >= 0 && trace.slot < AppearanceViewModel::SLOTS) {
+        if ((everyTrace || trace.live) && trace.slot >= 0 && trace.slot < AppearanceViewModel::SLOTS) {
             ++uses[static_cast<std::size_t>(trace.slot)];
         }
     }

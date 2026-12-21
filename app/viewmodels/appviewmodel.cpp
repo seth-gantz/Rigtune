@@ -49,6 +49,7 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     m_spl = new SplViewModel(*m_traces, *m_settings, this);
     m_presetsViewModel = new PresetsViewModel(*m_presets, *m_settings, m_context->audio(), *m_traces, *m_layout,
                                               *m_spl, *m_generator, *m_inputs, this);
+    m_importExport = new ImportExportViewModel(*m_traces, this);
     m_status = new StatusViewModel(m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs, this);
     m_setup = new SetupViewModel(m_context->audio(), m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs,
                                  *m_outputs, *m_layout, *m_appearance, *m_settings, *m_presets, this);
@@ -72,6 +73,9 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     connect(m_presetsViewModel, &PresetsViewModel::message, this, [this](const QString &text) {
         m_banners->show(QStringLiteral("preset"), text, BannerViewModel::Warning);
     });
+    connect(m_importExport, &ImportExportViewModel::message, this, [this](const QString &text) {
+        m_banners->show(QStringLiteral("import"), text, BannerViewModel::Warning);
+    });
     // Setup saves I/O presets through the store
     connect(m_setup, &SetupViewModel::presetsChanged, m_presetsViewModel, &PresetsViewModel::changed);
     connect(m_spl, &SplViewModel::sourceChanged, this, &AppViewModel::updateSplBanner);
@@ -90,7 +94,7 @@ AppViewModel::~AppViewModel()
     // which, as members, would go before ~QObject deletes its children:
     // delete them first, newest first.
     // The history first: its steps may hold deleted traces.
-    const QList<QObject *> owned{m_undo,      m_compare, m_presetsViewModel, m_spl, m_session, m_setup, m_status, m_traces,
+    const QList<QObject *> owned{m_undo,      m_compare, m_importExport, m_presetsViewModel, m_spl, m_session, m_setup, m_status, m_traces,
                                  m_layout,    m_generator, m_outputs, m_inputs, m_commands, m_banners,
                                  m_appearance};
     qDeleteAll(owned);
@@ -149,6 +153,11 @@ LayoutViewModel *AppViewModel::layout() const
 PresetsViewModel *AppViewModel::presetsViewModel() const
 {
     return m_presetsViewModel;
+}
+
+ImportExportViewModel *AppViewModel::importExport() const
+{
+    return m_importExport;
 }
 
 SessionViewModel *AppViewModel::session() const
@@ -348,17 +357,25 @@ void AppViewModel::registerCommands()
                          }
                      }});
     m_commands->add({"file.saveAs", tr("Save as…"), file, sessionGroup, {"Ctrl+Shift+S"}, ui("file.saveAs")});
-    m_commands->add(notYet({"file.import", tr("Import…"), file, sessionGroup, {"Ctrl+I"}, ui("file.import")}));
-    auto exportItem = [&](const QString &id, const QString &text, const QString &menuText, bool ready = false) {
+    m_commands->add({"file.import", tr("Import…"), file, sessionGroup, {"Ctrl+I"}, ui("file.import")});
+    auto exportItem = [&](const QString &id, const QString &text, const QString &menuText) {
         Command command{id, text, file, {}, {}, ui(id)};
         command.submenu = tr("Export");
         command.menuText = menuText;
-        m_commands->add(ready ? command : notYet(command));
+        return command;
     };
-    exportItem("file.exportSnapshot", tr("Export snapshot…"), tr("Snapshot…"));
+    // §15: the current trace, if it is a snapshot
+    auto snapshot = exportItem("file.exportSnapshot", tr("Export snapshot…"), tr("Snapshot…"));
+    snapshot.enabled = [this]() {
+        return !m_importExport->exportFormats(m_traces->currentIndex()).isEmpty();
+    };
+    snapshot.reason = []() {
+        return tr("Select a snapshot first.");
+    };
+    m_commands->add(snapshot);
     // Names the file format, as D15 allows.
-    exportItem("file.exportOsm", tr("Export session as OSM 1.5 file…"), tr("Session as OSM 1.5 file…"), true);
-    exportItem("file.exportImage", tr("Export plot image…"), tr("Plot image…"));
+    m_commands->add(exportItem("file.exportOsm", tr("Export session as OSM 1.5 file…"), tr("Session as OSM 1.5 file…")));
+    m_commands->add(exportItem("file.exportImage", tr("Export plot image…"), tr("Plot image…")));
     m_commands->add({"file.clearRecent", tr("Clear recent files"), {}, {}, {}, [this]() {
                          m_session->clearRecentFiles();
                      }});

@@ -174,6 +174,9 @@ public:
     const QList<OsmFile::Group> &groups() const;
     // Compare's "Keep difference as a trace" (§8): A − B in dB, an undo step.
     int addDifference(const QUuid &a, const QUuid &b);
+    // An imported snapshot (§15): a colour slot of its own, selected, as an
+    // "Add 'name'" undo step.
+    int addImported(const Shared::Source &source);
     // Compare (§8): A and B at full strength and every other trace dimmed
     // to DIMMED; `hidden` (A or B, for Before or After) is not drawn. Null
     // uuids end it.
@@ -317,7 +320,7 @@ private:
     void insertTrace(const Shared::Source &source);
     bool liveSection(const Shared::Source &source, Kind kind) const;
     static Kind kindOf(const Shared::Source &source);
-    int freeSlot() const;
+    int freeSlot(bool everyTrace = false) const;
     void applySlotColor(Trace &trace);
     void syncChart(int row);
     void syncCharts();
@@ -354,6 +357,7 @@ private:
     UndoViewModel *m_undo = nullptr;
     int m_recordDepth = 0;     // inside recordEdit()
     bool m_assignSlot = false; // the next appended source takes a free slot
+    bool m_slotOfAll = false;  // ...free among all traces, not only LIVE's (an import)
     QUuid m_slotFrom;          // ... or this source's slot (snapshots)
     QUuid m_compareA;          // Compare's traces (§8)
     QUuid m_compareB;

@@ -118,9 +118,11 @@ ColumnLayout {
     }
 
     Button {
+        objectName: "exportSnapshot"
         text: qsTr("Export…")
-        enabled: false   // Phase 4 (D50)
+        onClicked: form.app.commands.trigger("file.exportSnapshot")
         ToolTip.visible: hovered
-        ToolTip.text: qsTr("Comes in a later version.")
+        ToolTip.delay: 700
+        ToolTip.text: qsTr("Write this snapshot as osm, cal, txt, csv, frd or wav")
     }
 }

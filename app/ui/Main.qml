@@ -279,6 +279,9 @@ ApplicationWindow {
             case "file.open": dialogs.whenSaved(() => dialogs.openFile()); break
             case "file.saveAs": dialogs.saveFile(null); break
             case "file.exportOsm": dialogs.exportOsm(); break
+            case "file.import": dialogs.importFile(); break
+            case "file.exportSnapshot": dialogs.exportSnapshot(window.app.traces.currentIndex); break
+            case "file.exportImage": dialogs.exportImage((file) => plotStack.saveImage(file)); break
             case "file.quit": window.close(); break
             case "signal.settings": toolbar.openSignalSettings(); break
             case "view.resetView": plotStack.resetView(); break

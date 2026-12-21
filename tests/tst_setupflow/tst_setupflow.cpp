@@ -16,6 +16,8 @@
 #include <vector>
 
 #include <QDir>
+#include <QFile>
+#include <QImageReader>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickStyle>
@@ -102,6 +104,25 @@ public:
         }
     }
 
+    // A file in the run's own folder, for File ▸ Import and the exports
+    Q_INVOKABLE QUrl file(const QString &name) const
+    {
+        return QUrl::fromLocalFile(QDir(m_files.path()).filePath(name));
+    }
+    Q_INVOKABLE QUrl writeFile(const QString &name, const QString &content) const
+    {
+        QFile out(file(name).toLocalFile());
+        if (!out.open(QIODevice::WriteOnly) || out.write(content.toUtf8()) < 0) {
+            return {};
+        }
+        return file(name);
+    }
+    // an image file's size in pixels; invalid if it can't be read
+    Q_INVOKABLE QSize imageSize(const QUrl &image) const
+    {
+        return QImageReader(image.toLocalFile()).size();
+    }
+
     // For the log: what the input monitor reads on `channel`, and how far
     // the reading is from the room noise Setup measured.
     Q_INVOKABLE QString levels(QObject *object, int channel)
@@ -121,6 +142,7 @@ public:
 
 private:
     // declared first, so destroyed after the apps whose settings they hold
+    QTemporaryDir m_files;
     std::vector<std::unique_ptr<QTemporaryDir>> m_folders;
     std::vector<std::unique_ptr<AppViewModel>> m_apps;
 };

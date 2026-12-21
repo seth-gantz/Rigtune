@@ -12,6 +12,7 @@
 add_subdirectory(charts)
 
 add_library(app_services STATIC
+    persistence/importfile.cpp persistence/importfile.h
     persistence/osmfile.cpp persistence/osmfile.h
     persistence/presetstore.cpp persistence/presetstore.h
     persistence/sessionfile.cpp persistence/sessionfile.h

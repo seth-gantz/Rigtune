@@ -294,10 +294,13 @@ Rectangle {
             }
         }
         MenuItem {
-            visible: !row.live
+            visible: row.kind === TracesViewModel.Snapshot
             height: visible ? implicitHeight : 0
-            enabled: false   // Phase 4 (D50)
             text: qsTr("Export…")
+            onTriggered: {
+                row.traces.select(row.index)
+                row.app.commands.trigger("file.exportSnapshot")
+            }
         }
         MenuSeparator {}
         MenuItem {

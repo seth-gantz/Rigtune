@@ -748,12 +748,17 @@ void TestViewModels::commands()
     QVERIFY(!commands.isEnabled("measure.store"));
     QVERIFY(!commands.isEnabled("measure.findDelay"));
     QVERIFY(!commands.isEnabled("edit.duplicate"));
-    QVERIFY(!commands.isEnabled("file.import"));
-    QVERIFY(!commands.trigger("file.import"));
-    const auto later = commands.search("import");
+    // a command not in v1 yet: shown, disabled, with the reason
+    QVERIFY(!commands.isEnabled("help.wavelength"));
+    QVERIFY(!commands.trigger("help.wavelength"));
+    const auto later = commands.search("wavelength");
     QVERIFY(!later.isEmpty());
-    QCOMPARE(later.first().toMap().value("commandId").toString(), QString("file.import"));
+    QCOMPARE(later.first().toMap().value("commandId").toString(), QString("help.wavelength"));
     QCOMPARE(later.first().toMap().value("reason").toString(), QString("Comes in a later version."));
+    // one that waits for a snapshot (§15)
+    QVERIFY(commands.isEnabled("file.import"));
+    QVERIFY(!commands.isEnabled("file.exportSnapshot"));
+    QCOMPARE(commands.reason("file.exportSnapshot"), QString("Select a snapshot first."));
 
     traces.addMeasurement(config(1, 0));
     QVERIFY(commands.isEnabled("measure.store"));

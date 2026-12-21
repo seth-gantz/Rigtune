@@ -12,6 +12,7 @@
 add_subdirectory(charts)
 
 add_library(app_services STATIC
+    persistence/osmfile.cpp persistence/osmfile.h
     persistence/presetstore.cpp persistence/presetstore.h
     persistence/sessionfile.cpp persistence/sessionfile.h
     persistence/settings.cpp persistence/settings.h
@@ -22,7 +23,8 @@ target_compile_definitions(app_services PUBLIC
     APP_ID="${APP_ID}"
     APP_NAME="${APP_NAME}"
     APP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(app_services PUBLIC Qt6::Core)
+# engine: the OSM file check knows its enums (persistence/osmfile.cpp)
+target_link_libraries(app_services PUBLIC Qt6::Core PRIVATE engine)
 app_warnings(app_services)
 
 add_subdirectory(viewmodels)

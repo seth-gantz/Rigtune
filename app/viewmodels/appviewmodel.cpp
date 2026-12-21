@@ -64,6 +64,7 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     connect(m_traces, &TracesViewModel::message, this, [this](const QString &text) {
         m_banners->show(QStringLiteral("traces"), text);
     });
+    connect(m_session, &SessionViewModel::interfaceMissing, this, &AppViewModel::showNotConnected);
 
     registerCommands();
     connectRefresh();
@@ -237,12 +238,7 @@ void AppViewModel::startUp()
     // §3: the interface of each live measurement must be connected.
     for (const auto &device : m_traces->liveDevices()) {
         if (m_inputs->indexOf(device) < 0) {
-            const auto name = device;
-            m_banners->show(QStringLiteral("device"),
-                            tr("%1 is not connected. Connect it, or pick another interface.").arg(name),
-                            BannerViewModel::Warning, {tr("Choose interface…")}, [this](int) {
-                                m_setup->start(false);
-                            });
+            showNotConnected(device);
             return;
         }
     }
@@ -375,15 +371,15 @@ void AppViewModel::registerCommands()
                      }});
     m_commands->add({"file.saveAs", tr("Save as…"), file, sessionGroup, {"Ctrl+Shift+S"}, ui("file.saveAs")});
     m_commands->add(notYet({"file.import", tr("Import…"), file, sessionGroup, {"Ctrl+I"}, ui("file.import")}));
-    auto exportItem = [&](const QString &id, const QString &text, const QString &menuText) {
+    auto exportItem = [&](const QString &id, const QString &text, const QString &menuText, bool ready = false) {
         Command command{id, text, file, {}, {}, ui(id)};
         command.submenu = tr("Export");
         command.menuText = menuText;
-        m_commands->add(notYet(command));
+        m_commands->add(ready ? command : notYet(command));
     };
     exportItem("file.exportSnapshot", tr("Export snapshot…"), tr("Snapshot…"));
     // Names the file format, as D15 allows.
-    exportItem("file.exportOsm", tr("Export session as OSM 1.5 file…"), tr("Session as OSM 1.5 file…"));
+    exportItem("file.exportOsm", tr("Export session as OSM 1.5 file…"), tr("Session as OSM 1.5 file…"), true);
     exportItem("file.exportImage", tr("Export plot image…"), tr("Plot image…"));
     m_commands->add({"file.clearRecent", tr("Clear recent files"), {}, {}, {}, [this]() {
                          m_session->clearRecentFiles();
@@ -744,6 +740,14 @@ void AppViewModel::registerCommands()
         }
         return list;
     });
+}
+
+void AppViewModel::showNotConnected(const QString &name)
+{
+    m_banners->show(QStringLiteral("device"), tr("%1 is not connected. Connect it, or pick another interface.").arg(name),
+                    BannerViewModel::Warning, {tr("Choose interface…")}, [this](int) {
+                        m_setup->start(false);
+                    });
 }
 
 void AppViewModel::connectRefresh()

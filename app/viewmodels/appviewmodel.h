@@ -121,6 +121,7 @@ private:
     void registerCommands();
     void connectRefresh();
     void showEngineMessage(const QString &title, const QString &text);
+    void showNotConnected(const QString &name);   // §3's banner
 
     std::unique_ptr<engine::Context> m_context;
     std::unique_ptr<Settings> m_settings;

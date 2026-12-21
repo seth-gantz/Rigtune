@@ -23,10 +23,14 @@ Item {
     function openPreferences() { preferences.open() }
     function openRecovery() { recovery.open() }
     function openFile() { openDialog.open() }
+    function exportOsm() { exportOsmDialog.open() }
 
     // Saves under a new name, then runs `then` (may be null).
     function saveFile(then) {
         saveDialog.then = then
+        // after an .osm file, its name in this app's format (§15)
+        if (app.session.suggestedFile.toString() !== "")
+            saveDialog.selectedFile = app.session.suggestedFile
         saveDialog.open()
     }
 
@@ -89,7 +93,7 @@ Item {
         id: openDialog
         title: qsTr("Open session")
         fileMode: FileDialog.OpenFile
-        nameFilters: host.app.session.nameFilters
+        nameFilters: host.app.session.openNameFilters
         onAccepted: host.app.session.open(selectedFile)
     }
     FileDialog {
@@ -105,6 +109,15 @@ Item {
             then = null
         }
         onRejected: then = null
+    }
+    // File ▸ Export ▸ Session as OSM 1.5 file (§15)
+    FileDialog {
+        id: exportOsmDialog
+        title: qsTr("Export session as OSM 1.5 file")
+        fileMode: FileDialog.SaveFile
+        nameFilters: host.app.session.osmNameFilters
+        defaultSuffix: "osm"
+        onAccepted: host.app.session.exportOsm(selectedFile)
     }
 
     // §16.4: [Save] [Don't save] [Cancel]

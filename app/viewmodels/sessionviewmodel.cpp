@@ -4,12 +4,14 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QLocale>
 #include <QStandardPaths>
 
 #include "bannerviewmodel.h"
 #include "layoutviewmodel.h"
 #include "persistence/settings.h"
+#include "source/measurement.h"
 #include "source/sourcelist.h"
 #include "tracesviewmodel.h"
 
@@ -50,7 +52,10 @@ SessionViewModel::~SessionViewModel() = default;
 
 QString SessionViewModel::title() const
 {
-    return m_file.isEmpty() ? tr("Untitled") : QFileInfo(m_file.toLocalFile()).completeBaseName();
+    if (!m_file.isEmpty()) {
+        return QFileInfo(m_file.toLocalFile()).completeBaseName();
+    }
+    return m_suggested.isEmpty() ? tr("Untitled") : QFileInfo(m_suggested).completeBaseName();
 }
 
 QUrl SessionViewModel::fileUrl() const
@@ -104,8 +109,27 @@ QStringList SessionViewModel::recentFiles() const
 
 QStringList SessionViewModel::nameFilters() const
 {
-    // .osm joins in Phase 4 (§15)
     return {tr("Session files (*.%1)").arg(SessionFile::extension())};
+}
+
+QStringList SessionViewModel::openNameFilters() const
+{
+    // §15: one filter for both formats
+    return {tr("Session files (*.osm *.%1)").arg(SessionFile::extension())};
+}
+
+QStringList SessionViewModel::osmNameFilters() const
+{
+    // D15: naming the file format
+    return {tr("OSM 1.5 session files (*.osm)")};
+}
+
+QUrl SessionViewModel::suggestedFile() const
+{
+    if (!m_file.isEmpty()) {
+        return m_file;
+    }
+    return m_suggested.isEmpty() ? QUrl() : QUrl::fromLocalFile(m_suggested);
 }
 
 QString SessionViewModel::defaultSuffix() const
@@ -181,8 +205,12 @@ bool SessionViewModel::saveAs(const QUrl &file)
 {
     QString message;
     auto path = file.isLocalFile() ? file.toLocalFile() : file.toString();
-    if (QFileInfo(path).suffix().isEmpty()) {
+    const QFileInfo info(path);
+    if (info.suffix().isEmpty()) {
         path += QLatin1Char('.') + SessionFile::extension();
+    } else if (info.suffix().compare(QLatin1String("osm"), Qt::CaseInsensitive) == 0) {
+        // D67: Save writes this app's format, never over an OSM file
+        path = info.dir().filePath(info.completeBaseName() + QLatin1Char('.') + SessionFile::extension());
     }
     if (!SessionFile::write(path, content(), &message)) {
         emit error(message);
@@ -198,14 +226,70 @@ bool SessionViewModel::saveAs(const QUrl &file)
 bool SessionViewModel::open(const QUrl &file)
 {
     const auto path = file.isLocalFile() ? file.toLocalFile() : file.toString();
+    const QFileInfo info(path);
+    SessionFile::Content content;
     QString message;
-    if (!readInto(path, &message)) {
+    if (!SessionFile::read(path, content, &message)) {
         emit error(message);
         return false;
     }
-    setFile(QUrl::fromLocalFile(path));
+    switch (content.osm) {
+    case OsmFile::Shape::Snapshot:
+    case OsmFile::Shape::Equalizer:
+        // D67: as in OSM, the trace joins the session
+        if (m_traces.addFromFile(content.engine) < 0) {
+            emit error(tr("%1 isn't a session file, or it is damaged.").arg(info.fileName()));
+            return false;
+        }
+        break;
+    case OsmFile::Shape::Session:
+        if (!load(content)) {
+            emit error(tr("Some traces in this file could not be opened."));
+            return false;
+        }
+        // Save asks where, in this app's format (§15)
+        setFile({}, info.dir().filePath(info.completeBaseName() + QLatin1Char('.') + SessionFile::extension()));
+        m_banners.show(QStringLiteral("osm"),
+                       tr("Opened an Open Sound Meter 1.5 file. Saving will use the %1 format; use File ▸ Export ▸ "
+                          "Session as OSM 1.5 file to keep it compatible.")
+                           .arg(QStringLiteral(APP_NAME)));
+        // An OSM file names a measurement's interface only by its name;
+        // the engine keeps its default when the name isn't found.
+        for (const auto &item : OsmFile::flatten(content.engine, nullptr).value("list").toArray()) {
+            const auto data = item.toObject().value("data").toObject();
+            const auto wanted = data.value("deviceName").toString();
+            const auto source = m_sources->getByUUid(QUuid::fromString(data.value("uuid").toString()));
+            const auto *measurement = qobject_cast<const Measurement *>(source.get());
+            if (measurement && !wanted.isEmpty() && measurement->deviceName() != wanted) {
+                emit interfaceMissing(wanted);
+                break;
+            }
+        }
+        break;
+    case OsmFile::Shape::None:
+        if (!load(content)) {
+            emit error(tr("Some traces in this file could not be opened."));
+            return false;
+        }
+        setFile(QUrl::fromLocalFile(path));
+        break;
+    }
     m_settings.addRecentFile(path);
     emit recentFilesChanged();
+    return true;
+}
+
+bool SessionViewModel::exportOsm(const QUrl &file)
+{
+    auto path = file.isLocalFile() ? file.toLocalFile() : file.toString();
+    if (QFileInfo(path).suffix().isEmpty()) {
+        path += QStringLiteral(".osm");
+    }
+    QString message;
+    if (!OsmFile::write(path, engineJson(), &message)) {
+        emit error(message);
+        return false;
+    }
     return true;
 }
 
@@ -268,10 +352,15 @@ bool SessionViewModel::autosaveNow()
     return true;
 }
 
+QJsonObject SessionViewModel::engineJson() const
+{
+    return OsmFile::regroup(m_sources->toSessionJSON(), m_traces.groups());
+}
+
 SessionFile::Content SessionViewModel::content() const
 {
     return {
-        m_sources->toSessionJSON(),
+        engineJson(),
         QJsonObject{
             {"traces", m_traces.toJson()},
             {"layout", m_layout.toJson()},
@@ -282,8 +371,13 @@ SessionFile::Content SessionViewModel::content() const
 bool SessionViewModel::load(const SessionFile::Content &content)
 {
     m_loading = true;
+    m_banners.hide(QStringLiteral("osm"));
     m_traces.clear();
-    const bool ok = m_sources->fromSessionJSON(content.engine);
+    // D67: a group's members join the list in its place
+    QList<OsmFile::Group> groups;
+    const auto engine = OsmFile::flatten(content.engine, &groups);
+    m_traces.setGroups(groups);
+    const bool ok = m_sources->fromSessionJSON(engine);
     m_traces.fromJson(content.app.value("traces").toObject());
     m_layout.fromJson(content.app.value("layout").toObject());
     // §3: measurements stopped
@@ -330,10 +424,11 @@ bool SessionViewModel::readInto(const QString &path, QString *error)
     return true;
 }
 
-void SessionViewModel::setFile(const QUrl &file)
+void SessionViewModel::setFile(const QUrl &file, const QString &suggested)
 {
-    if (m_file != file) {
+    if (m_file != file || m_suggested != suggested) {
         m_file = file;
+        m_suggested = suggested;
         emit fileChanged();
     }
 }

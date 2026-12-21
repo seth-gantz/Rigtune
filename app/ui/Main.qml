@@ -261,6 +261,7 @@ ApplicationWindow {
             case "file.new": dialogs.whenSaved(() => window.app.session.newSession()); break
             case "file.open": dialogs.whenSaved(() => dialogs.openFile()); break
             case "file.saveAs": dialogs.saveFile(null); break
+            case "file.exportOsm": dialogs.exportOsm(); break
             case "file.quit": window.close(); break
             case "signal.settings": toolbar.openSignalSettings(); break
             case "view.resetView": plotStack.resetView(); break

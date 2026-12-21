@@ -30,6 +30,7 @@ Rectangle {
     required property bool editable
     required property string accessibleText
     required property int slot
+    required property string group   // "Group / Inner group" for a member of an OSM group (D67)
 
     property bool renaming: false
     property bool flashing: false
@@ -150,6 +151,29 @@ Rectangle {
             }
         }
 
+        // a member of an OSM group: the group first, quieter, and the "/"
+        // always shown (D67). Short of room, the layout shrinks the group
+        // and the name alike, the group to no less than a few letters.
+        Label {
+            objectName: "traceGroup"
+            visible: !row.renaming && row.group !== ""
+            text: row.group
+            elide: Text.ElideRight
+            color: Theme.textSecondary
+            // whole pixels: the layout rounds 88.4 down to 88, which elides
+            Layout.fillWidth: true
+            Layout.preferredWidth: Math.ceil(implicitWidth)
+            Layout.maximumWidth: Math.ceil(implicitWidth)
+            Layout.minimumWidth: Math.min(Math.ceil(implicitWidth), 40)
+            Layout.alignment: Qt.AlignVCenter
+        }
+        Label {
+            objectName: "traceGroupSeparator"
+            visible: !row.renaming && row.group !== ""
+            text: "/"
+            color: Theme.textSecondary
+            Layout.alignment: Qt.AlignVCenter
+        }
         // name, or the in-place editor
         Label {
             objectName: "traceName"
@@ -197,7 +221,8 @@ Rectangle {
 
         // the quality badge, or "RTA" for a measurement without a reference
         QualityBadge {
-            visible: !row.renaming
+            id: badge
+            visible: !row.renaming && badge.hasContent
             quality: row.quality
             percent: row.qualityPercent
             rtaOnly: row.rtaOnly

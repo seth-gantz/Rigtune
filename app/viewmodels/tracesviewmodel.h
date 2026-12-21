@@ -17,6 +17,7 @@
 
 #include "analysis/bandlevels.h"
 #include "charttrace.h"
+#include "persistence/osmfile.h"
 #include "shared/source_shared.h"
 #include "traceviewmodel.h"
 
@@ -99,6 +100,7 @@ public:
         EditableRole,        // v1 can edit it (not a v1.1 type)
         AccessibleRole,      // "Main L, live measurement, quality good 97 percent, visible"
         SlotRole,
+        GroupRole,           // "Group / Inner group" for a member of an OSM group (D67), or ""
     };
 
     TracesViewModel(std::shared_ptr<SourceList> sources, AppearanceViewModel &appearance,
@@ -162,6 +164,14 @@ public:
     Q_INVOKABLE int storeSelectedOrAll();   // §5.1: the selected live measurements, or every one
     Q_INVOKABLE int storeAllLive();
     Q_INVOKABLE int averageSelected();
+    // The trace of a one-snapshot or equaliser OSM 1.5 file (`root` is the
+    // file's object), added as an undo step; a UUID the session has
+    // already gets a new one. -1 if `root` is neither.
+    int addFromFile(const QJsonObject &root);
+    // A session's groups from an OSM file (D67): their members are rows,
+    // named with the group as a prefix; saving puts them back.
+    void setGroups(const QList<OsmFile::Group> &groups);
+    const QList<OsmFile::Group> &groups() const;
     // Compare's "Keep difference as a trace" (§8): A − B in dB, an undo step.
     int addDifference(const QUuid &a, const QUuid &b);
     // Compare (§8): A and B at full strength and every other trace dimmed
@@ -342,6 +352,8 @@ private:
     QUuid m_compareA;          // Compare's traces (§8)
     QUuid m_compareB;
     QUuid m_compareHidden;
+    QList<OsmFile::Group> m_groups;
+    QHash<QUuid, QString> m_groupPaths;   // member -> "Group / Inner group"
 };
 
 #endif // APP_TRACESVIEWMODEL_H

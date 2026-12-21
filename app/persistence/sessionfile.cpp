@@ -66,14 +66,38 @@ bool read(const QString &path, Content &content, QString *error)
         return fail(QCoreApplication::translate("SessionFile", "%1 isn't a session file, or it is damaged.").arg(name));
     }
     const auto root = document.object();
+    const auto damaged = QCoreApplication::translate("SessionFile", "%1 isn't a session file, or it is damaged.").arg(name);
+    // Checked before anything is loaded, so the open session stays.
+    content.osm = OsmFile::shapeOf(root);
+    if (content.osm != OsmFile::Shape::None && !root.contains("format")) {
+        const bool whole = content.osm == OsmFile::Shape::Session ? root["list"].isArray() : root["data"].isObject();
+        if (!whole) {
+            return fail(damaged);
+        }
+        if (const auto problem = OsmFile::check(root); !problem.isEmpty()) {
+            qWarning("%s: %s", qPrintable(name), qPrintable(problem));
+            return fail(damaged);
+        }
+        content.engine = root;
+        content.app = {};
+        return true;
+    }
+    content.osm = OsmFile::Shape::None;
     if (root["format"].toString() != formatId() || !root["engine"].isObject()) {
-        return fail(QCoreApplication::translate("SessionFile", "%1 isn't a session file, or it is damaged.").arg(name));
+        return fail(damaged);
     }
     if (root["version"].toInt() > VERSION) {
         return fail(QCoreApplication::translate("SessionFile", "%1 was saved by a newer version. Update the app to open it.").arg(name));
     }
     content.engine = root["engine"].toObject();
     content.app = root["app"].toObject();
+    if (OsmFile::shapeOf(content.engine) != OsmFile::Shape::Session || !content.engine["list"].isArray()) {
+        return fail(damaged);
+    }
+    if (const auto problem = OsmFile::check(content.engine); !problem.isEmpty()) {
+        qWarning("%s: %s", qPrintable(name), qPrintable(problem));
+        return fail(damaged);
+    }
     return true;
 }
 

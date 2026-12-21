@@ -14,6 +14,7 @@
 #include "analysis/quality.h"
 #include "appearanceviewmodel.h"
 #include "devicelistviewmodel.h"
+#include "source/equalizer.h"
 #include "source/measurement.h"
 #include "source/sourcelist.h"
 #include "source/stored.h"
@@ -268,6 +269,8 @@ QVariant TracesViewModel::data(const QModelIndex &index, int role) const
         return accessibleText(row);
     case SlotRole:
         return trace.slot;
+    case GroupRole:
+        return m_groupPaths.value(trace.source->uuid());
     default:
         return {};
     }
@@ -312,6 +315,7 @@ QHash<int, QByteArray> TracesViewModel::roleNames() const
         {EditableRole, "editable"},
         {AccessibleRole, "accessibleText"},
         {SlotRole, "slot"},
+        {GroupRole, "group"},
     };
 }
 
@@ -978,6 +982,37 @@ int TracesViewModel::averageSelected()
     const int row = rowOf(average->uuid());
     select(row);
     recordAdded(tr("Add %1").arg(quotedName(average->uuid())), {average->uuid()});
+    return row;
+}
+
+int TracesViewModel::addFromFile(const QJsonObject &root)
+{
+    auto data = root.value(QStringLiteral("data")).toObject();
+    Shared::Source source;
+    switch (OsmFile::shapeOf(root)) {
+    case OsmFile::Shape::Snapshot:
+        source = Shared::Source{std::make_shared<Stored>()};
+        break;
+    case OsmFile::Shape::Equalizer:
+        source = Shared::Source{std::make_shared<Source::Equalizer>()};
+        break;
+    case OsmFile::Shape::Session:
+    case OsmFile::Shape::None:
+        return -1;
+    }
+    if (data.isEmpty()) {
+        return -1;
+    }
+    // the same file twice, or a snapshot the session holds already
+    const auto uuid = QUuid::fromString(data.value(QStringLiteral("uuid")).toString());
+    if (!uuid.isNull() && m_sources->getByUUid(uuid)) {
+        data[QStringLiteral("uuid")] = QUuid::createUuid().toString();
+    }
+    source->fromJSON(data, m_sources.get());
+    m_sources->appendItem(source, false);
+    const int row = rowOf(source->uuid());
+    select(row);
+    recordAdded(tr("Add %1").arg(quotedName(source->uuid())), {source->uuid()});
     return row;
 }
 
@@ -1671,8 +1706,28 @@ void TracesViewModel::clear()
     for (const auto &uuid : std::as_const(uuids)) {
         m_sources->removeItem(uuid);
     }
+    setGroups({});
     m_showHidden = false;
     emit showHiddenChanged();
+}
+
+void TracesViewModel::setGroups(const QList<OsmFile::Group> &groups)
+{
+    m_groups = groups;
+    m_groupPaths.clear();
+    for (const auto &group : groups) {
+        for (const auto &member : group.members) {
+            m_groupPaths.insert(member, OsmFile::groupPath(groups, member));
+        }
+    }
+    if (!m_traces.isEmpty()) {
+        emit dataChanged(index(0), index(rowCount() - 1), {GroupRole, AccessibleRole});
+    }
+}
+
+const QList<OsmFile::Group> &TracesViewModel::groups() const
+{
+    return m_groups;
 }
 
 // --- words
@@ -1779,6 +1834,10 @@ QString TracesViewModel::accessibleText(int row) const
 {
     const auto &trace = m_traces.at(row);
     QStringList parts{trace.source->name()};
+    const auto group = m_groupPaths.value(trace.source->uuid());
+    if (!group.isEmpty()) {
+        parts << tr("in group %1").arg(group);
+    }
     switch (trace.kind) {
     case Live:
         parts << tr("live measurement");

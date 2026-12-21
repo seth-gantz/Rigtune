@@ -21,7 +21,8 @@ class Settings;
 // The session (DESIGN.md §3, §15, §16.4): save and open in the app's own
 // format, autosave every 30 s with a crash marker, recovery, the last
 // session at start, recent files and the unsaved-changes state (T13).
-// Opening .osm files comes in Phase 4.
+// It also opens OSM 1.5 .osm files of every shape and exports the session
+// as one (§15, D67).
 //
 // The data folder holds:
 //   autosave.<ext>  the autosave, every AUTOSAVE_INTERVAL while edited
@@ -37,7 +38,12 @@ class SessionViewModel : public QObject
     Q_PROPERTY(QUrl fileUrl READ fileUrl NOTIFY fileChanged)
     Q_PROPERTY(bool modified READ modified NOTIFY modifiedChanged)
     Q_PROPERTY(QStringList recentFiles READ recentFiles NOTIFY recentFilesChanged)
-    Q_PROPERTY(QStringList nameFilters READ nameFilters CONSTANT)
+    Q_PROPERTY(QStringList nameFilters READ nameFilters CONSTANT)          // Save
+    Q_PROPERTY(QStringList openNameFilters READ openNameFilters CONSTANT)  // Open: also .osm
+    Q_PROPERTY(QStringList osmNameFilters READ osmNameFilters CONSTANT)    // Export as OSM 1.5
+    // where Save as starts: the file, or after opening an .osm file the
+    // same name in this app's format
+    Q_PROPERTY(QUrl suggestedFile READ suggestedFile NOTIFY fileChanged)
     Q_PROPERTY(QString defaultSuffix READ defaultSuffix CONSTANT)
     Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged)
     Q_PROPERTY(QString recoveryTime READ recoveryTime NOTIFY recoveryChanged)
@@ -60,6 +66,9 @@ public:
     QStringList recentFiles() const;
     QStringList nameFilters() const;
     QString defaultSuffix() const;
+    QStringList openNameFilters() const;
+    QStringList osmNameFilters() const;
+    QUrl suggestedFile() const;
     bool autosave() const;
     void setAutosave(bool on);
     bool restoreLastSession() const;
@@ -77,7 +86,11 @@ public:
 
     Q_INVOKABLE bool save();                     // false: ask for a file (saveAs)
     Q_INVOKABLE bool saveAs(const QUrl &file);
+    // Opens a session, or adds the trace of a one-snapshot or equaliser
+    // .osm file to this one (D67).
     Q_INVOKABLE bool open(const QUrl &file);
+    // File ▸ Export ▸ Session as OSM 1.5 file (§15)
+    Q_INVOKABLE bool exportOsm(const QUrl &file);
     // a recent file's path as a URL (QML has no QUrl::fromLocalFile)
     Q_INVOKABLE static QUrl urlOf(const QString &path)
     {
@@ -90,6 +103,8 @@ public:
     Q_INVOKABLE bool autosaveNow();
 
     SessionFile::Content content() const;
+    // the session as OSM 1.5 saves it, groups put back together
+    QJsonObject engineJson() const;
     bool load(const SessionFile::Content &content);
 
 signals:
@@ -100,6 +115,9 @@ signals:
     void preferencesChanged();
     void loaded();
     void error(QString text);
+    // An OSM file's measurement names an interface that is not connected:
+    // it measures with the default one, as in OSM (§3, D67).
+    void interfaceMissing(const QString &name);
 
 private:
     QString path(const QString &name) const;
@@ -107,7 +125,7 @@ private:
     QString lastPath() const;
     QString markerPath() const;
     bool readInto(const QString &path, QString *error);
-    void setFile(const QUrl &file);
+    void setFile(const QUrl &file, const QString &suggested = {});
     void writeMarker();
 
     std::shared_ptr<SourceList> m_sources;
@@ -117,6 +135,7 @@ private:
     Settings &m_settings;
     QString m_folder;
     QUrl m_file;
+    QString m_suggested;   // a path in this app's format, while m_file is empty
     QTimer m_autosave;
     QDateTime m_recoveryTime;
     bool m_modified = false;

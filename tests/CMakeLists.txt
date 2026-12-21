@@ -66,6 +66,11 @@ if(APP_BUILD_UI)
     # Undo and redo (DESIGN.md §14) over the same view models; no audio.
     app_add_test(tst_undo)
     target_link_libraries(tst_undo PRIVATE app_viewmodels)
+    # OSM 1.5 files (DESIGN.md §15, D67) over the fixtures OSM 1.5.2 wrote.
+    app_add_test(tst_osmfiles)
+    target_link_libraries(tst_osmfiles PRIVATE app_viewmodels)
+    target_compile_definitions(tst_osmfiles PRIVATE
+        OSM_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/osm-1.5.2")
 
     # The Setup assistant through its QML (PLAN.md §3.2): a Qt Quick Test
     # over the app's modules and the simulated interface, in real time for

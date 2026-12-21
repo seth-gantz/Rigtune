@@ -24,8 +24,13 @@ Row {
         return ["", "", Theme.textSecondary]
     }
 
+    // whether there is anything to show: a row that hides the badge for
+    // its own reasons uses this too, or "-1%" shows (TraceRow)
+    readonly property bool hasContent: paused || rtaOnly || quality !== TracesViewModel.NoQuality
+
+    objectName: "qualityBadge"
     spacing: 3
-    visible: paused || rtaOnly || quality !== TracesViewModel.NoQuality
+    visible: hasContent
 
     Icon {
         visible: !badge.paused && !badge.rtaOnly && badge.look[0] !== ""

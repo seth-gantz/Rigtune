@@ -445,6 +445,7 @@ TestCase {
         snap("workspace-spectrogram")
         app.layout.layout = LayoutViewModel.TransferFunction
 
+        const wide = Qt.size(window.width, window.height)
         window.width = 1000
         window.height = 720
         wait(500)
@@ -452,6 +453,49 @@ TestCase {
         app.commands.trigger("view.tracesPanel")
         wait(500)
         snap("workspace-narrow-traces-overlay")
+        app.commands.trigger("view.tracesPanel")
+
+        // an OSM 1.5 session (§15, D67): its group's members named with
+        // the group, and the banners for the missing interface and the format
+        window.width = wide.width
+        window.height = wide.height
+        verify(app.session.open(Qt.resolvedUrl("../fixtures/osm-1.5.2/session.osm")))
+        wait(1500)
+        snap("osm-session")
+    }
+
+    // An OSM 1.5 session (§15, D67): a group's members named with their
+    // group, its "/" shown however short the name is cut; and no quality
+    // badge on a trace without coherence (§5.6), which showed "-1%"
+    function test_osmSession() {
+        app.setup.close()
+        tryVerify(() => !app.setup.open)
+        verify(app.session.open(Qt.resolvedUrl("../fixtures/osm-1.5.2/session.osm")))
+        tryCompare(app.traces, "count", 10)
+        waitForPolish(window)
+        const panel = find("tracesPanel")
+        const groups = findAll(panel, "traceGroup", []).filter(label => label.visible)
+        compare(groups.length, 2, "both members of the group")
+        for (const label of groups)
+            compare(label.text, "Fixture group")
+        // in full where the row has room (on the live trace ELC's, not
+        // on the snapshot's, which has a quality badge too)
+        const elc = findAll(panel, "traceName", []).find(label => label.text === "ELC")
+        verify(elc, "ELC")
+        const elcGroup = findAll(elc.parent, "traceGroup", [])[0]
+        tryVerify(() => !elcGroup.truncated, 1000, "\"Fixture group\" is not cut short")
+        compare(findAll(panel, "traceGroupSeparator", []).filter(label => label.visible).length, 2)
+
+        const badges = findAll(panel, "qualityBadge", []).filter(badge => badge.visible)
+        verify(badges.length > 0, "the snapshots have theirs")
+        for (const badge of badges)
+            verify(badge.hasContent, "a badge with nothing to show is hidden")
+        // the weighting curve, a stopped measurement with no data yet
+        for (const name of ["Weighting A", "Fixture measurement"]) {
+            const label = findAll(panel, "traceName", []).find(label => label.text === name)
+            verify(label, name)
+            compare(findAll(label.parent, "qualityBadge", [])[0].visible, false, name + " has no badge")
+        }
     }
 
     // Setup and the main actions with the keyboard alone (PLAN §3.2,

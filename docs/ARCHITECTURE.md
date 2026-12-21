@@ -190,7 +190,7 @@ Rules:
 
 ## 6. Session files
 
-### OSM 1.5.x `.osm` (read; also written for snapshots when asked)
+### OSM 1.5.x `.osm` (read; written by Export)
 
 These are UTF-8 JSON files, written compact. Three top-level shapes are accepted by `SourceList::load()`.
 
@@ -228,6 +228,11 @@ Every item has the keys of `Abstract::Source::toJSON()`:
 
 The engine's existing `fromJSON()` code reads these. v1 loads every type, including those the v1 interface cannot edit yet (PARITY.md), so nothing is lost when a file is opened and saved again.
 
+The app, not the engine, handles two things (`app/persistence/osmfile.*`, D67):
+
+* **Groups.** The app takes each `Group` apart before the engine sees the session: its members join the top-level list in its place, and the group keeps its own keys and its members' UUIDs aside (`OsmFile::flatten`). Saving, in either format, puts the members still there back (`OsmFile::regroup`). The engine's `Group` and its nested `SourceList` stay as they are, unused by v1.
+* **Values the engine trusts.** `fromJSON()` reads numbers and arrays without checking them, and some values crash it or make it allocate gigabytes. `OsmFile::check` refuses a file before anything is loaded if it holds one: an enum number its enum does not declare; a measurement delay beyond ±96 000 samples; a sample rate outside 1 to 768 000; a Union count outside 2 to 10; a filter order outside 1 to 10; a calibration row of fewer than three values, or an impulse row of fewer than two. Each was found by fuzzing the fixtures under ASan and UBSan.
+
 ### Own format
 
 * The extension is chosen with the name (placeholder `.appsession`). The file is JSON:
@@ -242,7 +247,7 @@ The engine's existing `fromJSON()` code reads these. v1 loads every type, includ
 * `engine` is exactly the OSM session object. Old and new code therefore share one reader and writer for measurement data, and a user can extract a `.osm` file from a session.
 * `app` holds interface state only. Readers ignore unknown keys. `version` increases on incompatible changes.
 
-Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by OSM 1.5.2 (`tests/fixtures/osm-1.5.2/`, made in Phase 1 with the Qt 5 build) and compare the data arrays exactly. A snapshot's phase is kept as a complex number and saved as its angle, so a load-and-save can move a phase value by one float ulp; OSM 1.5.2 does this itself, and `roundtrip.json` there records which values. "Exactly" means: equal to what OSM 1.5.2 gives back.
+Tests (`tst_osmfiles`): round-trip every item type; load the `.osm` fixtures saved by OSM 1.5.2 (`tests/fixtures/osm-1.5.2/`, made in Phase 1 with the Qt 5 build) and compare the data arrays exactly. A snapshot's phase is kept as a complex number and saved as its angle, so a load-and-save can move a phase value by an ulp or two, again on every cycle (U20, tests/README.md); OSM 1.5.2 does this itself, and `roundtrip.json` there records which values. "Exactly" means: equal to the engine's own conversion, and on Linux to what OSM 1.5.2 gives back.
 
 ## 7. Build
 

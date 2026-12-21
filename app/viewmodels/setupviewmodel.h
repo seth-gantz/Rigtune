@@ -2,6 +2,8 @@
 #ifndef APP_SETUPVIEWMODEL_H
 #define APP_SETUPVIEWMODEL_H
 
+#include <optional>
+
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -266,6 +268,9 @@ private:
     bool m_internalReference = false;
     QList<bool> m_outputChannels;   // ticked test-signal outputs
     QString m_calibrationFile;
+    // a preset's SPL calibration and reference gain, for the measurement (§13)
+    std::optional<float> m_presetGain;
+    std::optional<float> m_presetOffset;
 
     bool m_listening = false;
     double m_roomNoise;

@@ -18,6 +18,7 @@ Rectangle {
 
     // the level strip's settings, kept while the layout stays (D57)
     property int stripMinutes: 10
+    readonly property var minuteChoices: [1, 5, 10]
     property int stripCurve: TimePlot.CurveA
     property int stripTime: TimePlot.Slow
     property bool stripPaused: false
@@ -113,7 +114,7 @@ Rectangle {
                 Menu {
                     title: qsTr("Level over time span")
                     Repeater {
-                        model: [1, 5, 10]
+                        model: panel.minuteChoices
                         MenuItem {
                             required property int modelData
                             text: qsTr("%1 min").arg(modelData)

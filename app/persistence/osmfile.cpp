@@ -223,6 +223,11 @@ QString check(const QJsonObject &root)
     return {};
 }
 
+QString checkMeasurement(const QJsonObject &data)
+{
+    return checkItem(QStringLiteral("Measurement"), data, QStringLiteral("preset"));
+}
+
 Shape shapeOf(const QJsonObject &root)
 {
     const auto type = root.value(TYPE).toString();

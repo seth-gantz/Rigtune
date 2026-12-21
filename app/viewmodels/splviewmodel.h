@@ -7,6 +7,7 @@
 
 #include <QAbstractListModel>
 #include <QElapsedTimer>
+#include <QJsonArray>
 #include <QPointer>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
@@ -131,6 +132,10 @@ public:
 
     Q_INVOKABLE void setTile(int index, int quantity, int curve, int time, int leqMinutes, bool hold);
     Q_INVOKABLE void setLimit(int index, bool on, double limit);
+    // The tiles as layout presets keep them (§13); setting them checks
+    // each value as the settings' copy is checked, and keeps them there.
+    QJsonArray tilesJson() const;
+    void setTilesJson(const QJsonArray &tiles);
     // §7: clears Leq and peak holds (R does too)
     Q_INVOKABLE void reset();
     // Reads the meters now; the timer does it every UPDATE_MS.
@@ -182,6 +187,7 @@ private:
     float read(const TileState &state) const;
     void save() const;
     void load();
+    void fill(const QJsonArray &tiles);
     void gainChanged();
     void updateCalibrated();
     void readCalibration();

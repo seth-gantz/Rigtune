@@ -47,6 +47,9 @@ QJsonObject regroup(const QJsonObject &session, const QList<Group> &groups);
 // limit, ±96 000 samples. Returns an empty string if `root` (a file of any
 // shape) is fine, otherwise where it isn't, for the log.
 QString check(const QJsonObject &root);
+// The same checks for a measurement's settings alone, as analysis presets
+// keep them (DESIGN.md §13).
+QString checkMeasurement(const QJsonObject &data);
 
 // "Group / Inner group" for an item in a group, or empty.
 QString groupPath(const QList<Group> &groups, const QUuid &item);

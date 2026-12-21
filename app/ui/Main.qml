@@ -82,6 +82,7 @@ ApplicationWindow {
         inspectorShown: window.inspectorShown
         onToggleTraces: window.toggleTraces()
         onToggleInspector: window.toggleInspector()
+        onRequestManagePresets: (kind) => dialogs.openManagePresets(kind)
     }
 
     footer: StatusBar {
@@ -136,6 +137,7 @@ ApplicationWindow {
             SplitView.preferredWidth: 300
             SplitView.minimumWidth: 240
             SplitView.maximumWidth: 460
+            onRequestManagePresets: (kind) => dialogs.openManagePresets(kind)
         }
     }
 
@@ -177,6 +179,7 @@ ApplicationWindow {
         }
         contentItem: Inspector {
             app: window.app
+            onRequestManagePresets: (kind) => dialogs.openManagePresets(kind)
         }
     }
 
@@ -257,6 +260,19 @@ ApplicationWindow {
             case "help.about": dialogs.openAbout(); break
             case "edit.preferences": dialogs.openPreferences(); break
             case "measure.calibrate": dialogs.openCalibrateSpl(); break
+            case "presets.manage": dialogs.openManagePresets(-1); break
+            case "presets.saveIo":
+                dialogs.askPresetName(PresetsViewModel.Io, qsTr("Save I/O preset"),
+                                      (name) => window.app.presets.saveIo(name))
+                break
+            case "presets.saveAnalysis":
+                dialogs.askPresetName(PresetsViewModel.Analysis, qsTr("Save analysis preset"),
+                                      (name) => window.app.presets.saveAnalysis(name))
+                break
+            case "view.saveLayout":
+                dialogs.askPresetName(PresetsViewModel.Layout, qsTr("Save layout as preset"),
+                                      (name) => window.app.presets.saveLayout(name, plotStack.viewState()))
+                break
             case "edit.delete": dialogs.confirmDelete(window.app.traces.selectedRows()); break
             case "edit.rename": window.rename(); break
             case "file.new": dialogs.whenSaved(() => window.app.session.newSession()); break

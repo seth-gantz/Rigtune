@@ -9,7 +9,6 @@ namespace {
 
 const int SMOOTHING_PPO[] = {0, 3, 6, 12, 24, 48};
 constexpr int SMOOTHING_COUNT = 6;
-constexpr int DEFAULT_SMOOTHING = 3;   // 1/12 octave, as in OSM
 
 QVariantMap plot(int type, double share)
 {
@@ -37,6 +36,7 @@ void LayoutViewModel::setLayout(int layout)
     }
     m_layout = layout;
     m_settings.setLayout(layout);
+    setPresetName({});
     emit layoutChanged();
 }
 
@@ -108,7 +108,21 @@ void LayoutViewModel::setCustomPlots(const QVariantList &types)
     m_layout = Custom;
     m_settings.setLayout(Custom);
     if (changed) {
+        setPresetName({});
         emit layoutChanged();
+    }
+}
+
+QString LayoutViewModel::presetName() const
+{
+    return m_presetName;
+}
+
+void LayoutViewModel::setPresetName(const QString &name)
+{
+    if (name != m_presetName) {
+        m_presetName = name;
+        emit presetNameChanged();
     }
 }
 

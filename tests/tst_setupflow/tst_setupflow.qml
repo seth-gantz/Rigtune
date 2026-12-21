@@ -566,6 +566,115 @@ TestCase {
         snap("spl-panel")
     }
 
+    // Presets (§13, D69): the Inspector's analysis preset row, saving
+    // through the name dialog, a saved layout in the layout picker that
+    // puts the plots' settings and the frequency range back, and Manage
+    // presets.
+    function test_presets() {
+        click("setupMeasureOnly")
+        app.setup.deviceId = harness.deviceId
+        click("setupNext")
+        showInput(0)
+        chooseInputs(1, -1)
+        click("setupNext")
+        tryVerify(() => !app.setup.listening, 4000)
+        click("setupNext")
+        click("setupNext")
+        tryVerify(() => !app.setup.open)
+
+        // OSM's defaults are "Default"
+        const button = shown("analysisPreset")
+        compare(button.text, "Default")
+        // the docked Inspector's menu (the overlay has one too)
+        const menu = findChild(button, "analysisPresetMenu")
+        click("analysisPreset")
+        tryVerify(() => menu.opened, 2000, "the preset menu")
+        mouseClick(findChild(menu, "saveAnalysisPreset"))
+        const nameDialog = find("presetNameDialog")
+        tryVerify(() => nameDialog.opened, 2000, "the name dialog")
+        const field = find("presetNameField")
+        compare(field.text, "Analysis")
+        field.text = "default"
+        verify(!find("presetNameOk").enabled, "a built-in name")
+        field.text = "Quick look"
+        snap("preset-name")
+        click("presetNameOk")
+        tryVerify(() => !nameDialog.opened)
+        compare(button.text, "Quick look")
+        compare(app.presets.analysisNames, ["Default", "Quick look"])
+
+        // smoothing is part of it too: either makes it Custom
+        app.layout.smoothing = 1
+        compare(button.text, "Custom")
+        app.layout.smoothing = 3
+        compare(button.text, "Quick look")
+        app.traces.current.measurement.window = 3
+        app.layout.smoothing = 1
+        compare(button.text, "Custom")
+        click("analysisPreset")
+        tryVerify(() => menu.opened, 2000, "the preset menu")
+        const right = menu.contentItem.mapToItem(null, menu.contentItem.width + menu.rightPadding, 0).x
+        verify(Math.abs(right - button.mapToItem(null, button.width, 0).x) < 1, "right edges aligned")
+        compare(menu.itemAt(1).text, "Quick look")
+        snap("analysis-preset-menu")
+        mouseClick(menu.itemAt(1))
+        tryVerify(() => !menu.opened)
+        compare(button.text, "Quick look")
+        compare(app.layout.smoothing, 3)
+        compare(app.traces.current.measurement.window, 1)   // Hann
+        compare(app.undo.undoText, "Undo Load analysis preset 'Quick look'")
+
+        // a layout preset keeps the plots' settings and ranges
+        const axis = find("sharedAxis")
+        axis.setRange(100, 1000)
+        const rtaAxis = findChild(shown("plotSlot0"), "valueAxis")
+        verify(rtaAxis, "the RTA plot's value axis")
+        rtaAxis.setRange(-90, -30)
+        shown("plotSlot0").rtaStyle = FrequencyPlot.RtaBars
+        shown("plotSlot0").showPeaks = true
+        app.commands.trigger("view.saveLayout")
+        tryVerify(() => nameDialog.opened, 2000, "the name dialog")
+        compare(field.text, "RTA + SPL (2)")
+        field.text = "Gig"
+        keyClick(Qt.Key_Return)
+        tryVerify(() => !nameDialog.opened)
+        const picker = shown("layoutPicker")
+        compare(picker.displayText, "Gig")
+
+        app.layout.layout = LayoutViewModel.TransferFunction
+        axis.reset()
+        compare(picker.displayText, "Transfer function")
+        compare(picker.count, 7)   // five built-in, Gig, Manage presets…
+        picker.activated(5)
+        compare(app.layout.presetName, "Gig")
+        compare(app.layout.layout, LayoutViewModel.RtaSpl)
+        compare(picker.displayText, "Gig")
+        tryVerify(() => shown("plotSlot0").rtaStyle === FrequencyPlot.RtaBars, 2000, "the plot's settings")
+        verify(shown("plotSlot0").showPeaks)
+        tryVerify(() => Math.abs(axis.min - 100) < 1e-6 && Math.abs(axis.max - 1000) < 1e-6, 2000,
+                  "the frequency range")
+        const restoredAxis = findChild(shown("plotSlot0"), "valueAxis")
+        tryVerify(() => restoredAxis.min === -90 && restoredAxis.max === -30, 2000, "the RTA plot's range")
+        verify(!app.undo.undoText.includes("Gig"), "layouts are not undone (D14)")
+
+        // Manage presets from the picker's last entry, on the Layouts tab
+        picker.activated(picker.count - 1)
+        const manage = find("managePresetsDialog")
+        tryVerify(() => manage.opened, 2000, "Manage presets")
+        compare(manage.kind, PresetsViewModel.Layout)
+        compare(picker.displayText, "Gig", "the picker shows the layout again")
+        compare(manage.selected, "Gig")
+        click("duplicatePreset")
+        tryCompare(manage, "selected", "Gig copy")
+        compare(app.presets.layoutNames, ["Gig", "Gig copy"])
+        snap("manage-presets")
+        click("deletePreset")
+        click("confirmDeletePreset")
+        tryCompare(app.presets, "layoutNames", ["Gig"])
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !manage.opened)
+    }
+
     // Setup and the main actions with the keyboard alone (PLAN §3.2,
     // DESIGN §17.1): Tab, arrows, Space, Return, G, F6 and the shortcuts.
     function test_keyboardOnly() {

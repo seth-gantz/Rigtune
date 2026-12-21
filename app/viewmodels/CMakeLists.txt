@@ -19,6 +19,7 @@ qt_add_qml_module(app_viewmodels
         format.cpp format.h
         generatorviewmodel.cpp generatorviewmodel.h
         layoutviewmodel.cpp layoutviewmodel.h
+        presetsviewmodel.cpp presetsviewmodel.h
         sessionviewmodel.cpp sessionviewmodel.h
         setupthresholds.cpp setupthresholds.h
         setupviewmodel.cpp setupviewmodel.h

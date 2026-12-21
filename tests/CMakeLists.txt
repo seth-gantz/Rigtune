@@ -66,10 +66,13 @@ if(APP_BUILD_UI)
     # Undo and redo (DESIGN.md §14) over the same view models; no audio.
     app_add_test(tst_undo)
     target_link_libraries(tst_undo PRIVATE app_viewmodels)
-    # OSM 1.5 files (DESIGN.md §15, D67) over the fixtures OSM 1.5.2 wrote.
     # The SPL panel and Calibrate SPL (DESIGN.md §7, §16.2, D68).
     app_add_test(tst_spl)
     target_link_libraries(tst_spl PRIVATE app_viewmodels)
+    # Presets (DESIGN.md §13, D69); no audio.
+    app_add_test(tst_presets)
+    target_link_libraries(tst_presets PRIVATE app_viewmodels)
+    # OSM 1.5 files (DESIGN.md §15, D67) over the fixtures OSM 1.5.2 wrote.
     app_add_test(tst_osmfiles)
     target_link_libraries(tst_osmfiles PRIVATE app_viewmodels)
     target_compile_definitions(tst_osmfiles PRIVATE

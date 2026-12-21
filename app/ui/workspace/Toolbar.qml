@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -17,6 +18,7 @@ ToolBar {
     property bool inspectorShown
     signal toggleTraces
     signal toggleInspector
+    signal requestManagePresets(int kind)
 
     // the signal group grows by about 160 px while it plays (§5.4)
     readonly property bool narrow: width < (app.generator.playing ? 1340 : 1180)
@@ -111,12 +113,46 @@ ToolBar {
 
         ToolSeparator {}
 
-        // 3. Layout
+        // 3. Layout: the five built-in layouts, the saved layout presets,
+        // then "Manage presets…" (§13)
         ComboBox {
             id: layoutPicker
-            model: toolbar.app.layout.layoutNames
-            currentIndex: toolbar.app.layout.layout
-            onActivated: (index) => toolbar.app.layout.layout = index
+            objectName: "layoutPicker"
+            readonly property var builtIn: toolbar.app.layout.layoutNames
+            readonly property var saved: toolbar.app.presets.layoutNames
+            function shownIndex() {
+                const preset = saved.indexOf(toolbar.app.layout.presetName)
+                return preset >= 0 ? builtIn.length + preset : toolbar.app.layout.layout
+            }
+            model: builtIn.concat(saved).concat([qsTr("Manage presets…")])
+            currentIndex: shownIndex()
+            onActivated: (index) => {
+                if (index < builtIn.length) {
+                    toolbar.app.layout.layout = index
+                    toolbar.app.layout.setPresetName("")
+                } else if (index < builtIn.length + saved.length) {
+                    toolbar.app.presets.loadLayout(saved[index - builtIn.length])
+                } else {
+                    toolbar.requestManagePresets(PresetsViewModel.Layout)
+                }
+                currentIndex = Qt.binding(() => shownIndex())
+            }
+            delegate: ItemDelegate {
+                id: layoutItem
+                required property int index
+                required property string modelData
+                width: ListView.view ? ListView.view.width : implicitWidth
+                text: modelData
+                highlighted: layoutPicker.highlightedIndex === index
+                // a line above the saved presets and above Manage presets…
+                Rectangle {
+                    visible: layoutItem.index > 0 && (layoutItem.index === layoutPicker.builtIn.length
+                                                      || layoutItem.index === layoutPicker.count - 1)
+                    width: parent.width
+                    height: 1
+                    color: Theme.grid
+                }
+            }
             focusPolicy: Qt.TabFocus
             Layout.preferredWidth: toolbar.narrow ? 150 : 170
             ToolTip.visible: hovered || visualFocus

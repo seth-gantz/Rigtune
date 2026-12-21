@@ -15,6 +15,8 @@ ColumnLayout {
     required property MeasurementSettingsViewModel measurement
     readonly property MeasurementSettingsViewModel m: measurement
 
+    signal requestManagePresets(int kind)
+
     spacing: 10
 
     function meterFraction(level) {
@@ -218,6 +220,84 @@ ColumnLayout {
         color: Theme.warningText
         wrapMode: Text.Wrap
         Layout.fillWidth: true
+    }
+
+    // Analysis preset [Default ▾] (§13): the preset these settings and the
+    // smoothing match, or Custom; its menu saves them too (D69)
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        Label {
+            text: qsTr("Analysis preset")
+            color: Theme.textSecondary
+        }
+        Button {
+            id: analysisButton
+            objectName: "analysisPreset"
+            readonly property string current: form.app.presets.currentAnalysis
+            text: current !== "" ? current : qsTr("Custom")
+            icon.source: "qrc:/icons/chevron-down.svg"
+            icon.width: 16
+            icon.height: 16
+            LayoutMirroring.enabled: true   // the chevron after the name
+            onClicked: analysisMenu.open()
+            Layout.fillWidth: true
+            Layout.minimumWidth: 60
+            Accessible.role: Accessible.ButtonMenu
+            Accessible.name: qsTr("Analysis preset: %1").arg(text)
+            ToolTip.visible: hovered
+            ToolTip.delay: 700
+            ToolTip.text: qsTr("Resolution, window, averaging, input filter and smoothing, saved under a name.")
+
+            Menu {
+                id: analysisMenu
+                objectName: "analysisPresetMenu"
+                // under the button, right edges aligned: the Inspector is at
+                // the window's right edge
+                x: analysisButton.width - width
+                y: analysisButton.height
+                // as wide as its widest item (Fusion's menus are 200 px), at
+                // most 360 px: long preset names elide
+                width: Math.min(analysisMenu.widestItem() + leftPadding + rightPadding, 360)
+                function widestItem(): real {
+                    let widest = 200 - leftPadding - rightPadding
+                    for (let i = 0; i < count; ++i) {
+                        const item = itemAt(i)
+                        if (item)
+                            widest = Math.max(widest, item.implicitWidth)
+                    }
+                    return widest
+                }
+                Instantiator {
+                    model: form.app.presets.analysisNames
+                    delegate: MenuItem {
+                        required property string modelData
+                        text: modelData
+                        checkable: true
+                        checked: modelData === analysisButton.current
+                        onTriggered: form.app.presets.loadAnalysis(modelData)
+                    }
+                    onObjectAdded: (index, object) => analysisMenu.insertItem(index, object)
+                    onObjectRemoved: (index, object) => analysisMenu.removeItem(object)
+                }
+                MenuSeparator {}
+                MenuItem {
+                    objectName: "saveAnalysisPreset"
+                    text: qsTr("Save as preset…")
+                    onTriggered: form.app.commands.trigger("presets.saveAnalysis")
+                }
+                MenuItem {
+                    objectName: "applyAnalysisToAll"
+                    text: qsTr("Apply to all live measurements")
+                    enabled: form.app.traces.liveCount > 1
+                    onTriggered: form.app.presets.applyAnalysisToAll()
+                }
+                MenuItem {
+                    text: qsTr("Manage presets…")
+                    onTriggered: form.requestManagePresets(PresetsViewModel.Analysis)
+                }
+            }
+        }
     }
 
     // ---- Advanced

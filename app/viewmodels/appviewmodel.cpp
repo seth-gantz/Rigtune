@@ -47,6 +47,8 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     m_traces->setUndo(m_undo);
     m_compare = new CompareViewModel(*m_traces, this);
     m_spl = new SplViewModel(*m_traces, *m_settings, this);
+    m_presetsViewModel = new PresetsViewModel(*m_presets, *m_settings, m_context->audio(), *m_traces, *m_layout,
+                                              *m_spl, *m_generator, *m_inputs, this);
     m_status = new StatusViewModel(m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs, this);
     m_setup = new SetupViewModel(m_context->audio(), m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs,
                                  *m_outputs, *m_layout, *m_appearance, *m_settings, *m_presets, this);
@@ -66,6 +68,12 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
         m_banners->show(QStringLiteral("traces"), text);
     });
     connect(m_session, &SessionViewModel::interfaceMissing, this, &AppViewModel::showNotConnected);
+    connect(m_presetsViewModel, &PresetsViewModel::interfaceMissing, this, &AppViewModel::showNotConnected);
+    connect(m_presetsViewModel, &PresetsViewModel::message, this, [this](const QString &text) {
+        m_banners->show(QStringLiteral("preset"), text, BannerViewModel::Warning);
+    });
+    // Setup saves I/O presets through the store
+    connect(m_setup, &SetupViewModel::presetsChanged, m_presetsViewModel, &PresetsViewModel::changed);
     connect(m_spl, &SplViewModel::sourceChanged, this, &AppViewModel::updateSplBanner);
     connect(m_spl, &SplViewModel::calibratedChanged, this, &AppViewModel::updateSplBanner);
     connect(m_layout, &LayoutViewModel::layoutChanged, this, &AppViewModel::updateSplBanner);
@@ -82,7 +90,7 @@ AppViewModel::~AppViewModel()
     // which, as members, would go before ~QObject deletes its children:
     // delete them first, newest first.
     // The history first: its steps may hold deleted traces.
-    const QList<QObject *> owned{m_undo,      m_compare, m_spl,     m_session, m_setup,    m_status,  m_traces,
+    const QList<QObject *> owned{m_undo,      m_compare, m_presetsViewModel, m_spl, m_session, m_setup, m_status, m_traces,
                                  m_layout,    m_generator, m_outputs, m_inputs, m_commands, m_banners,
                                  m_appearance};
     qDeleteAll(owned);
@@ -136,6 +144,11 @@ GeneratorViewModel *AppViewModel::generator() const
 LayoutViewModel *AppViewModel::layout() const
 {
     return m_layout;
+}
+
+PresetsViewModel *AppViewModel::presetsViewModel() const
+{
+    return m_presetsViewModel;
 }
 
 SessionViewModel *AppViewModel::session() const
@@ -242,8 +255,12 @@ void AppViewModel::startUp()
     }
     const auto preset = m_settings->startupPreset();
     if (!restored && !preset.isEmpty()) {
-        applyIoPreset(preset);
+        m_presetsViewModel->loadIo(preset);   // a missing interface shows its banner
+        m_undo->clear();                      // starting is not an edit
         m_session->setModified(false);
+        if (m_banners->contains(QStringLiteral("device"))) {
+            return;
+        }
     }
     // §3: the interface of each live measurement must be connected.
     for (const auto &device : m_traces->liveDevices()) {
@@ -288,56 +305,6 @@ void AppViewModel::startStop()
         m_traces->startAll();
         m_banners->hide(QStringLiteral("start"));
     }
-}
-
-bool AppViewModel::applyIoPreset(const QString &name)
-{
-    const auto preset = m_presets->load(PresetStore::IO, name);
-    const auto device = preset.value("deviceId").toString();
-    if (preset.isEmpty() || m_inputs->indexOf(device) < 0) {
-        return false;
-    }
-    if (preset.contains("sampleRate")) {
-        m_context->audio().setSampleRate(device, static_cast<unsigned int>(preset.value("sampleRate").toInt()));
-    }
-    MeasurementConfig config;
-    config.deviceId = device;
-    config.micChannel = static_cast<unsigned int>(preset.value("micChannel").toInt());
-    config.referenceChannel = preset.value("measureOnly").toBool()          ? MeasurementConfig::NO_REFERENCE
-                              : preset.value("internalReference").toBool() ? MeasurementConfig::INTERNAL_REFERENCE
-                                                                          : preset.value("referenceChannel").toInt();
-    config.delay = preset.value("delay").toInt();
-
-    int row = m_traces->currentIndex();
-    auto *measurement = m_traces->measurement(row);
-    if (!measurement) {
-        row = m_traces->addMeasurement(config);
-        measurement = m_traces->measurement(row);
-    } else {
-        measurement->setDeviceId(device);
-        measurement->setDataChanel(config.micChannel);
-        const int inputs = static_cast<int>(m_inputs->inputChannels(device).size());
-        measurement->setReferenceChanel(
-            static_cast<unsigned int>(config.referenceChannel >= 0 ? config.referenceChannel : inputs));
-        measurement->setDelay(config.delay);
-        m_traces->setRtaOnly(row, config.referenceChannel == MeasurementConfig::NO_REFERENCE);
-    }
-    const auto calibration = preset.value("calibrationFile").toString();
-    if (measurement && !calibration.isEmpty()
-            && measurement->loadCalibrationFile(QUrl::fromLocalFile(calibration))) {
-        measurement->setCalibration(true);
-    }
-    if (!preset.value("measureOnly").toBool()) {
-        const auto output = preset.value("outputDeviceId").toString();
-        m_generator->setDeviceId(output.isEmpty() ? device : output);
-        QList<int> channels;
-        for (const auto &value : preset.value("outputs").toArray()) {
-            channels.append(value.toInt());
-        }
-        m_generator->setOutputChannels(channels);
-    }
-    m_traces->select(row);
-    return true;
 }
 
 void AppViewModel::showEngineMessage(const QString &title, const QString &text)
@@ -615,7 +582,30 @@ void AppViewModel::registerCommands()
             }
             m_commands->add(item);
         }
-        m_commands->add(notYet({"view.saveLayout", tr("Save layout as preset…"), view, {}, {}, ui("view.saveLayout")}));
+        m_commands->add({"view.saveLayout", tr("Save layout as preset…"), view, {}, {}, ui("view.saveLayout")});
+        // §13: palette only, and the presets' own menus
+        Command saveIo{"presets.saveIo", tr("Save I/O preset…"), {}, {}, {}, ui("presets.saveIo")};
+        saveIo.enabled = [this]() {
+            return m_traces->liveCount() > 0;
+        };
+        saveIo.reason = []() {
+            return tr("Add a measurement first.");
+        };
+        saveIo.keywords = tr("preset interface inputs");
+        m_commands->add(saveIo);
+        Command saveAnalysis{"presets.saveAnalysis", tr("Save analysis preset…"), {}, {}, {},
+                             ui("presets.saveAnalysis")};
+        saveAnalysis.enabled = [this]() {
+            return m_presetsViewModel->hasMeasurement();
+        };
+        saveAnalysis.reason = []() {
+            return tr("Select a live measurement first.");
+        };
+        saveAnalysis.keywords = tr("preset resolution window averaging");
+        m_commands->add(saveAnalysis);
+        Command manage{"presets.manage", tr("Manage presets…"), {}, {}, {}, ui("presets.manage")};
+        manage.keywords = tr("preset rename delete import export");
+        m_commands->add(manage);
         Command hidden{"view.showHidden", tr("Show hidden traces"), view, {}, {"Shift+H"}, [this]() {
                            m_traces->setShowHidden(!m_traces->showHidden());
                        }};
@@ -747,15 +737,20 @@ void AppViewModel::registerCommands()
                              m_traces->selectUuid(uuid);
                          }});
         }
-        for (const auto &name : m_presets->names(PresetStore::IO)) {
+        // A damaged preset says so through PresetsViewModel::message.
+        for (const auto &name : m_presetsViewModel->ioNames()) {
             list.append({QStringLiteral("preset.io.%1").arg(name), tr("Load I/O preset: %1").arg(name), {}, {}, {},
-                         [this, name]() {
-                             if (!applyIoPreset(name)) {
-                                 m_banners->show(QStringLiteral("preset"),
-                                                 tr("The interface of %1 is not connected.").arg(name),
-                                                 BannerViewModel::Warning);
-                             }
-                         }});
+                         [this, name]() { m_presetsViewModel->loadIo(name); }});
+        }
+        for (const auto &name : m_presetsViewModel->layoutNames()) {
+            list.append({QStringLiteral("preset.layout.%1").arg(name), tr("Load layout preset: %1").arg(name), {},
+                         {}, {}, [this, name]() { m_presetsViewModel->loadLayout(name); }});
+        }
+        if (m_presetsViewModel->hasMeasurement()) {
+            for (const auto &name : m_presetsViewModel->analysisNames()) {
+                list.append({QStringLiteral("preset.analysis.%1").arg(name), tr("Load analysis preset: %1").arg(name),
+                             {}, {}, {}, [this, name]() { m_presetsViewModel->loadAnalysis(name); }});
+            }
         }
         return list;
     });

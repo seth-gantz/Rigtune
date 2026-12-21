@@ -13,6 +13,8 @@ Pane {
 
     required property AppViewModel app
     readonly property TracesViewModel traces: app.traces
+
+    signal requestManagePresets(int kind)
     readonly property TraceViewModel trace: traces.current
 
     function focusFirst() {
@@ -143,6 +145,7 @@ Pane {
                     app: inspector.app
                     measurement: inspector.trace.measurement
                     Layout.fillWidth: true
+                    onRequestManagePresets: (kind) => inspector.requestManagePresets(kind)
                 }
                 SnapshotInspector {
                     visible: inspector.trace.kind === TracesViewModel.Snapshot

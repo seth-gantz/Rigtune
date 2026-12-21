@@ -58,6 +58,7 @@ PlotFrame {
 
     ValueAxis {
         id: valueAxisItem
+        objectName: "valueAxis"
         defaultMin: view.range[0]
         defaultMax: view.range[1]
         lowerLimit: view.range[2]

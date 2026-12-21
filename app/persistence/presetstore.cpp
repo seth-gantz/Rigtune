@@ -70,6 +70,48 @@ QJsonObject PresetStore::load(const QString &kind, const QString &name) const
     return QJsonDocument::fromJson(file.readAll()).object();
 }
 
+bool PresetStore::rename(const QString &kind, const QString &from, const QString &to)
+{
+    const auto preset = load(kind, from);
+    if (preset.isEmpty() || to.trimmed().isEmpty() || (to != from && contains(kind, to))) {
+        return false;
+    }
+    if (to == from) {
+        return true;
+    }
+    return save(kind, to, preset) && remove(kind, from);
+}
+
+bool PresetStore::remove(const QString &kind, const QString &name)
+{
+    return QFile::remove(path(kind, name));
+}
+
+QJsonObject PresetStore::readFile(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    const auto object = QJsonDocument::fromJson(file.readAll()).object();
+    const auto kind = object.value("kind").toString();
+    const bool known = kind == QLatin1String(IO) || kind == QLatin1String(LAYOUT) || kind == QLatin1String(ANALYSIS);
+    if (!known || object.value("name").toString().trimmed().isEmpty()) {
+        return {};
+    }
+    return object;
+}
+
+bool PresetStore::writeFile(const QString &path, const QJsonObject &preset)
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    file.write(QJsonDocument(preset).toJson(QJsonDocument::Indented));
+    return file.commit();
+}
+
 QString PresetStore::uniqueName(const QString &kind, const QString &base) const
 {
     if (!contains(kind, base)) {

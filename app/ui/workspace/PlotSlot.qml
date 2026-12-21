@@ -65,6 +65,85 @@ Item {
             loader.item.timeAxis.reset()
     }
 
+    // For layout presets (§13): the settings above, the axis ranges and
+    // the SPL panel's level strip.
+    function viewState() {
+        const state = {
+            type: plotType,
+            coherenceFade: coherenceFade,
+            coherenceMode: coherenceMode,
+            phasePositive: phasePositive,
+            magnitudeLinear: magnitudeLinear,
+            invert: invert,
+            rtaStyle: rtaStyle,
+            rtaSpl: rtaSpl,
+            showPeaks: showPeaks,
+            impulseLog: impulseLog,
+            normalize: normalize,
+            valuesTable: valuesTable
+        }
+        const frequencyView = loader.item as FrequencyPlotView
+        const timeView = loader.item as TimePlotView
+        const panel = loader.item as SplPanel
+        if (frequencyView)
+            state.value = [frequencyView.valueAxis.min, frequencyView.valueAxis.max]
+        if (timeView) {
+            state.value = [timeView.valueAxis.min, timeView.valueAxis.max]
+            state.time = [timeView.timeAxis.min, timeView.timeAxis.max]
+        }
+        if (panel) {
+            state.stripMinutes = panel.stripMinutes
+            state.stripCurve = panel.stripCurve
+            state.stripTime = panel.stripTime
+        }
+        return state
+    }
+    // A preset's values are checked here: anything else keeps its setting.
+    function applyViewState(state) {
+        if (!state || state.type !== plotType)
+            return
+        const flag = (value, fallback) => typeof value === "boolean" ? value : fallback
+        const choice = (value, choices, fallback) => choices.indexOf(value) >= 0 ? value : fallback
+        coherenceFade = flag(state.coherenceFade, coherenceFade)
+        coherenceMode = choice(state.coherenceMode, [FrequencyPlot.CoherenceNormal, FrequencyPlot.CoherenceSquared,
+                                                     FrequencyPlot.CoherenceSnr], coherenceMode)
+        phasePositive = flag(state.phasePositive, phasePositive)
+        magnitudeLinear = flag(state.magnitudeLinear, magnitudeLinear)
+        invert = flag(state.invert, invert)
+        rtaStyle = choice(state.rtaStyle, [FrequencyPlot.RtaLine, FrequencyPlot.RtaBars], rtaStyle)
+        rtaSpl = flag(state.rtaSpl, rtaSpl)
+        showPeaks = flag(state.showPeaks, showPeaks)
+        impulseLog = flag(state.impulseLog, impulseLog)
+        normalize = flag(state.normalize, normalize)
+        valuesTable = flag(state.valuesTable, valuesTable)
+        const panel = loader.item as SplPanel
+        if (panel) {
+            panel.stripMinutes = choice(state.stripMinutes, panel.minuteChoices, panel.stripMinutes)
+            panel.stripCurve = choice(state.stripCurve, [TimePlot.CurveA, TimePlot.CurveC, TimePlot.CurveZ],
+                                      panel.stripCurve)
+            panel.stripTime = choice(state.stripTime, [TimePlot.Fast, TimePlot.Slow], panel.stripTime)
+        }
+        // after the settings' new axis limits, and TimePlotView's own reset
+        // one event later
+        Qt.callLater(plotSlot.restoreRangesLater, state)
+    }
+    function restoreRangesLater(state) {
+        Qt.callLater(plotSlot.restoreRanges, state)
+    }
+    function restoreRanges(state) {
+        const frequencyView = loader.item as FrequencyPlotView
+        const timeView = loader.item as TimePlotView
+        // sequences from C++, not JS arrays
+        const value = state.value ? Array.from(state.value) : []
+        const time = state.time ? Array.from(state.time) : []
+        if (frequencyView && value.length === 2)
+            frequencyView.valueAxis.setRange(Number(value[0]), Number(value[1]))
+        if (timeView && value.length === 2)
+            timeView.valueAxis.setRange(Number(value[0]), Number(value[1]))
+        if (timeView && time.length === 2)
+            timeView.timeAxis.setRange(Number(time[0]), Number(time[1]))
+    }
+
     Loader {
         id: loader
         anchors.fill: parent

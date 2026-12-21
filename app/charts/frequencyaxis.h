@@ -45,7 +45,7 @@ public:
     }
     void setMin(qreal min);
     void setMax(qreal max);
-    void setRange(qreal min, qreal max);
+    Q_INVOKABLE void setRange(qreal min, qreal max);
     qreal lowerLimit() const
     {
         return LOWER_LIMIT;

@@ -31,7 +31,9 @@ qt_add_qml_module(app_ui
         dialogs/CalibrateSplDialog.qml
         dialogs/CommandPalette.qml
         dialogs/Dialogs.qml
+        dialogs/ManagePresetsDialog.qml
         dialogs/PreferencesDialog.qml
+        dialogs/PresetNameDialog.qml
         dialogs/ShortcutSheet.qml
         setup/SetupChannelsStep.qml
         setup/SetupDelayStep.qml

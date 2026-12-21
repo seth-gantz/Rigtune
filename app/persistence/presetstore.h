@@ -6,9 +6,8 @@
 #include <QStringList>
 
 // Presets as JSON files in the app's data folder, one folder per kind
-// (DESIGN.md §13). Phase 3 saves and reads I/O presets for Setup step ⑤;
-// managing them (rename, delete, import, export) and the layout and
-// analysis kinds come in Phase 4.
+// (DESIGN.md §13). Each file holds the preset's name and kind besides its
+// values; what the values mean, and checking them, is PresetsViewModel's.
 class PresetStore
 {
 public:
@@ -19,11 +18,21 @@ public:
     bool contains(const QString &kind, const QString &name) const;
     bool save(const QString &kind, const QString &name, const QJsonObject &preset);
     QJsonObject load(const QString &kind, const QString &name) const;   // empty if missing
+    // false if `from` is missing or `to` is taken or empty
+    bool rename(const QString &kind, const QString &from, const QString &to);
+    bool remove(const QString &kind, const QString &name);
+
+    // A preset file anywhere, for Import: its object, empty unless it is a
+    // JSON object with a name and a known kind.
+    static QJsonObject readFile(const QString &path);
+    static bool writeFile(const QString &path, const QJsonObject &preset);
 
     // `base`, or "base (2)", "base (3)"... whichever is free (§6.5).
     QString uniqueName(const QString &kind, const QString &base) const;
 
     static constexpr const char *IO = "io";
+    static constexpr const char *LAYOUT = "layout";
+    static constexpr const char *ANALYSIS = "analysis";
 
 private:
     QString path(const QString &kind, const QString &name) const;

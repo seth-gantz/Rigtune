@@ -125,7 +125,8 @@ SplViewModel::Tile fromJson(const QJsonObject &object)
     tile.leqMinutes = LEQ_MINUTES.contains(minutes) ? minutes : 10;
     tile.hold = object["hold"].toBool() && holdAllowed(tile.quantity);
     tile.limitOn = object["limitOn"].toBool();
-    tile.limit = object["limit"].toDouble();
+    // the limit field's range (SplTile.qml)
+    tile.limit = std::clamp(object["limit"].toDouble(), -200.0, 200.0);
     return tile;
 }
 
@@ -706,18 +707,39 @@ float SplViewModel::read(const TileState &state) const
     return Analysis::currentLevel(*m_source, selection(state.tile, m_calibrated));
 }
 
-void SplViewModel::save() const
+QJsonArray SplViewModel::tilesJson() const
 {
     QJsonArray tiles;
     for (const auto &state : m_tiles) {
         tiles.append(toJson(state.tile));
     }
-    m_settings.setSplTiles(QString::fromUtf8(QJsonDocument(tiles).toJson(QJsonDocument::Compact)));
+    return tiles;
+}
+
+void SplViewModel::setTilesJson(const QJsonArray &tiles)
+{
+    beginResetModel();
+    fill(tiles);
+    for (auto &state : m_tiles) {
+        state.value = read(state);
+    }
+    endResetModel();
+    save();
+    emit tileCountChanged();
+}
+
+void SplViewModel::save() const
+{
+    m_settings.setSplTiles(QString::fromUtf8(QJsonDocument(tilesJson()).toJson(QJsonDocument::Compact)));
 }
 
 void SplViewModel::load()
 {
-    const auto tiles = QJsonDocument::fromJson(m_settings.splTiles().toUtf8()).array();
+    fill(QJsonDocument::fromJson(m_settings.splTiles().toUtf8()).array());
+}
+
+void SplViewModel::fill(const QJsonArray &tiles)
+{
     std::vector<Tile> list;
     for (const auto &value : tiles) {
         if (list.size() < MAX_TILES) {

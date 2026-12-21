@@ -46,6 +46,54 @@ Pane {
     function resetShares() {
         shares = plots.map(p => p.share)
     }
+
+    // What a layout preset keeps of the stack itself (§13): the heights,
+    // the frequency range, and each plot's settings and ranges.
+    // a delegate's PlotSlot: its first child
+    function slotAt(i) {
+        const entry = plotRepeater.itemAt(i)
+        return entry ? entry.children[0] as PlotSlot : null
+    }
+    function viewState() {
+        const list = []
+        for (let i = 0; i < plotRepeater.count; ++i) {
+            const slot = slotAt(i)
+            if (slot && slot.plotType !== LayoutViewModel.CompareDifference)
+                list.push(slot.viewState())
+        }
+        return {
+            shares: differenceShown ? [] : shares.slice(),
+            frequency: [sharedAxis.min, sharedAxis.max],
+            plots: list
+        }
+    }
+    // Lists in `state` come from C++ as sequences, not JS arrays: hence
+    // Array.from. Unusable values are left out (the axes clamp the rest).
+    function applyViewState(state) {
+        const list = state.plots ? Array.from(state.plots) : []
+        let n = 0
+        for (let i = 0; i < plotRepeater.count; ++i) {
+            const slot = slotAt(i)
+            if (slot && slot.plotType !== LayoutViewModel.CompareDifference)
+                slot.applyViewState(list[n++])
+        }
+        const saved = state.shares ? Array.from(state.shares) : []
+        if (!differenceShown && saved.length === shares.length
+                && saved.every(share => typeof share === "number" && share > 0 && share <= 1)) {
+            const total = saved.reduce((a, b) => a + b, 0)
+            shares = saved.map(share => share / total)
+        }
+        const frequency = state.frequency ? Array.from(state.frequency) : []
+        if (frequency.length === 2)
+            sharedAxis.setRange(Number(frequency[0]), Number(frequency[1]))
+    }
+    Connections {
+        target: stack.app.presets
+        // the layout's plots are rebuilt first
+        function onViewStateRestored(view) {
+            Qt.callLater(() => stack.applyViewState(view))
+        }
+    }
     onPlotsChanged: resetShares()
     Component.onCompleted: resetShares()
 
@@ -58,6 +106,7 @@ Pane {
 
     FrequencyAxis {
         id: sharedAxis
+        objectName: "sharedAxis"
     }
 
     // the plot types that read a reference (transfer function data)
@@ -217,8 +266,10 @@ Pane {
 
                         width: plotColumn.width
 
+                        // first: slotAt() finds it there
                         PlotSlot {
                             id: plotSlot
+                            objectName: "plotSlot" + entry.index
                             width: parent.width
                             height: Math.max(40, plotArea.available * (stack.shares[entry.index] || 0))
                             app: stack.app

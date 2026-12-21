@@ -6,10 +6,10 @@ import QtQuick.Layouts
 import App.ViewModels
 import App.Ui
 
-// The window's dialogs (DESIGN.md §3, §11, §12, §15, §16): the command
-// palette, the shortcut sheet, About, Preferences, Calibrate SPL, the file
-// dialogs, the unsaved-changes and delete questions, and the recovery
-// prompt.
+// The window's dialogs (DESIGN.md §3, §11, §12, §13, §15, §16): the
+// command palette, the shortcut sheet, About, Preferences, Calibrate SPL,
+// the preset name and Manage presets, the file dialogs, the unsaved-changes
+// and delete questions, and the recovery prompt.
 Item {
     id: host
 
@@ -17,7 +17,7 @@ Item {
 
     readonly property bool anyOpen: commandPalette.opened || sheet.opened || about.opened || preferences.opened
                                     || unsaved.opened || recovery.opened || confirm.opened || message.opened
-                                    || calibrateSpl.opened
+                                    || calibrateSpl.opened || presetName.opened || managePresets.opened
 
     function openPalette() { commandPalette.open() }
     function openSheet() { sheet.open() }
@@ -27,6 +27,12 @@ Item {
     function openFile() { openDialog.open() }
     function exportOsm() { exportOsmDialog.open() }
     function openCalibrateSpl() { calibrateSpl.open() }
+    // §13. `kind` < 0: the tab it showed last.
+    function openManagePresets(kind) { managePresets.openOn(kind) }
+    // Asks for a new preset's name, then runs `then(name)`.
+    function askPresetName(kind, title, then) {
+        presetName.ask(kind, title, app.presets.suggestedName(kind), "", then)
+    }
 
     // Saves under a new name, then runs `then` (may be null).
     function saveFile(then) {
@@ -94,6 +100,15 @@ Item {
 
     CalibrateSplDialog {
         id: calibrateSpl
+        app: host.app
+    }
+
+    PresetNameDialog {
+        id: presetName
+        app: host.app
+    }
+    ManagePresetsDialog {
+        id: managePresets
         app: host.app
     }
 

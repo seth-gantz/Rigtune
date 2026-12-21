@@ -15,6 +15,7 @@
 #include "devicelistviewmodel.h"
 #include "generatorviewmodel.h"
 #include "layoutviewmodel.h"
+#include "presetsviewmodel.h"
 #include "sessionviewmodel.h"
 #include "setupviewmodel.h"
 #include "splviewmodel.h"
@@ -46,6 +47,7 @@ class AppViewModel : public QObject
     Q_PROPERTY(DeviceListViewModel *outputs READ outputs CONSTANT)
     Q_PROPERTY(GeneratorViewModel *generator READ generator CONSTANT)
     Q_PROPERTY(LayoutViewModel *layout READ layout CONSTANT)
+    Q_PROPERTY(PresetsViewModel *presets READ presetsViewModel CONSTANT)
     Q_PROPERTY(SessionViewModel *session READ session CONSTANT)
     Q_PROPERTY(SetupViewModel *setup READ setup CONSTANT)
     Q_PROPERTY(SplViewModel *spl READ spl CONSTANT)
@@ -83,6 +85,7 @@ public:
     DeviceListViewModel *outputs() const;
     GeneratorViewModel *generator() const;
     LayoutViewModel *layout() const;
+    PresetsViewModel *presetsViewModel() const;
     SessionViewModel *session() const;
     SetupViewModel *setup() const;
     StatusViewModel *status() const;
@@ -109,10 +112,6 @@ public:
 
     Q_INVOKABLE void resetAverages();          // R: averages and clip latches
     Q_INVOKABLE void startStop();              // Space
-    // Configures a measurement and the test signal from an I/O preset
-    // (§13): the selected live measurement, or a new one. False if its
-    // interface is not connected.
-    Q_INVOKABLE bool applyIoPreset(const QString &name);
 
 signals:
     // A command that needs the interface: a dialog, an in-place editor or
@@ -143,6 +142,7 @@ private:
     UndoViewModel *m_undo;
     CompareViewModel *m_compare;
     SplViewModel *m_spl;
+    PresetsViewModel *m_presetsViewModel;
     bool m_splBannerWanted = false;
     StatusViewModel *m_status;
     SetupViewModel *m_setup;

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <QJsonArray>
 
@@ -15,6 +16,7 @@
 #include "monitor/inputmonitor.h"
 #include "persistence/presetstore.h"
 #include "persistence/settings.h"
+#include "presetsviewmodel.h"
 #include "source/measurement.h"
 #include "tracesviewmodel.h"
 
@@ -557,6 +559,8 @@ void SetupViewModel::applyPreset(const QString &name)
     if (!calibration.isEmpty()) {
         m_calibrationFile = calibration;
     }
+    m_presetGain = PresetsViewModel::levelOf(preset, "gain");
+    m_presetOffset = PresetsViewModel::levelOf(preset, "offset");
     m_presetName = name;
     m_presetNameChosen = true;
     emit channelsChanged();
@@ -707,7 +711,15 @@ void SetupViewModel::applyChannels()
     if (!m_calibrationFile.isEmpty()) {
         if (measurement->loadCalibrationFile(QUrl::fromLocalFile(m_calibrationFile))) {
             measurement->setCalibration(true);
+            m_traces.setCalibrationFile(measurement->uuid(), m_calibrationFile);
         }
+    }
+    // once: Calibrate SPL in step ④ sets the gain after this
+    if (m_presetGain) {
+        measurement->setGain(*std::exchange(m_presetGain, std::nullopt));
+    }
+    if (m_presetOffset) {
+        measurement->setOffset(*std::exchange(m_presetOffset, std::nullopt));
     }
     if (m_mode == TuneSystem) {
         m_generator.setDeviceId(m_outputDeviceId.isEmpty() ? m_deviceId : m_outputDeviceId);
@@ -994,7 +1006,7 @@ QJsonObject SetupViewModel::preset() const
             outputs.append(i);
         }
     }
-    return {
+    QJsonObject preset{
         {"deviceId", m_deviceId},
         {"deviceName", m_inputs.nameOf(m_deviceId)},
         {"sampleRate", sampleRate()},
@@ -1007,6 +1019,12 @@ QJsonObject SetupViewModel::preset() const
         {"calibrationFile", m_calibrationFile},
         {"delay", delaySamples()},
     };
+    // §13: the SPL calibration and the reference gain go with the inputs
+    if (const auto *measurement = m_traces.measurement(measurementRow())) {
+        preset["gain"] = measurement->gain();
+        preset["offset"] = measurement->offset();
+    }
+    return preset;
 }
 
 void SetupViewModel::finishSetup()

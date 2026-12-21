@@ -615,6 +615,7 @@ bool MeasurementSettingsViewModel::loadCalibration(const QUrl &file)
         }
     });
     if (loaded) {
+        m_traces.setCalibrationFile(m_measurement->uuid(), file.toLocalFile());
         emit m_traces.edited();
     }
     return loaded;

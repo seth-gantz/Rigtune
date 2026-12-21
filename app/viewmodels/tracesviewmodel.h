@@ -206,6 +206,10 @@ public:
     bool isRtaOnly(int row) const;
     void setRtaOnly(int row, bool rtaOnly);
     QString measuredWith(int row) const;  // a snapshot's "Measured with" (D46)
+    // The file a measurement's calibration curve was loaded from, for I/O
+    // presets (D69); empty for a curve that came in a session file.
+    QString calibrationFile(int row) const;
+    void setCalibrationFile(const QUuid &uuid, const QString &path);
     float meanCoherence(int row) const;   // the badge's number, 0-1; NaN without data
     void updateQuality();                 // also every second while measuring
     QStringList liveDevices() const;      // devices of the live measurements, first first
@@ -302,6 +306,7 @@ private:
         int slot = -1;
         float coherence = std::numeric_limits<float>::quiet_NaN();
         QString measuredWith;   // snapshots made here (D46)
+        QString calibrationFile;   // where a measurement's curve came from (D69)
         QPointer<Charts::ChartTrace> chart;
         QList<QMetaObject::Connection> connections;
     };

@@ -1282,6 +1282,9 @@ void TestViewModels::setupTuneSystem()
     QCOMPARE(preset.value("measureOnly").toBool(), false);
     QCOMPARE(preset.value("outputs").toArray(), QJsonArray{0});
     QVERIFY(std::abs(preset.value("delay").toInt() - 48) <= 1);
+    // §13: not calibrated yet, so 0 dB, and no reference gain
+    QCOMPARE(preset.value("gain").toDouble(), 0.0);
+    QCOMPARE(preset.value("offset").toDouble(), 0.0);
     QCOMPARE(m_app->layout()->layout(), static_cast<int>(LayoutViewModel::TransferFunction));
     QVERIFY(m_app->traces()->measuring());
     // It was playing in step 4, so it plays again (§6.5, D49).
@@ -1290,7 +1293,7 @@ void TestViewModels::setupTuneSystem()
 
     // The preset applies at the next start, onto a fresh session.
     m_app->traces()->clear();
-    QVERIFY(m_app->applyIoPreset("Test rig"));
+    QVERIFY(m_app->presetsViewModel()->loadIo("Test rig"));
     QCOMPARE(m_app->traces()->liveCount(), 1);
     QCOMPARE(m_app->traces()->measurement(0)->dataChanel(), 1u);
     QVERIFY(std::abs(m_app->traces()->measurement(0)->delay() - 48) <= 1);

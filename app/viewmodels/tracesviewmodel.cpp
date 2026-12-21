@@ -1276,6 +1276,19 @@ QString TracesViewModel::measuredWith(int row) const
     return valid(row) ? m_traces.at(row).measuredWith : QString{};
 }
 
+QString TracesViewModel::calibrationFile(int row) const
+{
+    return valid(row) ? m_traces.at(row).calibrationFile : QString{};
+}
+
+void TracesViewModel::setCalibrationFile(const QUuid &uuid, const QString &path)
+{
+    const int row = rowOf(uuid);
+    if (valid(row)) {
+        m_traces[row].calibrationFile = path;
+    }
+}
+
 float TracesViewModel::meanCoherence(int row) const
 {
     if (!valid(row)) {
@@ -1606,6 +1619,7 @@ QJsonObject TracesViewModel::panelJson(const Trace &trace) const
         {"rtaOnly", trace.rtaOnly},
         {"selected", trace.selected},
         {"measuredWith", trace.measuredWith},
+        {"calibrationFile", trace.calibrationFile},
     };
 }
 
@@ -1620,6 +1634,7 @@ void TracesViewModel::applyPanelJson(Trace &trace, const QJsonObject &item)
     }
     trace.visible = item.value("visible").toBool(trace.visible);
     trace.measuredWith = item.value("measuredWith").toString(trace.measuredWith);
+    trace.calibrationFile = item.value("calibrationFile").toString(trace.calibrationFile);
 }
 
 // --- session

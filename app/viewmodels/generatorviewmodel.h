@@ -100,6 +100,10 @@ public:
 signals:
     void playingChanged();
     void fadingChanged();
+    // Play's fade-in has ended with the signal playing at its level, or
+    // at a lower one set during the fade. Not after Stop, nor after a
+    // level change while playing, which takes effect at once (D63).
+    void fadeInFinished();
     void typeChanged();
     void levelChanged();
     void gainChanged();

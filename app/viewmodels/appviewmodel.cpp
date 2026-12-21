@@ -52,6 +52,11 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     connect(m_setup, &SetupViewModel::openChanged, this, [this]() {
         m_status->setSuspended(m_setup->isOpen());
     });
+    // D63 (PLAN.md open question 19): the seconds before Play and its
+    // fade-in would stay in the transfer functions' low-pass averages for
+    // tens of seconds, as in Setup (D58)
+    connect(m_generator, &GeneratorViewModel::fadeInFinished, m_traces,
+            &TracesViewModel::resetTransferFunctionAverages);
     connect(m_context.get(), &engine::Context::message, this, &AppViewModel::showEngineMessage);
     connect(m_traces, &TracesViewModel::message, this, [this](const QString &text) {
         m_banners->show(QStringLiteral("traces"), text);

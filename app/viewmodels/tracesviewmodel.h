@@ -165,6 +165,10 @@ public:
     // message at once when there is nothing to find, else an empty string.
     Q_INVOKABLE QString findDelay(int row);
     Q_INVOKABLE void resetAverages();
+    // D63: once Play's fade-in ends, the measuring transfer functions
+    // (a reference input or the internal reference, not RTA only, not
+    // paused). Returns how many were reset.
+    int resetTransferFunctionAverages();
     void resetAverage(int row);   // one live measurement's
     // Start (Space): every live measurement that is not paused. Measuring
     // lasts until stopAll(), or until no live measurement is left running

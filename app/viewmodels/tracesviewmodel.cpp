@@ -807,6 +807,19 @@ void TracesViewModel::resetAverages()
     }
 }
 
+int TracesViewModel::resetTransferFunctionAverages()
+{
+    int count = 0;
+    for (const auto &trace : std::as_const(m_traces)) {
+        auto *measurement = qobject_cast<Measurement *>(trace.source.get());
+        if (measurement && trace.kind == Live && !trace.paused && !trace.rtaOnly && measurement->active()) {
+            measurement->resetAverage();
+            ++count;
+        }
+    }
+    return count;
+}
+
 void TracesViewModel::resetAverage(int row)
 {
     if (auto *measurement = this->measurement(row)) {

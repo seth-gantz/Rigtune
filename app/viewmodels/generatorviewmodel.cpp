@@ -127,9 +127,13 @@ void GeneratorViewModel::setLevel(double dBFS)
     // Going down, or up while not fading: the new level now. Going up
     // during the fade: the fade continues to it.
     if (dBFS <= m_gain || !m_fade.isActive()) {
+        const bool fadingIn = m_fade.isActive();
         m_fade.stop();
         applyGain(dBFS);
         emit fadingChanged();
+        if (fadingIn) {
+            emit fadeInFinished();
+        }
     }
 }
 
@@ -172,6 +176,7 @@ void GeneratorViewModel::step()
     if (next >= m_level) {
         m_fade.stop();
         emit fadingChanged();
+        emit fadeInFinished();
     }
 }
 

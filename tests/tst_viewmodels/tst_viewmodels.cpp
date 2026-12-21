@@ -30,6 +30,7 @@
 #include "audio/plugins/simulated.h"
 #include "context/context.h"
 #include "monitor/inputmonitor.h"
+#include "analysis/bandlevels.h"
 #include "math/bessellpf.h"
 #include "source/measurement.h"
 #include "source/stored.h"
@@ -148,6 +149,7 @@ private slots:
     void measuringAndPause();
     void measurementSettings();
     void averagingSettleTimes();
+    void playResetsWhichAverages();
 
     // sessions
     void sessionRoundTrip();
@@ -161,6 +163,7 @@ private slots:
     // real time
     void findDelayOnTheLoopback();
     void findDelayWithoutSignal();
+    void playResetsAveragesAfterItsFade();
     void setupTuneSystem();
     void setupMeasureOnly();
 
@@ -520,6 +523,60 @@ void TestViewModels::averagingSettleTimes()
     }
 }
 
+// D63 (PLAN.md open question 19), the rule: the generator reports the end
+// of Play's fade-in once, when the fade reaches the level or a lower level
+// cuts it short; not after a level change while playing (no fade), nor
+// after Stop during the fade. The app then resets the measuring transfer
+// functions: a reference input or the internal one, not RTA only, not
+// paused, not stopped.
+void TestViewModels::playResetsWhichAverages()
+{
+    auto &generator = *m_app->generator();
+    generator.setDeviceId(DEVICE);
+    generator.setOutputChannels({0});
+    QSignalSpy finished(&generator, &GeneratorViewModel::fadeInFinished);
+
+    generator.setLevel(-50);   // a 0.5 s fade
+    generator.play();
+    QVERIFY(generator.fading());
+    QVERIFY(finished.wait(2000));
+    QCOMPARE(finished.count(), 1);
+    QVERIFY(!generator.fading());
+    QCOMPARE(generator.gain(), -50.0);
+
+    generator.setLevel(-45);   // up, while playing: at once
+    generator.setLevel(-55);   // down: at once
+    QCOMPARE(generator.gain(), -55.0);
+    QCOMPARE(finished.count(), 1);
+
+    generator.stop();
+    generator.setLevel(-20);
+    generator.play();
+    QTest::qWait(200);
+    generator.stop();          // during the fade
+    QTest::qWait(300);
+    QCOMPARE(finished.count(), 1);
+
+    generator.play();
+    QVERIFY(generator.fading());
+    generator.setLevel(GeneratorViewModel::MIN_LEVEL);   // below the fade's gain: ends it
+    QVERIFY(!generator.fading());
+    QCOMPARE(finished.count(), 2);
+    generator.stop();
+
+    auto &traces = *m_app->traces();
+    traces.addMeasurement(config(1, 0));
+    traces.addMeasurement(config(2, MeasurementConfig::INTERNAL_REFERENCE));
+    traces.addMeasurement(config(3, MeasurementConfig::NO_REFERENCE));
+    const int paused = traces.addMeasurement(config(4, 0));
+    traces.stopAll();
+    QCOMPARE(traces.resetTransferFunctionAverages(), 0);   // not measuring
+    traces.startAll();
+    traces.setPaused(paused, true);
+    QCOMPARE(traces.resetTransferFunctionAverages(), 2);
+    traces.stopAll();
+}
+
 void TestViewModels::sessionRoundTrip()
 {
     auto &traces = *m_app->traces();
@@ -852,6 +909,65 @@ void TestViewModels::findDelayWithoutSignal()
     traces.stopAll();
     QCOMPARE(traces.findDelay(row),
              QString("Couldn't find a clear delay. Make sure the test signal is playing and the mic hears it."));
+}
+
+// D63, the effect, in real time on the plain mic: flat at 0 dB, its 48
+// samples of delay matched. 3 s of measuring in silence, then Play at
+// -20 dBFS (a 2 s fade); 4 s after the fade ends, past Long's settle time
+// at Balanced (3.06 s, averagingSettleTimes), every 1/3-octave band from
+// 100 Hz to 10 kHz reads 0 dB.
+//
+// Tolerance 0.5 dB, as tst_setupflow's transfer function after Setup: the
+// settling left is 1 % (0.09 dB), and the mic's noise, 40 dB under the
+// signal, moves a band by about 0.1 dB (tst_simulated); with the reset the
+// worst band read 0.13 to 0.26 dB in six runs here, one under ASan.
+// Without it, most bands read within 0.3 dB but two have no dB value: after
+// the fade's first frames, where the reference is still under the mic's
+// noise and the ratios are large, the low-pass filter undershoots, and two
+// bins' averages are still below zero (-5.1 at 5.5 kHz), so the bands at
+// 5.4 and 8.5 kHz read NaN.
+void TestViewModels::playResetsAveragesAfterItsFade()
+{
+    m_app.reset();
+    m_app = makeApp(m_dir->path(), plainMic());
+    auto &traces = *m_app->traces();
+    auto mic = config(1, 0);
+    mic.delay = 48;
+    const int row = traces.addMeasurement(mic);
+    traces.startAll();
+    QTest::qWait(3000);
+
+    auto &generator = *m_app->generator();
+    generator.setDeviceId(DEVICE);
+    generator.setOutputChannels({0});
+    generator.setLevel(-20);
+    QSignalSpy finished(&generator, &GeneratorViewModel::fadeInFinished);
+    generator.play();
+    QVERIFY(finished.wait(4000));
+    QTest::qWait(4000);
+
+    const auto source = traces.source(row);
+    std::vector<Analysis::Band> bands;
+    source->lock();
+    Analysis::bandLevels(source, 3, Analysis::BandQuantity::Magnitude, bands);
+    source->unlock();
+    float worst = 0, worstAt = 0;
+    int checked = 0;
+    for (const auto &band : bands) {
+        if (band.centre < 100 || band.centre > 10000) {
+            continue;
+        }
+        ++checked;
+        if (!(std::abs(band.value) <= std::abs(worst))) {
+            worst = band.value;
+            worstAt = band.centre;
+        }
+    }
+    qInfo("worst band %.3f dB at %.0f Hz", double(worst), double(worstAt));
+    QVERIFY(checked >= 19);
+    QVERIFY2(std::abs(worst) <= 0.5f, qPrintable(QString("%1 dB at %2 Hz").arg(worst).arg(worstAt)));
+    generator.stop();
+    traces.stopAll();
 }
 
 // §6, the "Tune a system" path, on the plain mic (no filter): levels then

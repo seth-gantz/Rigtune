@@ -47,6 +47,8 @@ public:
                                           // "…" makes a range ("Ctrl+1 … Ctrl+5")
         QString submenu;                  // "Layouts", "Theme", "Export": a submenu of `menu`
         QString menuText;                 // the menu's wording, if not `text` ("Snapshot…" in Export)
+        std::function<QString()> liveText; // the wording now, if it changes ("Undo Rename 'Main L'");
+                                           // `text` stays what the palette matches
         bool separatorBefore = false;     // a menu separator above it
     };
 
@@ -111,6 +113,7 @@ private:
     const Command *find(const QString &id) const;
     QList<Command> dynamicCommands() const;
     static bool singleKey(const QString &sequence);
+    static QString textNow(const Command &command);
     QVariantMap entry(const Command &command, bool recent) const;
 
     Settings &m_settings;

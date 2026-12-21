@@ -34,6 +34,10 @@ ApplicationWindow {
     color: Theme.window
     font.pixelSize: Theme.bodySize
 
+    // §14: a slider drag or a field's typing is one undo step until the
+    // focus moves on.
+    onActiveFocusItemChanged: app.undo.endMerge()
+
     palette {
         window: Theme.panel
         windowText: Theme.textPrimary

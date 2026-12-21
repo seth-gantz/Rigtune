@@ -739,9 +739,10 @@ There are three kinds of preset (#139). Each is a JSON file in the app's data fo
   * SPL calibration.
   * EQ changes join this list in v1.1.
 * **Not undoable:** start/stop measuring, the test signal, view state (zoom, pan, crosshair), layout switching, panel sizes, theme. These are navigation, not edits (D14).
-* **Merging:** dragging a slider or typing in a field is one step, merged until the control loses focus or 1 s passes.
-* **Names:** the Edit menu shows the step name: "Undo Rename 'Main L'", "Redo Delete 2 traces".
+* **Merging:** dragging a slider or typing in a field is one step, merged until the control loses focus or 1 s passes. The second runs from the last change, so a long drag stays one step; a step merged back to where it started is dropped (D65).
+* **Names:** the Edit menu shows the step name: "Undo Rename 'Main L'", "Redo Delete 2 traces". Steps: Rename 'X', Show/Hide 'X', Hide N traces, Show all traces, Change colour of 'X', Move 'X', Duplicate 'X', Delete 'X' / Delete N traces, Store snapshot of 'X' / Store N snapshots, Add 'X' (a new measurement or average), Find delay, Load calibration file, Use calibration / Stop using calibration, and Change ⟨setting⟩ for the Inspector's fields ("Change delay", "Change averaging").
 * **Lifetime:** history is cleared on New session and Open. It does not survive a restart.
+* **What a step keeps** (D65): only the values it changed, so undoing it leaves changes made outside the history alone; a deleted trace is kept as itself, not a copy, until history lets its step go. A Find delay that puts the old delay back (§5.7) takes its step with it. The Setup assistant's changes are not a step (D64).
 
 ---
 
@@ -954,6 +955,8 @@ Each one is the simpler option, where the brief left the choice open.
 | D61 | With a query, the command palette lists matches best first, without group headings; the empty query is grouped (Recent, then the menus) as §11 says. The shortcut sheet shows a key pair as "↑ / ↓" and wraps long actions | Headings that repeat as the menus interleave |
 | D62 | The toolbar's text buttons become icons below 1180 px, or 1340 px while the signal plays, since the signal group grows by about 160 px (§5.4) | One threshold, with the toggles cut off while playing |
 | D63 | When Play's fade-in ends, or a lower level set during the fade cuts it short, the app resets the averages of the measuring transfer functions: live measurements with a reference input or the internal reference, not RTA only, not paused. The app cannot tell which input carries the test signal (D19), so every measurement with a reference counts. A level change while playing takes effect at once and resets nothing, and neither does Stop. Without the reset, the frames from before the signal and from early in the fade stay in the low-pass averages: in `tst_viewmodels`, 4 s after the fade two bins' averages were still below zero, so two bands had no dB value. The averaging itself is unchanged (CLAUDE.md rule 1). PLAN.md open question 19 | Keeping the averages, as OSM does, and pressing R by hand |
+| D64 | The Setup assistant's changes (§3) are not an undo step: it is a guided flow with its own Back and Cancel, and it changes one measurement and the signal over several pages. New measurements, from any command, follow Start and Stop rather than starting at once (a Phase 3 gap) | One step for the whole assistant at Done; recording each page |
+| D65 | An undo step keeps only the values it changed (a trace's settings, colour slot, visibility, RTA only) and puts back only those; a deleted trace stays in its step as the same object, measuring stopped, until history drops the step, then it is destroyed. Merging runs from the last change | Restoring a trace's whole state (it would undo the Setup assistant's later changes too); deleting at once and recreating from JSON |
 
 ---
 

@@ -8,6 +8,7 @@
 #include <QDateTime>
 #include <QJsonArray>
 #include <QLocale>
+#include <QMetaProperty>
 #include <QRegularExpression>
 
 #include "analysis/quality.h"
@@ -18,6 +19,7 @@
 #include "source/stored.h"
 #include "source/union.h"
 #include "traceviewmodel.h"
+#include "undoviewmodel.h"
 
 namespace {
 
@@ -25,6 +27,154 @@ int percent(float coherence)
 {
     return std::isnan(coherence) ? -1 : static_cast<int>(std::lround(coherence * 100.f));
 }
+
+using TraceState = TracesViewModel::TraceState;
+
+QList<QUuid> uuidsOf(const QList<TraceState> &states)
+{
+    QList<QUuid> uuids;
+    for (const auto &state : states) {
+        uuids.append(state.uuid);
+    }
+    return uuids;
+}
+
+// Settings of some traces changed (§14): undo puts the states before
+// back, redo those after. The change was made before the step was pushed.
+class EditStep : public MergingStep
+{
+public:
+    EditStep(TracesViewModel &traces, const QString &text, const QString &key, qint64 time,
+             QList<TraceState> before, QList<TraceState> after)
+        : MergingStep(text, key, time), m_traces(traces), m_before(std::move(before)), m_after(std::move(after))
+    {
+    }
+
+    void undo() override
+    {
+        for (const auto &state : std::as_const(m_before)) {
+            m_traces.applyTraceState(state);
+        }
+    }
+
+    void redo() override
+    {
+        if (m_done) {
+            m_done = false;
+            return;
+        }
+        for (const auto &state : std::as_const(m_after)) {
+            m_traces.applyTraceState(state);
+        }
+    }
+
+protected:
+    bool absorb(const MergingStep &other) override
+    {
+        const auto *next = dynamic_cast<const EditStep *>(&other);
+        if (!next || uuidsOf(next->m_before) != uuidsOf(m_before)) {
+            return false;
+        }
+        for (qsizetype i = 0; i < m_before.size(); ++i) {
+            TracesViewModel::join(m_before[i], m_after[i], next->m_before.at(i), next->m_after.at(i));
+        }
+        return true;
+    }
+
+    bool empty() const override
+    {
+        return m_before == m_after;
+    }
+
+private:
+    TracesViewModel &m_traces;
+    QList<TraceState> m_before;
+    QList<TraceState> m_after;
+    bool m_done = true;
+};
+
+// Traces added or deleted (§14). The step keeps the traces that are out
+// of the list, unchanged, to put them back; it destroys them when the
+// history lets it go.
+class PresenceStep : public QUndoCommand
+{
+public:
+    // `added`: the traces were just added, and undo takes them out;
+    // otherwise the first redo deletes them.
+    PresenceStep(TracesViewModel &traces, const QString &text, QList<QUuid> uuids, bool added)
+        : QUndoCommand(text), m_traces(traces), m_uuids(std::move(uuids)), m_added(added), m_done(added)
+    {
+    }
+
+    ~PresenceStep() override
+    {
+        for (const auto &taken : std::as_const(m_taken)) {
+            taken.source->destroy();
+        }
+    }
+
+    void undo() override
+    {
+        m_added ? take() : restore();
+    }
+
+    void redo() override
+    {
+        if (m_done) {
+            m_done = false;
+            return;
+        }
+        m_added ? restore() : take();
+    }
+
+private:
+    void take()
+    {
+        m_taken = m_traces.takeTraces(m_uuids);
+    }
+
+    void restore()
+    {
+        m_traces.restoreTraces(m_taken);
+        m_taken.clear();
+    }
+
+    TracesViewModel &m_traces;
+    QList<QUuid> m_uuids;
+    QList<TracesViewModel::TakenTrace> m_taken;
+    bool m_added;
+    bool m_done;
+};
+
+// The panel's order changed (§14).
+class OrderStep : public QUndoCommand
+{
+public:
+    OrderStep(TracesViewModel &traces, const QString &text, QList<QUuid> before, QList<QUuid> after)
+        : QUndoCommand(text), m_traces(traces), m_before(std::move(before)), m_after(std::move(after))
+    {
+    }
+
+    void undo() override
+    {
+        m_traces.setOrder(m_before);
+    }
+
+    void redo() override
+    {
+        if (m_done) {
+            m_done = false;
+            return;
+        }
+        m_traces.setOrder(m_after);
+    }
+
+private:
+    TracesViewModel &m_traces;
+    QList<QUuid> m_before;
+    QList<QUuid> m_after;
+    bool m_done = true;
+};
 
 } // namespace
 
@@ -412,7 +562,10 @@ void TracesViewModel::rename(int row, const QString &name)
     if (!valid(row) || trimmed.isEmpty() || trimmed == m_traces.at(row).source->name()) {
         return;
     }
-    m_traces.at(row).source->setName(trimmed);   // nameChanged updates the row
+    const QUuid uuid = uuidAt(row);
+    recordEdit({uuid}, tr("Rename %1").arg(quotedName(uuid)), {}, [&]() {
+        m_traces.at(row).source->setName(trimmed);   // nameChanged updates the row
+    });
     emit edited();
 }
 
@@ -421,6 +574,14 @@ void TracesViewModel::setVisible(int row, bool visible)
     if (!valid(row)) {
         return;
     }
+    const QUuid uuid = uuidAt(row);
+    recordEdit({uuid}, (visible ? tr("Show %1") : tr("Hide %1")).arg(quotedName(uuid)), {}, [&]() {
+        setVisibleRow(row, visible);
+    });
+}
+
+void TracesViewModel::setVisibleRow(int row, bool visible)
+{
     auto &trace = m_traces[row];
     if (trace.kind != Live && trace.source->active() != visible) {
         // A snapshot's or computed trace's `active` is its visibility in
@@ -453,8 +614,11 @@ void TracesViewModel::setSlot(int row, int slot)
     if (!valid(row) || slot < 0 || slot >= AppearanceViewModel::SLOTS) {
         return;
     }
-    m_traces[row].slot = slot;
-    applySlotColor(m_traces[row]);
+    const QUuid uuid = uuidAt(row);
+    recordEdit({uuid}, tr("Change colour of %1").arg(quotedName(uuid)), {}, [&]() {
+        m_traces[row].slot = slot;
+        applySlotColor(m_traces[row]);
+    });
     rowChanged(row, {SlotRole});
     emit edited();
 }
@@ -469,8 +633,11 @@ void TracesViewModel::setCustomColor(int row, const QColor &color)
         setSlot(row, slot);
         return;
     }
-    m_traces[row].slot = -1;
-    m_traces.at(row).source->setColor(color);
+    const QUuid uuid = uuidAt(row);
+    recordEdit({uuid}, tr("Change colour of %1").arg(quotedName(uuid)), {}, [&]() {
+        m_traces[row].slot = -1;
+        m_traces.at(row).source->setColor(color);
+    });
     rowChanged(row, {SlotRole});
     emit edited();
 }
@@ -505,6 +672,20 @@ bool TracesViewModel::moveDown(int row)
 }
 
 bool TracesViewModel::move(int from, int to)
+{
+    if (!recording()) {
+        return moveRow(from, to);
+    }
+    const auto before = order();
+    const QString text = tr("Move %1").arg(quotedName(uuidAt(from)));
+    if (!moveRow(from, to)) {
+        return false;
+    }
+    m_undo->push(new OrderStep(*this, text, before, order()));
+    return true;
+}
+
+bool TracesViewModel::moveRow(int from, int to)
 {
     if (!valid(from) || !valid(to) || from == to || m_traces.at(from).live != m_traces.at(to).live) {
         return false;
@@ -550,6 +731,7 @@ int TracesViewModel::duplicate(int row)
     }
     copy->setName(uniqueName(original.source->name()));
     const bool rtaOnly = original.rtaOnly;
+    const QString text = tr("Duplicate %1").arg(quotedName(original.source->uuid()));
     m_assignSlot = true;
     m_sources->appendItem(copy, false);
     m_assignSlot = false;
@@ -562,6 +744,7 @@ int TracesViewModel::duplicate(int row)
         rowChanged(newRow);
         select(newRow);
         emit chartTracesChanged();
+        recordAdded(text, {copy->uuid()});
     }
     return newRow;
 }
@@ -633,9 +816,19 @@ void TracesViewModel::remove(const QList<int> &rows)
 {
     // The caller has asked about dependents (§5.6); they go too.
     const auto uuids = withDependents(rows);
-    for (const auto &uuid : uuids) {
-        m_sources->removeItem(uuid);
+    if (uuids.isEmpty()) {
+        return;
     }
+    if (!recording()) {
+        for (const auto &uuid : uuids) {
+            m_sources->removeItem(uuid);
+        }
+        return;
+    }
+    // The step's first redo takes them out, kept for undo.
+    const QString text = uuids.size() == 1 ? tr("Delete %1").arg(quotedName(uuids.first()))
+                                           : tr("Delete %1 traces").arg(uuids.size());
+    m_undo->push(new PresenceStep(*this, text, uuids, false));
 }
 
 void TracesViewModel::removeSelected()
@@ -645,17 +838,29 @@ void TracesViewModel::removeSelected()
 
 void TracesViewModel::hideSelected()
 {
-    const auto rows = selectedRows();
-    for (int row : rows) {
-        setVisible(row, false);
+    QList<QUuid> uuids;
+    for (int row : selectedRows()) {
+        uuids.append(uuidAt(row));
     }
+    if (uuids.isEmpty()) {
+        return;
+    }
+    const QString text = uuids.size() == 1 ? tr("Hide %1").arg(quotedName(uuids.first()))
+                                           : tr("Hide %1 traces").arg(uuids.size());
+    recordEdit(uuids, text, {}, [&]() {
+        for (const auto &uuid : std::as_const(uuids)) {
+            setVisible(rowOf(uuid), false);
+        }
+    });
 }
 
 void TracesViewModel::showAll()
 {
-    for (int row = 0; row < m_traces.size(); ++row) {
-        setVisible(row, true);
-    }
+    recordEdit(order(), tr("Show all traces"), {}, [&]() {
+        for (int row = 0; row < m_traces.size(); ++row) {
+            setVisible(row, true);
+        }
+    });
 }
 
 int TracesViewModel::storeSnapshot(int row)
@@ -694,9 +899,30 @@ int TracesViewModel::storeSnapshot(int row)
         if (newRow == m_currentRow) {
             m_current->setTrace(newRow);
         }
+        recordAdded(tr("Store snapshot of %1").arg(quotedName(source->uuid())), {snapshot->uuid()});
         emit snapshotStored(newRow, snapshot->name());
     }
     return newRow;
+}
+
+int TracesViewModel::storeSnapshots(const QList<QUuid> &live)
+{
+    // One step for them all.
+    QList<QUuid> stored;
+    ++m_recordDepth;
+    for (const auto &uuid : live) {
+        const int row = storeSnapshot(rowOf(uuid));
+        if (row >= 0) {
+            stored.append(uuidAt(row));
+        }
+    }
+    --m_recordDepth;
+    if (stored.size() == 1) {
+        recordAdded(tr("Store snapshot of %1").arg(quotedName(live.first())), stored);
+    } else {
+        recordAdded(tr("Store %1 snapshots").arg(stored.size()), stored);
+    }
+    return static_cast<int>(stored.size());
 }
 
 int TracesViewModel::storeSelectedOrAll()
@@ -710,11 +936,7 @@ int TracesViewModel::storeSelectedOrAll()
     if (live.isEmpty()) {
         return storeAllLive();
     }
-    int stored = 0;
-    for (const auto &uuid : std::as_const(live)) {
-        stored += storeSnapshot(rowOf(uuid)) >= 0 ? 1 : 0;
-    }
-    return stored;
+    return storeSnapshots(live);
 }
 
 int TracesViewModel::storeAllLive()
@@ -725,11 +947,7 @@ int TracesViewModel::storeAllLive()
             live.append(trace.source->uuid());
         }
     }
-    int stored = 0;
-    for (const auto &uuid : std::as_const(live)) {
-        stored += storeSnapshot(rowOf(uuid)) >= 0 ? 1 : 0;
-    }
-    return stored;
+    return storeSnapshots(live);
 }
 
 int TracesViewModel::averageSelected()
@@ -759,6 +977,7 @@ int TracesViewModel::averageSelected()
     m_assignSlot = false;
     const int row = rowOf(average->uuid());
     select(row);
+    recordAdded(tr("Add %1").arg(quotedName(average->uuid())), {average->uuid()});
     return row;
 }
 
@@ -777,11 +996,18 @@ QString TracesViewModel::findDelay(int row)
         return noPeak;
     }
     const int previous = measurement->delay();
-    measurement->setDelay(static_cast<int>(measurement->estimated()));
-    emit edited();
-
     const QUuid uuid = measurement->uuid();
-    QTimer::singleShot(FIND_DELAY_CHECK, this, [this, uuid, previous, noPeak]() {
+    recordEdit({uuid}, tr("Find delay"), {}, [&]() {
+        measurement->setDelay(static_cast<int>(measurement->estimated()));
+    });
+    emit edited();
+    // The step, while it is the last one, so that putting the old delay
+    // back can drop it.
+    const QUndoCommand *step = m_undo ? m_undo->top() : nullptr;
+    const int stepIndex = m_undo ? m_undo->index() : -1;
+    const int stepCount = m_undo ? m_undo->count() : -1;
+
+    QTimer::singleShot(FIND_DELAY_CHECK, this, [this, uuid, previous, noPeak, step, stepIndex, stepCount]() {
         const int row = rowOf(uuid);
         auto *measurement = this->measurement(row);
         if (!measurement) {
@@ -790,6 +1016,12 @@ QString TracesViewModel::findDelay(int row)
         const float coherence = meanCoherence(row);
         if (std::isnan(coherence) || coherence < Analysis::QUALITY_FAIR) {
             measurement->setDelay(previous);
+            if (m_undo && step && m_undo->top() == step && m_undo->index() == stepIndex
+                    && m_undo->count() == stepCount) {
+                // An obsolete step is dropped without being undone.
+                const_cast<QUndoCommand *>(step)->setObsolete(true);
+                m_undo->undo();
+            }
             emit delayNotFound(uuid, noPeak);
         } else {
             emit delayFound(uuid);
@@ -880,6 +1112,9 @@ int TracesViewModel::newMeasurement()
     }
     const int row = addMeasurement(config);
     select(row);
+    if (row >= 0) {
+        recordAdded(tr("Add %1").arg(quotedName(uuidAt(row))), {uuidAt(row)});
+    }
     return row;
 }
 
@@ -911,9 +1146,9 @@ int TracesViewModel::addMeasurement(const MeasurementConfig &config)
     const int row = rowOf(measurement->uuid());
     if (row >= 0) {
         setRtaOnly(row, config.referenceChannel == MeasurementConfig::NO_REFERENCE);
-        if (m_running) {
-            measurement->setActive(true);
-        }
+        // The engine starts a new measurement; here it follows Start and
+        // Stop, as a duplicate does.
+        measurement->setActive(m_running);
         rowChanged(row);
     }
     return row;
@@ -1034,21 +1269,286 @@ QList<int> TracesViewModel::liveChannels(const QString &deviceId) const
     return channels;
 }
 
+// --- undo (§14)
+
+void TracesViewModel::setUndo(UndoViewModel *undo)
+{
+    m_undo = undo;
+}
+
+UndoViewModel *TracesViewModel::undo() const
+{
+    return m_undo;
+}
+
+QUuid TracesViewModel::uuidAt(int row) const
+{
+    return valid(row) ? m_traces.at(row).source->uuid() : QUuid{};
+}
+
+QString TracesViewModel::quotedName(const QUuid &uuid) const
+{
+    const int row = rowOf(uuid);
+    return tr("'%1'").arg(valid(row) ? m_traces.at(row).source->name() : QString{});
+}
+
+bool TracesViewModel::TraceState::operator==(const TraceState &other) const
+{
+    return uuid == other.uuid && values == other.values;
+}
+
+void TracesViewModel::keepChanged(TraceState &before, TraceState &after)
+{
+    const auto keys = before.values.keys();
+    for (const auto &key : keys) {
+        if (after.values.contains(key) && after.values.value(key) == before.values.value(key)) {
+            before.values.remove(key);
+            after.values.remove(key);
+        }
+    }
+}
+
+void TracesViewModel::join(TraceState &before, TraceState &after, const TraceState &nextBefore,
+                           const TraceState &nextAfter)
+{
+    for (auto it = nextAfter.values.cbegin(); it != nextAfter.values.cend(); ++it) {
+        if (!before.values.contains(it.key())) {
+            before.values.insert(it.key(), nextBefore.values.value(it.key()));
+        }
+        after.values.insert(it.key(), it.value());
+    }
+    keepChanged(before, after);
+}
+
+TracesViewModel::TraceState TracesViewModel::traceState(const QUuid &uuid) const
+{
+    TraceState state;
+    state.uuid = uuid;
+    const int row = rowOf(uuid);
+    if (!valid(row)) {
+        return state;
+    }
+    const auto &trace = m_traces.at(row);
+    const QObject *object = trace.source.get();
+    const auto *meta = object->metaObject();
+    // From Abstract::Source's own properties on: QObject's objectName is
+    // not a setting.
+    for (int i = QObject::staticMetaObject.propertyCount(); i < meta->propertyCount(); ++i) {
+        const auto property = meta->property(i);
+        const QByteArray name = property.name();
+        if (!property.isWritable() || !property.isStored() || name == "active" || name == "sampleRate") {
+            continue;
+        }
+        state.values.insert(QString::fromLatin1(name), property.read(object));
+    }
+    if (const auto *measurement = qobject_cast<const Measurement *>(object)) {
+        state.values.insert(QStringLiteral("@calibration"), measurement->calibrationJSON());
+    }
+    state.values.insert(QStringLiteral("@visible"), trace.visible);
+    state.values.insert(QStringLiteral("@slot"), trace.slot);
+    state.values.insert(QStringLiteral("@rtaOnly"), trace.rtaOnly);
+    return state;
+}
+
+void TracesViewModel::applyTraceState(const TraceState &state)
+{
+    const int row = rowOf(state.uuid);
+    if (!valid(row)) {
+        return;
+    }
+    const auto current = traceState(state.uuid);
+    const auto &values = state.values;
+    auto changed = [&values, &current](const QString &key) {
+        return values.contains(key) && values.value(key) != current.values.value(key);
+    };
+    QObject *object = m_traces.at(row).source.get();
+    const auto *meta = object->metaObject();
+    // The device first: a new device limits the channel numbers to its own.
+    QList<QByteArray> names{"deviceId"};
+    for (int i = QObject::staticMetaObject.propertyCount(); i < meta->propertyCount(); ++i) {
+        const QByteArray name = meta->property(i).name();
+        if (name != "deviceId") {
+            names.append(name);
+        }
+    }
+    for (const auto &name : std::as_const(names)) {
+        const auto key = QString::fromLatin1(name);
+        if (changed(key)) {
+            object->setProperty(name.constData(), values.value(key));
+        }
+    }
+    auto *measurement = qobject_cast<Measurement *>(object);
+    if (measurement && changed(QStringLiteral("@calibration"))) {
+        measurement->setCalibrationJSON(values.value(QStringLiteral("@calibration")).toJsonObject());
+    }
+    if (changed(QStringLiteral("@rtaOnly"))) {
+        setRtaOnly(row, values.value(QStringLiteral("@rtaOnly")).toBool());
+    }
+    if (changed(QStringLiteral("@visible"))) {
+        setVisibleRow(row, values.value(QStringLiteral("@visible")).toBool());
+    }
+    if (changed(QStringLiteral("@slot"))) {
+        m_traces[row].slot = values.value(QStringLiteral("@slot")).toInt();
+        applySlotColor(m_traces[row]);
+        rowChanged(row, {SlotRole});
+    }
+    if (row == m_currentRow) {
+        m_current->setTrace(row);
+    }
+    emit edited();
+}
+
+bool TracesViewModel::recording() const
+{
+    return m_undo && !m_undo->replaying() && m_recordDepth == 0;
+}
+
+void TracesViewModel::recordEdit(const QList<QUuid> &uuids, const QString &text, const QString &mergeKey,
+                                 const std::function<void()> &change)
+{
+    if (!recording()) {
+        change();
+        return;
+    }
+    QList<TraceState> before;
+    for (const auto &uuid : uuids) {
+        before.append(traceState(uuid));
+    }
+    ++m_recordDepth;
+    change();
+    --m_recordDepth;
+    QList<TraceState> after;
+    for (qsizetype i = 0; i < uuids.size(); ++i) {
+        after.append(traceState(uuids.at(i)));
+        keepChanged(before[i], after[i]);
+    }
+    if (before != after) {
+        m_undo->push(new EditStep(*this, text, mergeKey, m_undo->now(), before, after));
+    }
+}
+
+void TracesViewModel::recordAdded(const QString &text, const QList<QUuid> &uuids)
+{
+    if (recording() && !uuids.isEmpty()) {
+        m_undo->push(new PresenceStep(*this, text, uuids, true));
+    }
+}
+
+QList<TracesViewModel::TakenTrace> TracesViewModel::takeTraces(const QList<QUuid> &uuids)
+{
+    QList<TakenTrace> taken;
+    for (const auto &uuid : uuids) {
+        const int row = rowOf(uuid);
+        if (valid(row)) {
+            taken.append({m_traces.at(row).source, row, panelJson(m_traces.at(row))});
+        }
+    }
+    // Put back from the top, each row then exists again.
+    std::sort(taken.begin(), taken.end(), [](const auto &a, const auto &b) {
+        return a.row < b.row;
+    });
+    for (const auto &trace : std::as_const(taken)) {
+        if (qobject_cast<Measurement *>(trace.source.get())) {
+            trace.source->setActive(false);
+        }
+        m_sources->removeItem(trace.source, false);
+    }
+    return taken;
+}
+
+void TracesViewModel::restoreTraces(const QList<TakenTrace> &traces)
+{
+    QList<QUuid> restored;
+    for (const auto &taken : traces) {
+        m_sources->appendItem(taken.source, false);
+        int row = rowOf(taken.source->uuid());
+        if (!valid(row)) {
+            continue;
+        }
+        applyPanelJson(m_traces[row], taken.panel);
+        applySlotColor(m_traces[row]);
+        if (valid(taken.row) && taken.row != row && moveRow(row, taken.row)) {
+            row = taken.row;
+        }
+        const auto &trace = m_traces.at(row);
+        if (trace.kind == Live) {
+            trace.source->setActive(m_running && !trace.paused);
+        } else if (trace.source->active() != trace.visible) {
+            trace.source->setActive(trace.visible);
+        }
+        restored.append(taken.source->uuid());
+    }
+    if (restored.isEmpty()) {
+        return;
+    }
+    // The traces come back selected.
+    for (auto &trace : m_traces) {
+        trace.selected = restored.contains(trace.source->uuid()) && (trace.visible || m_showHidden);
+    }
+    m_currentRow = firstSelected();
+    syncCharts();
+    allRowsChanged({});
+    emit visibilityChanged();
+    emit chartTracesChanged();
+    emit qualityChanged();
+    emit edited();
+    selectionUpdated();
+    updateMeasuring();
+}
+
+QList<QUuid> TracesViewModel::order() const
+{
+    QList<QUuid> uuids;
+    for (const auto &trace : m_traces) {
+        uuids.append(trace.source->uuid());
+    }
+    return uuids;
+}
+
+void TracesViewModel::setOrder(const QList<QUuid> &order)
+{
+    for (int i = 0; i < order.size(); ++i) {
+        const int from = rowOf(order.at(i));
+        if (from >= 0 && from != i) {
+            moveRow(from, i);
+        }
+    }
+}
+
+QJsonObject TracesViewModel::panelJson(const Trace &trace) const
+{
+    return {
+        {"visible", trace.visible},
+        {"slot", trace.slot},
+        {"paused", trace.paused},
+        {"rtaOnly", trace.rtaOnly},
+        {"selected", trace.selected},
+        {"measuredWith", trace.measuredWith},
+    };
+}
+
+void TracesViewModel::applyPanelJson(Trace &trace, const QJsonObject &item)
+{
+    trace.paused = item.value("paused").toBool(trace.paused);
+    trace.rtaOnly = trace.kind == Live && item.value("rtaOnly").toBool(trace.rtaOnly);
+    trace.selected = item.value("selected").toBool(false);
+    const int slot = item.value("slot").toInt(trace.slot);
+    if (slot >= 0 && slot < AppearanceViewModel::SLOTS) {
+        trace.slot = slot;
+    }
+    trace.visible = item.value("visible").toBool(trace.visible);
+    trace.measuredWith = item.value("measuredWith").toString(trace.measuredWith);
+}
+
 // --- session
 
 QJsonObject TracesViewModel::toJson() const
 {
     QJsonArray traces;
     for (const auto &trace : m_traces) {
-        traces.append(QJsonObject{
-            {"uuid", trace.source->uuid().toString(QUuid::WithoutBraces)},
-            {"visible", trace.visible},
-            {"slot", trace.slot},
-            {"paused", trace.paused},
-            {"rtaOnly", trace.rtaOnly},
-            {"selected", trace.selected},
-            {"measuredWith", trace.measuredWith},
-        });
+        auto item = panelJson(trace);
+        item.insert("uuid", trace.source->uuid().toString(QUuid::WithoutBraces));
+        traces.append(item);
     }
     return {
         {"traces", traces},
@@ -1076,15 +1576,7 @@ void TracesViewModel::fromJson(const QJsonObject &object)
         }
         Trace trace = std::move(*it);
         m_traces.erase(it);
-        trace.paused = item.value("paused").toBool(trace.paused);
-        trace.rtaOnly = trace.kind == Live && item.value("rtaOnly").toBool(trace.rtaOnly);
-        trace.selected = item.value("selected").toBool(false);
-        const int slot = item.value("slot").toInt(trace.slot);
-        if (slot >= 0 && slot < AppearanceViewModel::SLOTS) {
-            trace.slot = slot;
-        }
-        trace.visible = item.value("visible").toBool(trace.visible);
-        trace.measuredWith = item.value("measuredWith").toString(trace.measuredWith);
+        applyPanelJson(trace, item);
         ordered.append(std::move(trace));
     }
     for (auto &trace : m_traces) {
@@ -1125,6 +1617,10 @@ void TracesViewModel::fromJson(const QJsonObject &object)
 
 void TracesViewModel::clear()
 {
+    // History ends with the session (§14); its deleted traces go first.
+    if (m_undo) {
+        m_undo->clear();
+    }
     stopAll();
     QList<QUuid> uuids;
     for (const auto &trace : std::as_const(m_traces)) {

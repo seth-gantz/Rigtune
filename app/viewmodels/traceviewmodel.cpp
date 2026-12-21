@@ -205,10 +205,12 @@ void MeasurementSettingsViewModel::setDeviceId(const QString &id)
     }
     // Keep "internal reference" internal on a device with another count.
     const bool internal = !m_traces.isRtaOnly(m_row) && static_cast<int>(m_measurement->referenceChanel()) >= inputCount();
-    m_measurement->setDeviceId(id);
-    if (internal) {
-        m_measurement->setReferenceChanel(static_cast<unsigned int>(inputCount()));
-    }
+    edit(tr("Change interface"), {}, [&]() {
+        m_measurement->setDeviceId(id);
+        if (internal) {
+            m_measurement->setReferenceChanel(static_cast<unsigned int>(inputCount()));
+        }
+    });
     emit m_traces.edited();
 }
 
@@ -227,7 +229,9 @@ void MeasurementSettingsViewModel::setMicChannel(int channel)
     if (!m_measurement || channel < 0 || channel == micChannel()) {
         return;
     }
-    m_measurement->setDataChanel(static_cast<unsigned int>(channel));
+    edit(tr("Change mic input"), {}, [&]() {
+        m_measurement->setDataChanel(static_cast<unsigned int>(channel));
+    });
     emit m_traces.edited();
 }
 
@@ -254,12 +258,14 @@ void MeasurementSettingsViewModel::setReferenceIndex(int index)
         return;
     }
     const int inputs = inputCount();
-    if (index > inputs) {
-        m_traces.setRtaOnly(m_row, true);
-    } else {
-        m_measurement->setReferenceChanel(static_cast<unsigned int>(index));
-        m_traces.setRtaOnly(m_row, false);
-    }
+    edit(tr("Change reference"), {}, [&]() {
+        if (index > inputs) {
+            m_traces.setRtaOnly(m_row, true);
+        } else {
+            m_measurement->setReferenceChanel(static_cast<unsigned int>(index));
+            m_traces.setRtaOnly(m_row, false);
+        }
+    });
     emit changed();
     emit m_traces.edited();
 }
@@ -310,7 +316,9 @@ void MeasurementSettingsViewModel::setFftSizeIndex(int index)
     if (!m_measurement || index < Meta::Measurement::FFT10 || index > Meta::Measurement::LFT || index == fftSizeIndex()) {
         return;
     }
-    m_measurement->setMode(static_cast<Meta::Measurement::Mode>(index));
+    edit(tr("Change resolution"), {}, [&]() {
+        m_measurement->setMode(static_cast<Meta::Measurement::Mode>(index));
+    });
     emit m_traces.edited();
 }
 
@@ -325,14 +333,16 @@ void MeasurementSettingsViewModel::setAveraging(int averaging)
         return;
     }
     // D8: Basic choices are OSM's own modes.
-    if (averaging == AveragingOff) {
-        m_measurement->setAverageType(Meta::Measurement::Off);
-    } else {
-        m_measurement->setAverageType(Meta::Measurement::LPF);
-        m_measurement->setFiltersFrequency(averaging == Short    ? Filter::Frequency::OneHz
-                                           : averaging == Medium ? Filter::Frequency::HalfHz
-                                                                 : Filter::Frequency::FourthHz);
-    }
+    edit(tr("Change averaging"), {}, [&]() {
+        if (averaging == AveragingOff) {
+            m_measurement->setAverageType(Meta::Measurement::Off);
+        } else {
+            m_measurement->setAverageType(Meta::Measurement::LPF);
+            m_measurement->setFiltersFrequency(averaging == Short    ? Filter::Frequency::OneHz
+                                               : averaging == Medium ? Filter::Frequency::HalfHz
+                                                                     : Filter::Frequency::FourthHz);
+        }
+    });
     emit m_traces.edited();
 }
 
@@ -360,7 +370,9 @@ void MeasurementSettingsViewModel::setAveragingType(int type)
     if (!m_measurement || type < Meta::Measurement::Off || type > Meta::Measurement::FIFO || type == averagingType()) {
         return;
     }
-    m_measurement->setAverageType(static_cast<Meta::Measurement::AverageType>(type));
+    edit(tr("Change averaging type"), {}, [&]() {
+        m_measurement->setAverageType(static_cast<Meta::Measurement::AverageType>(type));
+    });
     emit m_traces.edited();
 }
 
@@ -379,7 +391,9 @@ void MeasurementSettingsViewModel::setLowPassIndex(int index)
     if (!m_measurement || index < 0 || index > static_cast<int>(Filter::Frequency::OneHz) || index == lowPassIndex()) {
         return;
     }
-    m_measurement->setFiltersFrequency(static_cast<Filter::Frequency>(index));
+    edit(tr("Change averaging"), {}, [&]() {
+        m_measurement->setFiltersFrequency(static_cast<Filter::Frequency>(index));
+    });
     emit m_traces.edited();
 }
 
@@ -400,7 +414,9 @@ void MeasurementSettingsViewModel::setFifoDepth(int depth)
     if (!m_measurement || depth < 1 || depth > 100 || depth == fifoDepth()) {
         return;
     }
-    m_measurement->setAverage(static_cast<unsigned int>(depth));
+    edit(tr("Change averaging"), QStringLiteral("fifoDepth"), [&]() {
+        m_measurement->setAverage(static_cast<unsigned int>(depth));
+    });
     emit m_traces.edited();
 }
 
@@ -415,7 +431,9 @@ void MeasurementSettingsViewModel::setWindow(int window)
             || window == this->window()) {
         return;
     }
-    m_measurement->setWindowFunctionType(static_cast<WindowFunction::Type>(window));
+    edit(tr("Change window"), {}, [&]() {
+        m_measurement->setWindowFunctionType(static_cast<WindowFunction::Type>(window));
+    });
     emit m_traces.edited();
 }
 
@@ -438,7 +456,9 @@ void MeasurementSettingsViewModel::setDelaySamples(int samples)
     if (!m_measurement || samples == delaySamples()) {
         return;
     }
-    m_measurement->setDelay(samples);
+    edit(tr("Change delay"), QStringLiteral("delay"), [&]() {
+        m_measurement->setDelay(samples);
+    });
     emit m_traces.edited();
 }
 
@@ -462,7 +482,9 @@ void MeasurementSettingsViewModel::setPolarity(bool invert)
     if (!m_measurement || invert == polarity()) {
         return;
     }
-    m_measurement->setPolarity(invert);
+    edit(tr("Change polarity"), {}, [&]() {
+        m_measurement->setPolarity(invert);
+    });
     emit m_traces.edited();
 }
 
@@ -476,7 +498,9 @@ void MeasurementSettingsViewModel::setGain(double dB)
     if (!m_measurement || static_cast<float>(dB) == m_measurement->gain()) {
         return;
     }
-    m_measurement->setGain(static_cast<float>(dB));
+    edit(tr("Change gain"), QStringLiteral("gain"), [&]() {
+        m_measurement->setGain(static_cast<float>(dB));
+    });
     emit m_traces.edited();
 }
 
@@ -490,7 +514,9 @@ void MeasurementSettingsViewModel::setOffset(double dB)
     if (!m_measurement || static_cast<float>(dB) == m_measurement->offset()) {
         return;
     }
-    m_measurement->setOffset(static_cast<float>(dB));
+    edit(tr("Change level offset"), QStringLiteral("offset"), [&]() {
+        m_measurement->setOffset(static_cast<float>(dB));
+    });
     emit m_traces.edited();
 }
 
@@ -505,7 +531,9 @@ void MeasurementSettingsViewModel::setInputFilter(int filter)
             || filter == inputFilter()) {
         return;
     }
-    m_measurement->setInputFilter(static_cast<Meta::Measurement::InputFilter>(filter));
+    edit(tr("Change input filter"), {}, [&]() {
+        m_measurement->setInputFilter(static_cast<Meta::Measurement::InputFilter>(filter));
+    });
     emit m_traces.edited();
 }
 
@@ -556,7 +584,9 @@ void MeasurementSettingsViewModel::setUseCalibration(bool use)
     if (!m_measurement || use == useCalibration()) {
         return;
     }
-    m_measurement->setCalibration(use);
+    edit(use ? tr("Use calibration") : tr("Stop using calibration"), {}, [&]() {
+        m_measurement->setCalibration(use);
+    });
     emit m_traces.edited();
 }
 
@@ -574,12 +604,26 @@ void MeasurementSettingsViewModel::resetAverages()
 
 bool MeasurementSettingsViewModel::loadCalibration(const QUrl &file)
 {
-    if (!m_measurement || !m_measurement->loadCalibrationFile(file)) {
+    if (!m_measurement) {
         return false;
     }
-    m_measurement->setCalibration(true);
-    emit m_traces.edited();
-    return true;
+    bool loaded = false;
+    edit(tr("Load calibration file"), {}, [&]() {
+        loaded = m_measurement->loadCalibrationFile(file);
+        if (loaded) {
+            m_measurement->setCalibration(true);
+        }
+    });
+    if (loaded) {
+        emit m_traces.edited();
+    }
+    return loaded;
+}
+
+void MeasurementSettingsViewModel::edit(const QString &text, const QString &mergeKey,
+                                        const std::function<void()> &change)
+{
+    m_traces.recordEdit({m_measurement->uuid()}, text, mergeKey, change);
 }
 
 unsigned int MeasurementSettingsViewModel::fftSize(int modeIndex)
@@ -760,7 +804,9 @@ void SnapshotViewModel::setNotes(const QString &notes)
     if (!m_stored || notes == m_stored->notes()) {
         return;
     }
-    m_stored->setNotes(notes);
+    edit(tr("Change notes"), QStringLiteral("notes"), [&]() {
+        m_stored->setNotes(notes);
+    });
     emit m_traces.edited();
 }
 
@@ -774,7 +820,9 @@ void SnapshotViewModel::setGain(double dB)
     if (!m_stored || static_cast<float>(dB) == m_stored->gain()) {
         return;
     }
-    m_stored->setGain(static_cast<float>(dB));
+    edit(tr("Change gain"), QStringLiteral("gain"), [&]() {
+        m_stored->setGain(static_cast<float>(dB));
+    });
     emit m_traces.edited();
 }
 
@@ -789,7 +837,9 @@ void SnapshotViewModel::setDelayMs(double ms)
     if (!m_stored || static_cast<float>(ms) == m_stored->delay()) {
         return;
     }
-    m_stored->setDelay(static_cast<float>(ms));
+    edit(tr("Change delay"), QStringLiteral("delay"), [&]() {
+        m_stored->setDelay(static_cast<float>(ms));
+    });
     emit m_traces.edited();
 }
 
@@ -808,7 +858,9 @@ void SnapshotViewModel::setPolarity(bool invert)
     if (!m_stored || invert == polarity()) {
         return;
     }
-    m_stored->setPolarity(invert);
+    edit(tr("Change polarity"), {}, [&]() {
+        m_stored->setPolarity(invert);
+    });
     emit m_traces.edited();
 }
 
@@ -822,7 +874,9 @@ void SnapshotViewModel::setFlipMagnitude(bool flip)
     if (!m_stored || flip == flipMagnitude()) {
         return;
     }
-    m_stored->setInverse(flip);
+    edit(tr("Change flip magnitude"), {}, [&]() {
+        m_stored->setInverse(flip);
+    });
     emit m_traces.edited();
 }
 
@@ -836,11 +890,18 @@ void SnapshotViewModel::setIgnoreCoherence(bool ignore)
     if (!m_stored || ignore == ignoreCoherence()) {
         return;
     }
-    m_stored->setIgnoreCoherence(ignore);
+    edit(tr("Change ignore coherence"), {}, [&]() {
+        m_stored->setIgnoreCoherence(ignore);
+    });
     emit m_traces.edited();
 }
 
 QString SnapshotViewModel::measuredWith() const
 {
     return m_traces.measuredWith(m_row);
+}
+
+void SnapshotViewModel::edit(const QString &text, const QString &mergeKey, const std::function<void()> &change)
+{
+    m_traces.recordEdit({m_stored->uuid()}, text, mergeKey, change);
 }

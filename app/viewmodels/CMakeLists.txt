@@ -24,6 +24,7 @@ qt_add_qml_module(app_viewmodels
         statusviewmodel.cpp statusviewmodel.h
         traceviewmodel.cpp traceviewmodel.h
         tracesviewmodel.cpp tracesviewmodel.h
+        undoviewmodel.cpp undoviewmodel.h
     IMPORTS
         App.Charts
 )

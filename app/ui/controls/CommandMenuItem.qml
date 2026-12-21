@@ -16,8 +16,14 @@ MenuItem {
     property string shortcutText
     property string reason
     // bumped by the menu each time it opens, so enabled and checked are
-    // read again
+    // read again, and a text that changes ("Undo Rename 'Main L'")
     property int revision: 0
+    property bool liveText: false
+
+    onRevisionChanged: {
+        if (liveText)
+            text = app.commands.text(commandId)
+    }
 
     enabled: revision >= 0 && app.commands.isEnabled(commandId)
     checked: revision >= 0 && checkable && app.commands.isChecked(commandId)

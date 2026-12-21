@@ -63,6 +63,9 @@ if(APP_BUILD_UI)
     target_link_libraries(tst_setupthresholds PRIVATE app_viewmodels)
     app_add_test(tst_viewmodels)
     target_link_libraries(tst_viewmodels PRIVATE app_viewmodels)
+    # Undo and redo (DESIGN.md §14) over the same view models; no audio.
+    app_add_test(tst_undo)
+    target_link_libraries(tst_undo PRIVATE app_viewmodels)
 
     # The Setup assistant through its QML (PLAN.md §3.2): a Qt Quick Test
     # over the app's modules and the simulated interface, in real time for

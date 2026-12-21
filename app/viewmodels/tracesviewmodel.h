@@ -2,6 +2,7 @@
 #ifndef APP_TRACESVIEWMODEL_H
 #define APP_TRACESVIEWMODEL_H
 
+#include <functional>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -11,6 +12,7 @@
 #include <QPointer>
 #include <QTimer>
 #include <QUuid>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include "analysis/bandlevels.h"
@@ -22,6 +24,7 @@ class SourceList;
 class Measurement;
 class AppearanceViewModel;
 class DeviceListViewModel;
+class UndoViewModel;
 
 // What a new live measurement listens to: plain values, no settings
 // (ARCHITECTURE §4's MeasurementConfig, the part Phase 3 needs).
@@ -189,6 +192,50 @@ public:
     QStringList liveDevices() const;      // devices of the live measurements, first first
     QList<int> liveChannels(const QString &deviceId) const;   // their mic and reference inputs
 
+    // --- undo (§14)
+    void setUndo(UndoViewModel *undo);
+    UndoViewModel *undo() const;
+    QUuid uuidAt(int row) const;
+    // What an edit step puts back: the source's settings (its writable
+    // properties but `active` and `sampleRate`, and "@calibration", a
+    // measurement's curve) and the panel's ("@visible", "@slot",
+    // "@rtaOnly"). Pausing is starting and stopping, which is not undone.
+    // A step keeps only the values it changed, so undoing it leaves
+    // changes made outside the history (the Setup assistant's) alone.
+    struct TraceState {
+        QUuid uuid;
+        QVariantMap values;
+        bool operator==(const TraceState &other) const;
+        bool operator!=(const TraceState &other) const { return !(*this == other); }
+    };
+    TraceState traceState(const QUuid &uuid) const;
+    void applyTraceState(const TraceState &state);
+    // Keeps the values that differ between the two.
+    static void keepChanged(TraceState &before, TraceState &after);
+    // `before` and `after` followed by `nextBefore` and `nextAfter`, as one.
+    static void join(TraceState &before, TraceState &after, const TraceState &nextBefore,
+                     const TraceState &nextAfter);
+    // Runs `change` and records what it did to the traces `uuids` as one
+    // step named `text`; steps with the same non-empty `mergeKey` merge
+    // (§14). Changes made inside another recorded change, or while a step
+    // is undone or redone, are not recorded apart.
+    void recordEdit(const QList<QUuid> &uuids, const QString &text, const QString &mergeKey,
+                    const std::function<void()> &change);
+    // Records traces that were just added as one step: undo takes them out.
+    void recordAdded(const QString &text, const QList<QUuid> &uuids);
+    // A deleted trace kept for undo: the source itself, its row and its
+    // panel state.
+    struct TakenTrace {
+        Shared::Source source;
+        int row = -1;
+        QJsonObject panel;
+    };
+    QList<TakenTrace> takeTraces(const QList<QUuid> &uuids);
+    void restoreTraces(const QList<TakenTrace> &traces);
+    QList<QUuid> order() const;
+    void setOrder(const QList<QUuid> &order);
+    QString quotedName(const QUuid &uuid) const;   // "'Main L'"
+
     // the session's `app.traces` part
     QJsonObject toJson() const;
     void fromJson(const QJsonObject &object);
@@ -261,6 +308,12 @@ private:
     QString accessibleText(int row) const;
     int quality(int row) const;
     QList<QUuid> withDependents(const QList<int> &rows) const;
+    bool recording() const;   // a change now is a new undo step
+    void setVisibleRow(int row, bool visible);
+    int storeSnapshots(const QList<QUuid> &live);
+    bool moveRow(int from, int to);
+    QJsonObject panelJson(const Trace &trace) const;
+    void applyPanelJson(Trace &trace, const QJsonObject &item);
 
     std::shared_ptr<SourceList> m_sources;
     AppearanceViewModel &m_appearance;
@@ -274,6 +327,8 @@ private:
     bool m_showHidden = false;
     bool m_running = false;    // Start pressed and not stopped
     bool m_measuring = false;  // what measuring() last reported
+    UndoViewModel *m_undo = nullptr;
+    int m_recordDepth = 0;     // inside recordEdit()
     bool m_assignSlot = false; // the next appended source takes a free slot
     QUuid m_slotFrom;          // ... or this source's slot (snapshots)
 };

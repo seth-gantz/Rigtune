@@ -104,7 +104,7 @@ QVariant CommandRegistry::data(const QModelIndex &index, int role) const
     switch (role) {
     case Qt::DisplayRole:
     case TextRole:
-        return command.text;
+        return textNow(command);
     case IdRole:
         return command.id;
     case MenuRole:
@@ -233,7 +233,7 @@ QString CommandRegistry::shortcutText(const QString &id) const
 QString CommandRegistry::text(const QString &id) const
 {
     const auto *command = find(id);
-    return command ? command->text : QString();
+    return command ? textNow(*command) : QString();
 }
 
 void CommandRegistry::refresh()
@@ -283,7 +283,8 @@ QVariantMap CommandRegistry::entry(const Command &command, bool recent) const
     const bool enabled = !command.enabled || command.enabled();
     return {
         {"commandId", command.id},
-        {"text", command.text},
+        {"text", textNow(command)},
+        {"live", static_cast<bool>(command.liveText)},
         {"shortcut", command.shortcuts.isEmpty()
          ? QString() : QKeySequence(command.shortcuts.first()).toString(QKeySequence::NativeText)},
         {"enabled", enabled},
@@ -311,6 +312,11 @@ QVariantList CommandRegistry::menuEntries(const QString &menu) const
         list << map;
     }
     return list;
+}
+
+QString CommandRegistry::textNow(const Command &command)
+{
+    return command.liveText ? command.liveText() : command.text;
 }
 
 void CommandRegistry::setSeparatorsBefore(const QStringList &ids)

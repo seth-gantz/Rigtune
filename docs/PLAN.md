@@ -15,7 +15,7 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 | 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | **Done, approved.** Engine in `engine/`, built with CMake and Qt 6.12; tests 447 pass, 0 XFAIL, 2 skips since `fixes` was merged (447/33/2 before); offline runner bit-identical to the Qt 5 build of the same sources before and after the merge; `.osm` fixtures from OSM 1.5.2; warnings baseline, dependency check, CI for three platforms (written, not yet run: nothing is pushed). |
 | 2 | Chart components and a test page | **Done.** You started Phase 3 without answering open questions 14–18, so each one's "Until answered" applies. Charts in `app/charts` and `app/ui/charts`, `chart-gallery` with every plot type and a live stress page, `tst_timecurves`, `tst_chartgeometry`, `tst_chartrender`; tests 576 pass, 6 XFAIL, 2 skips. The stress targets are met here only with llvmpipe limited to 2 threads (§2.4). CI written, not run (nothing is pushed). Open questions 14–18. |
 | 3 | App shell, Setup assistant, main workspace | **Done, waiting for review.** The app (`app/`): menus, toolbar, Traces panel, plot stack with the five layouts, Inspector, status bar, banners and empty states; the Setup assistant with both paths; the command palette and shortcut sheet from one command table; save and open in the new format, autosave and recovery; Preferences and About. Tests 650 pass, 6 XFAIL, 3 skips, with a Qt Quick Test of Setup (both paths, every level row, the delay within one sample, keyboard only). Setup is ready 0.4–0.55 s after start here; the app's `--benchmark` meets the §2.4 targets with llvmpipe at its default and at 2 threads (§3.5). CI written, not run (nothing is pushed). Open question 19 answered after the review: Play resets the averages after its fade-in (D63). |
-| 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
+| 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | In progress: undo/redo done; Compare's operation chosen by test (§4.4) |
 | 5 | Packaging in CI (dmg, Inno Setup + zip, AppImage) | Not started |
 
 ## Branches and commits
@@ -320,6 +320,11 @@ Measured in this container: 4 cores, no GPU, Xvfb with Mesa llvmpipe, 4× MSAA. 
 * Every PARITY.md v1 row is present and checked.
 * All tests pass on all three platforms.
 * **Report:** the parity checklist with results, and the screen-reader check notes.
+
+### 4.4 Progress
+
+* **Compare's operation** (task 1): `tst_union` shows Subtract in the dB type gives A (dB) − B (dB) at every bin, within 10⁻⁵ dB, so no new engine operation is needed for the magnitude. Its phase is mirrored in about half the bins (U19, tests/README.md); until you approve the fix (open question 20), the difference trace shows magnitude only.
+* **Undo/redo** (task 6): one history per session in `UndoViewModel`; every §14 command is a named step, Inspector fields merge (D65), and New session and Open clear it. The Setup assistant's changes are not a step (D64). `tst_undo` covers it (52 checks; tests/README.md). Loading a calibration file needed a way to put the old curve back: `Measurement::calibrationJSON()` and `setCalibrationJSON()`, the same code `toJSON()` and `fromJSON()` used, moved into two functions (the offline runner is still bit-identical). New measurements now follow Start and Stop instead of starting at once (D64).
 
 ---
 

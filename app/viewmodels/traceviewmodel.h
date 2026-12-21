@@ -2,6 +2,8 @@
 #ifndef APP_TRACEVIEWMODEL_H
 #define APP_TRACEVIEWMODEL_H
 
+#include <functional>
+
 #include <QColor>
 #include <QObject>
 #include <QPointer>
@@ -164,6 +166,8 @@ private:
     TracesViewModel &m_traces;
     AppearanceViewModel &m_appearance;
     DeviceListViewModel &m_devices;
+    // one undo step (§14), named `text`; see TracesViewModel::recordEdit()
+    void edit(const QString &text, const QString &mergeKey, const std::function<void()> &change);
     void setFindDelayMessage(const QString &message);
     unsigned int effectiveSampleRate() const;
     int inputCount() const;
@@ -215,6 +219,8 @@ signals:
     void changed();
 
 private:
+    void edit(const QString &text, const QString &mergeKey, const std::function<void()> &change);
+
     TracesViewModel &m_traces;
     AppearanceViewModel &m_appearance;
     QPointer<Stored> m_stored;

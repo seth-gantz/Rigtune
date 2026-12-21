@@ -18,6 +18,7 @@
 #include "setupviewmodel.h"
 #include "statusviewmodel.h"
 #include "tracesviewmodel.h"
+#include "undoviewmodel.h"
 
 namespace engine {
 class Context;
@@ -46,6 +47,7 @@ class AppViewModel : public QObject
     Q_PROPERTY(SetupViewModel *setup READ setup CONSTANT)
     Q_PROPERTY(StatusViewModel *status READ status CONSTANT)
     Q_PROPERTY(TracesViewModel *traces READ traces CONSTANT)
+    Q_PROPERTY(UndoViewModel *undo READ undo CONSTANT)
 
     Q_PROPERTY(QString appName READ appName CONSTANT)
     Q_PROPERTY(QString versionText READ versionText CONSTANT)   // "Version 0.1.0 · Qt 6.12.1"
@@ -79,6 +81,7 @@ public:
     SetupViewModel *setup() const;
     StatusViewModel *status() const;
     TracesViewModel *traces() const;
+    UndoViewModel *undo() const;
 
     QString appName() const;
     QString versionText() const;
@@ -129,6 +132,7 @@ private:
     GeneratorViewModel *m_generator;
     LayoutViewModel *m_layout;
     TracesViewModel *m_traces;
+    UndoViewModel *m_undo;
     StatusViewModel *m_status;
     SetupViewModel *m_setup;
     SessionViewModel *m_session;

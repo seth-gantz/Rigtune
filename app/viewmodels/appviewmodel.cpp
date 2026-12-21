@@ -43,6 +43,8 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     m_generator = new GeneratorViewModel(m_context->generator(), *m_settings, *m_outputs, this);
     m_layout = new LayoutViewModel(*m_settings, this);
     m_traces = new TracesViewModel(m_context->sources(), *m_appearance, *m_inputs, this);
+    m_undo = new UndoViewModel(this);
+    m_traces->setUndo(m_undo);
     m_status = new StatusViewModel(m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs, this);
     m_setup = new SetupViewModel(m_context->audio(), m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs,
                                  *m_outputs, *m_layout, *m_appearance, *m_settings, *m_presets, this);
@@ -72,8 +74,9 @@ AppViewModel::~AppViewModel()
     // The view models hold references into the context and the settings,
     // which, as members, would go before ~QObject deletes its children:
     // delete them first, newest first.
-    const QList<QObject *> owned{m_session, m_setup,  m_status,  m_traces,   m_layout, m_generator,
-                                 m_outputs, m_inputs, m_commands, m_banners, m_appearance};
+    // The history first: its steps may hold deleted traces.
+    const QList<QObject *> owned{m_undo,   m_session, m_setup,    m_status,  m_traces,    m_layout,
+                                 m_generator, m_outputs, m_inputs, m_commands, m_banners, m_appearance};
     qDeleteAll(owned);
 }
 
@@ -145,6 +148,11 @@ StatusViewModel *AppViewModel::status() const
 TracesViewModel *AppViewModel::traces() const
 {
     return m_traces;
+}
+
+UndoViewModel *AppViewModel::undo() const
+{
+    return m_undo;
 }
 
 QString AppViewModel::appName() const
@@ -377,13 +385,36 @@ void AppViewModel::registerCommands()
 
     // Edit
     {
-        Command undo{"edit.undo", tr("Undo"), edit, sessionGroup, {"Ctrl+Z"}, ui("edit.undo")};
-        m_commands->add(notYet(undo));
-        Command redo{"edit.redo", tr("Redo"), edit, sessionGroup, {"Ctrl+Shift+Z"}, ui("edit.redo")};
+        // §14: the menu names the step.
+        Command undo{"edit.undo", tr("Undo"), edit, sessionGroup, {"Ctrl+Z"}, [this]() {
+                         m_undo->undo();
+                     }};
+        undo.enabled = [this]() {
+            return m_undo->canUndo();
+        };
+        undo.reason = []() {
+            return tr("Nothing to undo.");
+        };
+        undo.liveText = [this]() {
+            return m_undo->undoText();
+        };
+        m_commands->add(undo);
+        Command redo{"edit.redo", tr("Redo"), edit, sessionGroup, {"Ctrl+Shift+Z"}, [this]() {
+                         m_undo->redo();
+                     }};
 #ifdef Q_OS_WIN
         redo.shortcuts << "Ctrl+Y";
 #endif
-        m_commands->add(notYet(redo));
+        redo.enabled = [this]() {
+            return m_undo->canRedo();
+        };
+        redo.reason = []() {
+            return tr("Nothing to redo.");
+        };
+        redo.liveText = [this]() {
+            return m_undo->redoText();
+        };
+        m_commands->add(redo);
     }
     {
         Command rename{"edit.rename", tr("Rename"), edit, tracesGroup, {"F2"}, ui("edit.rename")};
@@ -705,4 +736,5 @@ void AppViewModel::connectRefresh()
     connect(m_layout, &LayoutViewModel::layoutChanged, this, refresh);
     connect(m_appearance, &AppearanceViewModel::themeChanged, this, refresh);
     connect(m_inputs, &DeviceListViewModel::countChanged, this, refresh);
+    connect(m_undo, &UndoViewModel::changed, this, refresh);
 }

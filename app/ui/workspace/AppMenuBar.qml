@@ -57,7 +57,8 @@ MenuBar {
                 text: entry.text,
                 shortcutText: entry.shortcut,
                 reason: entry.reason,
-                checkable: entry.checkable
+                checkable: entry.checkable,
+                liveText: entry.live
             })
             target.addItem(item)
             items.push(item)

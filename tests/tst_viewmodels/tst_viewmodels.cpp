@@ -882,6 +882,14 @@ void TestViewModels::findDelayOnTheLoopback()
     QCOMPARE(role(traces, row, TracesViewModel::QualityRole).toInt(), static_cast<int>(TracesViewModel::Good));
     QVERIFY(role(traces, row, TracesViewModel::QualityPercentRole).toInt() >= 90);
 
+    // §14: a step, and undo puts the old delay back.
+    auto &undo = *m_app->undo();
+    QCOMPARE(undo.undoText(), QString("Undo Find delay"));
+    undo.undo();
+    QCOMPARE(traces.measurement(row)->delay(), 0);
+    undo.redo();
+    QCOMPARE(traces.measurement(row)->delay(), delay);
+
     // An RTA-only measurement has no reference to find a delay against.
     traces.setRtaOnly(row, true);
     QCOMPARE(traces.findDelay(row),
@@ -905,6 +913,9 @@ void TestViewModels::findDelayWithoutSignal()
     QCOMPARE(notFound.first().at(1).toString(),
              QString("Couldn't find a clear delay. Make sure the test signal is playing and the mic hears it."));
     QCOMPARE(traces.measurement(row)->delay(), 7);
+    // ... and its undo step goes with it (§14).
+    QVERIFY(!m_app->undo()->canUndo());
+    QVERIFY(!m_app->undo()->canRedo());
 
     traces.stopAll();
     QCOMPARE(traces.findDelay(row),

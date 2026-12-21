@@ -277,6 +277,25 @@ jobs:
               env -u QT_QPA_PLATFORM "$gallery" --benchmark | tee benchmark.txt ;;
           esac
 
+      # The same metrics in the app (PLAN.md §3.3): the time to a ready
+      # Setup assistant, then four transfer functions in the workspace with
+      # both panels open. Checked and reported as the chart benchmark is.
+      - name: App benchmark (60 s)
+        if: success() || failure()
+        run: |
+          case "$RUNNER_OS" in
+            Linux)
+              app=build/app/app
+              env -u QT_QPA_PLATFORM xvfb-run -a -s "$XVFB_SCREEN" "$app" --benchmark \
+                | tee benchmark-app-llvmpipe-default.txt
+              env -u QT_QPA_PLATFORM LP_NUM_THREADS=2 xvfb-run -a -s "$XVFB_SCREEN" "$app" --benchmark --check \
+                | tee benchmark-app.txt ;;
+            macOS)
+              env -u QT_QPA_PLATFORM build/app/app.app/Contents/MacOS/app --benchmark --check | tee benchmark-app.txt ;;
+            Windows)
+              env -u QT_QPA_PLATFORM build/app/app.exe --benchmark | tee benchmark-app.txt ;;
+          esac
+
       - name: Benchmark summary
         if: success() || failure()
         run: |
@@ -298,6 +317,16 @@ jobs:
             env -u QT_QPA_PLATFORM tools/chart-gallery/screenshots.sh "$gallery" screenshots 1
           fi
 
+      # Setup's steps and the workspace (PLAN.md §3.4), from the Setup
+      # flow's Quick Test with its screenshot tour on; Linux only, on its
+      # virtual screen.
+      - name: App screenshots
+        if: runner.os == 'Linux' && (success() || failure())
+        run: |
+          mkdir -p app-screenshots
+          env -u QT_QPA_PLATFORM SETUPFLOW_SCREENSHOTS="$PWD/app-screenshots" DBUS_SESSION_BUS_ADDRESS=disabled: \
+            xvfb-run -a -s "$XVFB_SCREEN" build/tests/tst_setupflow
+
       - name: Keep the benchmark and screenshots
         if: success() || failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -306,6 +335,7 @@ jobs:
           path: |
             benchmark*.txt
             screenshots/
+            app-screenshots/
           if-no-files-found: ignore
           retention-days: 30
 

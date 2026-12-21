@@ -13,8 +13,8 @@ How [APP NAME] gets built, phase by phase. Each phase ends with a stop: I report
 |---|---|---|
 | 0 | Read the code; write ARCHITECTURE, PARITY, DESIGN, PLAN and CLAUDE.md | Done, approved |
 | 1 | Engine on Qt 6 with CMake; every tests-ci test passing with the same tolerances; Qt 5 vs Qt 6 results compared | **Done, approved.** Engine in `engine/`, built with CMake and Qt 6.12; tests 447 pass, 0 XFAIL, 2 skips since `fixes` was merged (447/33/2 before); offline runner bit-identical to the Qt 5 build of the same sources before and after the merge; `.osm` fixtures from OSM 1.5.2; warnings baseline, dependency check, CI for three platforms (written, not yet run: nothing is pushed). |
-| 2 | Chart components and a test page | **Done, waiting for review.** Charts in `app/charts` and `app/ui/charts`, `chart-gallery` with every plot type and a live stress page, `tst_timecurves`, `tst_chartgeometry`, `tst_chartrender`; tests 576 pass, 6 XFAIL, 2 skips. The stress targets are met here only with llvmpipe limited to 2 threads (§2.4). CI written, not run (nothing is pushed). Open questions 14–18. |
-| 3 | App shell, Setup assistant, main workspace | Not started |
+| 2 | Chart components and a test page | **Done.** You started Phase 3 without answering open questions 14–18, so each one's "Until answered" applies. Charts in `app/charts` and `app/ui/charts`, `chart-gallery` with every plot type and a live stress page, `tst_timecurves`, `tst_chartgeometry`, `tst_chartrender`; tests 576 pass, 6 XFAIL, 2 skips. The stress targets are met here only with llvmpipe limited to 2 threads (§2.4). CI written, not run (nothing is pushed). Open questions 14–18. |
+| 3 | App shell, Setup assistant, main workspace | **Done, waiting for review.** The app (`app/`): menus, toolbar, Traces panel, plot stack with the five layouts, Inspector, status bar, banners and empty states; the Setup assistant with both paths; the command palette and shortcut sheet from one command table; save and open in the new format, autosave and recovery; Preferences and About. Tests 648 pass, 6 XFAIL, 3 skips, with a Qt Quick Test of Setup (both paths, every level row, the delay within one sample, keyboard only). Setup is ready 0.4–0.55 s after start here; the app's `--benchmark` meets the §2.4 targets with llvmpipe at its default and at 2 threads (§3.5). CI written, not run (nothing is pushed). Open question 19. |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | Not started |
 | 5 | Packaging in CI (dmg, Inno Setup + zip, AppImage) | Not started |
 
@@ -52,6 +52,7 @@ These need your answer. Each says what happens until it is answered.
 | 16 | Approve fix 20, for Measurement's threading (tests/README.md U17)? Make `m_error` and the input channel numbers atomic, and read `m_audioStream` in `writeData()` only under the data mutex. | Approve. Threading only: no result changes (the offline runner stays bit-identical), and the app will change channels while measuring. Then `tst_simulated` joins the CI TSan job. | The engine keeps OSM's code; TSan reports it on `tst_simulated`, which CI's TSan job does not run. |
 | 17 | Keep the charts' coherence fade on each band's own coherence (tests/README.md U18)? OSM's renderers carried a running coherence into bands 1–3, so the fade of the first four spline segments differed: up to 26 Hz at 1/12 octave, 42 Hz at 1/3 (FFT 16384, 48 kHz). | Keep. It changes only how faded the lowest segments look, not any value; matching OSM would mean copying an accumulator slip into new code. `tst_chartgeometry` shows the difference and that everything else is OSM's exactly. | The charts use each band's coherence. |
 | 18 | The Linux CI runners have no GPU, so Mesa's llvmpipe rasterises on the CPU, with one thread per core by default; those threads compete with the four measurements, and about 1 % of frames then take 45–75 ms (§2.4). With `LP_NUM_THREADS=2` the same run meets every target. May the Linux CI benchmark set `LP_NUM_THREADS=2`? | Yes, labelled: the benchmark prints the adapter and the setting, and the report gives both runs. A laptop with a GPU does not rasterise on its cores; the setting approximates that, and does not change what the app does. The macOS runner renders with Metal. The Windows runner renders with WARP, Direct3D's software rasteriser, which may contend the same way; I know of no documented setting for its threads, so until its numbers are in, CI reports them without gating on them. | CI runs the benchmark with `LP_NUM_THREADS=2` on Linux and reports both. The target itself is not changed. |
+| 19 | Should Play in the workspace restart the averages of the live measurements once its fade-in has finished, as Setup now does (D58)? OSM keeps them, so the seconds without a signal before Play and the fade-in stay in the low-pass average for tens of seconds: in the Setup Quick Test they read +4.7 dB at 3.6 kHz for a mic at 0 dB. | Yes, for measurements whose reference is the test signal (the loopback or the internal reference), and only when Play starts from silence. It does what R does by hand at the right moment; no averaging math changes. | Play keeps the averages; press R (Reset averages) once the fade-in ends. |
 
 ---
 
@@ -249,6 +250,32 @@ The stress page records, for 60 s:
 * The performance targets are met.
 * No new warnings. All tests pass on all three platforms.
 * **Report:** screenshots, a short screen recording if possible, and the numbers.
+
+### 3.5 Results
+
+Measured in this container: 4 cores, no GPU, Xvfb with Mesa llvmpipe, 4× MSAA. CI runners report their own numbers once pushed; your laptop's come when you run `app --benchmark` (open question 7).
+
+* **Time to a ready Setup assistant** (`--startup-time`, a first start with empty settings): 395–430 ms over five runs with a warm disk cache; 413, 547 and 521 ms at the start of the three benchmark runs. Target: under 3 s.
+* **The freeze metrics in the app** (`app --benchmark`, 60 s after a 5 s warm-up): Setup closed, the Transfer function layout, the Traces panel and the Inspector open, the first trace selected, four transfer functions from the simulated interface (FFT 16384, 48 kHz, Long averaging), pink noise playing through the loopback. The app asks for a frame after every frame, so every frame has work, as the stress page's animation gives it.
+
+| Metric | App, llvmpipe default (4 threads) | App, `LP_NUM_THREADS=2` | Gallery stress page, llvmpipe default | Gallery stress page, `LP_NUM_THREADS=2` | Target |
+|---|---|---|---|---|---|
+| GUI-thread stall, max | 29.5 ms | 30.7 ms | 23.4 ms | 16.3 ms | ≤ 100 ms |
+| GUI-thread stall, 99th percentile | 13.5 ms | 16.2 ms | 4.9 ms | 11.1 ms | ≤ 20 ms |
+| Frame interval, median / 99th percentile | 12.9 / 22.1 ms | 16.5 / 25.5 ms | 14.5 / **54.5 ms** | 11.7 / 18.5 ms | 99th ≤ 33 ms |
+| Frame interval, max | 34.1 ms | 35.7 ms | 78.1 ms | 22.3 ms | |
+| Lock hold, 99th percentile / max | 0.32 / 2.28 ms | 0.35 / 1.49 ms | 0.33 / 1.10 ms | 0.33 / 1.27 ms | reported; > 2 ms: review |
+| CPU (one core = 100 %) | 240 % | 199 % | 159 % | 178 % | reported |
+| Transforms / expected | 3001 / 3000 | 3000 / 3000 | 3000 / 2996 | 3004 / 3004 | |
+
+* *Found:* the app meets the targets in both runs, llvmpipe's default included. A second run at the default, just before the commit, read a frame 99th percentile of 17.0 ms and a stall 99th percentile of 9.8 ms. The gallery's stress page, rerun at the default on the same idle machine, still misses as in §2.4: 1 % of its frames take over 54 ms. I have not found why the app's window fares better under the same contention: it is the larger of the two (1440 × 900 against 1280 × 800). CI gates on the 2-thread run either way (open question 18). At 2 threads, the app costs the GUI thread about 5 ms more at the 99th percentile than the stress page (the Inspector's meters, the status bar and the readout update with every transform). The one lock hold above 2 ms is in the 4-thread run, where the process uses 240 % of 4 cores: as in §2.4, it follows the oversubscription. No design review needed.
+* **Checks:** CTest 25 of 25; the Qt Test totals 648 pass, 6 XFAIL, 3 skips, counting `tst_chartrender`'s 6 under Xvfb; the offline runner bit-identical to `reference/qt5-linux-gcc13.json` (50 cases, 1800 arrays); a clean GCC build with no file above the warnings baseline; `tst_viewmodels` and `tst_setupflow` under ASan+UBSan with no report. That run found one leak, now fixed: quitting with Setup open left its sheet undeleted, because Setup closes from `aboutToQuit`, after the event loop has stopped running deferred deletions. The app and the test now run those deletions after `exec()` returns.
+* **Setup's result:** after Finish, the Quick Test reads the transfer function of a 0 dB mic through the crosshair at 0.10, 0.12 and 0.13 dB at 125 Hz, 1 kHz and 8 kHz (D58), and the delay within one sample.
+* **Known gaps, for Phase 4** (each also in DESIGN.md where it applies):
+  * hovering a trace in a plot does not dim the others yet (§5.6); hovering its row does;
+  * the shortcut sheet cannot be printed or exported as PDF yet (§12);
+  * the Inspector has no Analysis preset row until presets arrive (§5.4, §13);
+  * check and radio boxes have a 1.6:1 outline (D60), for the accessibility pass.
 
 ---
 

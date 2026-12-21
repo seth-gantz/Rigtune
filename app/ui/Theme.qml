@@ -11,6 +11,8 @@ QtObject {
     readonly property color window: dark ? "#121212" : "#f3f3f3"
     readonly property color panel: dark ? "#222222" : "#f3f3f3"
     readonly property color chartSurface: dark ? "#191919" : "#ffffff"
+    // text fields, menus, and the fill of check and radio boxes (D60)
+    readonly property color field: dark ? "#2a2a2a" : "#ffffff"
     readonly property color textPrimary: dark ? "#efefef" : "#191919"
     readonly property color textSecondary: dark ? "#a6a6a6" : "#5e5e5e"
     readonly property color grid: dark ? "#3a3a3a" : "#e3e3e3"

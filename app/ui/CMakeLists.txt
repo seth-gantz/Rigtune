@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The QML of the interface (CLAUDE.md rule 5), as the module App.Ui: the
-# Theme tokens and the plot views built on App.Charts. Executables link
-# app_uiplugin and import it with Q_IMPORT_QML_PLUGIN(App_UiPlugin).
+# Theme tokens, the plot views built on App.Charts, and the windows of the
+# app (Phase 3) built on App.ViewModels. Executables link app_uiplugin and
+# import it with Q_IMPORT_QML_PLUGIN(App_UiPlugin).
 
 set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
@@ -11,6 +12,7 @@ qt_add_qml_module(app_ui
     URI App.Ui
     VERSION 1.0
     QML_FILES
+        Main.qml
         Theme.qml
         charts/Crosshair.qml
         charts/FrequencyPlotView.qml
@@ -18,10 +20,65 @@ qt_add_qml_module(app_ui
         charts/PlotPointer.qml
         charts/SpectrogramView.qml
         charts/TimePlotView.qml
+        controls/AppDialog.qml
+        controls/CalibrationFileDialog.qml
+        controls/CommandMenuItem.qml
+        controls/Heading.qml
+        controls/Icon.qml
+        controls/IconButton.qml
+        controls/LevelMeter.qml
+        dialogs/AboutDialog.qml
+        dialogs/CommandPalette.qml
+        dialogs/Dialogs.qml
+        dialogs/PreferencesDialog.qml
+        dialogs/ShortcutSheet.qml
+        setup/SetupChannelsStep.qml
+        setup/SetupDelayStep.qml
+        setup/SetupInterfaceStep.qml
+        setup/SetupLevelStep.qml
+        setup/SetupModeStep.qml
+        setup/SetupSaveStep.qml
+        setup/SetupSheet.qml
+        workspace/AppMenuBar.qml
+        workspace/BannerBar.qml
+        workspace/ColourPopover.qml
+        workspace/DecibelBox.qml
+        workspace/EmptyState.qml
+        workspace/FormLabel.qml
+        workspace/Inspector.qml
+        workspace/MeasurementInspector.qml
+        workspace/PlotSettings.qml
+        workspace/PlotSlot.qml
+        workspace/PlotStack.qml
+        workspace/PlotsEditor.qml
+        workspace/QualityBadge.qml
+        workspace/ReadoutBox.qml
+        workspace/RecentFilesMenu.qml
+        workspace/SectionHeader.qml
+        workspace/SignalGroup.qml
+        workspace/SignalSettings.qml
+        workspace/SnapshotInspector.qml
+        workspace/StatusBar.qml
+        workspace/Toolbar.qml
+        workspace/TraceRow.qml
+        workspace/TracesPanel.qml
+        workspace/ValuesTable.qml
     IMPORTS
         App.Charts
+        App.ViewModels
 )
-target_link_libraries(app_ui PRIVATE app_charts app_chartsplugin)
+target_link_libraries(app_ui PRIVATE app_charts app_chartsplugin app_viewmodels app_viewmodelsplugin
+    Qt6::QuickControls2)
+
+# The Lucide icons (third_party/lucide, unchanged), served at
+# qrc:/icons/<name>.svg.
+set(lucide_dir "${PROJECT_SOURCE_DIR}/third_party/lucide/icons")
+file(GLOB lucide_icons CONFIGURE_DEPENDS "${lucide_dir}/*.svg")
+qt_add_resources(app_ui "lucide_icons"
+    PREFIX "/icons"
+    BASE "${lucide_dir}"
+    FILES ${lucide_icons}
+)
 
 if(APP_BUILD_TOOLS)
     add_subdirectory(gallery)

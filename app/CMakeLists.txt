@@ -35,3 +35,12 @@ target_link_libraries(app_benchmark PUBLIC app_charts Qt6::Quick
     PRIVATE Qt6::GuiPrivate)    # QRhi, for the adapter name
 app_warnings(app_benchmark)
 
+# The app. It registers only view models and chart items (ARCHITECTURE T1):
+# the QML modules App.ViewModels, App.Charts and App.Ui, compiled ahead of
+# time by qmlcachegen.
+qt_add_executable(app_executable WIN32 MACOSX_BUNDLE main.cpp)
+set_target_properties(app_executable PROPERTIES OUTPUT_NAME "${APP_ID}")
+target_link_libraries(app_executable PRIVATE
+    app_services app_viewmodels app_viewmodelsplugin app_ui app_uiplugin app_charts app_chartsplugin
+    app_benchmark Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
+app_warnings(app_executable)

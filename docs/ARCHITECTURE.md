@@ -250,10 +250,12 @@ Tests (Phase 4): round-trip every item type; load the `.osm` fixtures saved by O
 * **Targets:**
   * `engine`: the engine as a whole. It is the static libraries `engine_core` (everything but the audio client) and `engine_audio` (`audio::Client` and the platform backends), linked as one group because they call each other. The offline runner links `engine_core` with its own fake client;
   * `app`: the executable, with `qt_add_qml_module` for `app/ui` and QML ahead-of-time compilation (`qmlcachegen`) for the startup target;
-  * `app_charts` (QML module `App.Charts`, `app/charts/`) and `app_ui` (`App.Ui`, `app/ui/`): static libraries with their QML plugins (Phase 2). `qt_standard_project_setup(REQUIRES 6.12)` sets the QML policies;
+  * `app_charts` (QML module `App.Charts`, `app/charts/`), `app_viewmodels` (`App.ViewModels`, `app/viewmodels/`) and `app_ui` (`App.Ui`, `app/ui/`): static libraries with their QML plugins (Phases 2 and 3). `qt_standard_project_setup(REQUIRES 6.12)` sets the QML policies, and `QT_QML_OUTPUT_DIRECTORY` puts every module's `qmldir` under `build/qml/` by its URI, so `qmllint` (`ninja app_ui_qmllint`) resolves the `App.*` imports;
+  * `app_services` (`app/persistence/`, `app/platform/`): settings, session files, presets, CPU use; Qt Core only;
   * `app_benchmark` (`app/benchmark/`): the `--benchmark` probe of PLAN §2.4, for the app and the gallery;
   * `offline-runner`: a CLI that feeds WAV files through a Measurement (Phase 1);
   * `chart-gallery` (`tools/chart-gallery/`, QML module `App.Gallery` in `app/ui/gallery/`): every plot with synthetic data, a live stress page, `--screenshot` and `--benchmark` (Phase 2, PLAN §2.2). Not shipped;
+  * QML names: a QML type must not share a name with one in `QtQuick` or `QtQuick.Controls` that the same file imports (the grid item is `PlotGrid`, not `Grid`), and no `id` may shadow a property of its own type (`slot`, `palette`, `state`, `model`…): `qmllint` reports both. Lucide's SVGs draw with `currentColor`, so they are tinted with `IconImage` in one component, `Icon` (DESIGN.md D56);
   * one test executable per area, as today, run by `ctest`.
 * **Options:**
   * `APP_BUILD_UI` (on by default): the app's QML modules, their tests and the gallery. Off, only the engine, its tests and the offline runner build, without Qt Quick;

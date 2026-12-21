@@ -1,0 +1,536 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import QtQuick
+import QtQuick.Controls
+import QtTest
+import App.Charts
+import App.ViewModels
+import App.Ui
+
+// The Setup assistant through its interface (PLAN.md §3.2, DESIGN.md §6):
+// both paths, the level check's message for every row of its table (§6.3,
+// D18), the delay found within one sample of the simulated one, and a run
+// through Setup and the main actions with the keyboard alone.
+//
+// The simulated interface (tst_setupflow.cpp): input 0 carries what Out 1
+// plays, as a loopback cable would; inputs 1-7 are the mics below, each
+// the reference delayed, scaled and with its own noise. Pink noise at a
+// generator level of L (a peak ceiling, D43) reads about L - 15.8 dBFS on
+// the slow meter and between L - 2.9 and L - 4.3 dBFS peak (the largest
+// sample of the last second, over this test's runs), so at the test's
+// level of -20 dBFS a mic of gain G dB reads about -35.8 + G slow and
+// -23.6 + G peak. The mics' own noise, 0.01 of the reference, is -60 dBFS:
+// the room noise Setup measures before the signal starts.
+//
+// Each gain sits in the middle of its row's band of the level table (see
+// the comment on each). The bands judged on the slow meter (a 1 s RMS,
+// within ±0.5 dB of its expected level) are 7 to 10 dB wide and each gain
+// is at least 2 dB from both edges. The "very hot" band is judged on the
+// peak and is only 2.9 dB wide (-3 to -0.1 dBFS): +22 dB centres the
+// 1.4 dB spread of peaks in it, 0.7 dB from either edge, the most this
+// table allows.
+TestCase {
+    id: testCase
+    name: "SetupFlow"
+    when: windowShown
+    width: 100
+    height: 100
+
+    readonly property real testLevel: -20
+    // where Setup starts the signal (§6.3; SetupViewModel::START_LEVEL)
+    readonly property real startLevel: -40
+
+    readonly property var mics: [
+        // In 2: 24 dB above the room noise (good: 20 or more), peak -24
+        {name: "Good mic", delay: 48, gain: 0, noise: 0.01},
+        // In 3: 15 dB above (usable: 10 to 20)
+        {name: "Distant mic", delay: 96, gain: -9, noise: 0.01},
+        // In 4: 8 dB above with its noise (too quiet: 3 to 10)
+        {name: "Quiet mic", delay: 96, gain: -17, noise: 0.01},
+        // In 5: 0.1 dB above (doesn't hear the signal: below 3)
+        {name: "Deaf mic", delay: 96, gain: -40, noise: 0.01},
+        // In 6: peak -0.9 to -2.3 dBFS (very hot: -3 to -0.1)
+        {name: "Hot mic", delay: 96, gain: 22, noise: 0.01},
+        // In 7: peak about +6 dBFS (clipping: -0.1 or more)
+        {name: "Clipping mic", delay: 96, gain: 30, noise: 0.01},
+        // In 8: silence (no signal on a reference: below -60)
+        {name: "Dead input", silent: true}
+    ]
+
+    readonly property string goodPrefix: "Good — "
+    readonly property var messages: ({
+        clipping: "Clipping. Turn down the input gain on your interface.",
+        unheard: "The mic doesn't hear the test signal. Is the amp on? Is the mic plugged into %1, with phantom power if it needs it?",
+        quiet: "Too quiet. Turn up the test signal or the amp, or move the mic closer.",
+        usable: "Usable, but louder gives cleaner results.",
+        micHot: "The mic is very hot. Turn down its input gain a little.",
+        noReference: "No signal on the reference input. Check the loopback cable from %1 to %2.",
+        referenceHot: "The reference is very hot. Turn down its input gain a little.",
+        good: "Good"
+    })
+
+    Component {
+        id: mainComponent
+        Main {}
+    }
+
+    // reads the plots' values as the crosshair readout does (§5.5)
+    CrosshairReadout {
+        id: probe
+        types: [FrequencyPlot.Magnitude]
+    }
+
+    property var app: null
+    property var window: null
+
+    function init() {
+        app = harness.createApp(mics)
+        window = createTemporaryObject(mainComponent, testCase, {app: app, width: 1280, height: 860})
+        verify(window, "the main window")
+        window.show()
+        window.requestActivate()
+        tryVerify(() => window.active, 5000, "the window is active")
+        app.startUp()
+        tryVerify(() => {
+            const tune = find("setupTune")
+            return tune !== null && tune.visible && tune.height > 0
+        }, 5000, "Setup is shown")
+    }
+
+    function cleanup() {
+        if (app)
+            harness.stop(app)
+        app = null
+    }
+
+    // --- helpers
+
+    // with SETUPFLOW_SCREENSHOTS set: the whole window, sheet included
+    function snap(name) {
+        if (harness.screenshots === "")
+            return
+        waitForPolish(window)
+        wait(50)
+        let root = window.contentItem
+        while (root.parent)
+            root = root.parent
+        grabImage(root).save(harness.screenshots + "/" + name + ".png")
+    }
+
+    // from the window's root item: the overlay that holds the popups (the
+    // Setup sheet, the dialogs) is beside ApplicationWindow's contentItem
+    // (popups not open are in no item's children: then the window's
+    // QObject children, where their declaring items live)
+    function find(name) {
+        let root = window.contentItem
+        while (root.parent)
+            root = root.parent
+        return findChild(root, name) || findChild(window, name)
+    }
+    function shown(name) {
+        const item = find(name)
+        verify(item, name + " exists")
+        verify(item.visible, name + " is shown")
+        return item
+    }
+    // a click in the middle of `name`, once the layouts have settled
+    function click(name) {
+        waitForPolish(window)
+        const item = shown(name)
+        verify(item.enabled, name + " is enabled")
+        verify(item.width > 0 && item.height > 0, name + " has a size")
+        mouseClick(item)
+    }
+    function isInside(item, ancestor) {
+        for (let p = item; p; p = p.parent) {
+            if (p === ancestor)
+                return true
+        }
+        return false
+    }
+    // Tab until `name` has the focus; fails if it is not in the tab chain
+    function tabTo(name, reverse) {
+        const target = shown(name)
+        for (let i = 0; i < 60; ++i) {
+            if (target.activeFocus)
+                return
+            keyClick(Qt.Key_Tab, reverse ? Qt.ShiftModifier : Qt.NoModifier)
+        }
+        fail(name + " can't be reached with Tab")
+    }
+    // the input's row, scrolled into view to be clicked (the rows come
+    // with the meters, at the first tick of the monitor)
+    function showInput(index) {
+        const rows = find("setupInputs")
+        verify(rows, "the inputs")
+        tryVerify(() => rows.count > index, 2000, "input " + (index + 1) + " is listed")
+        const row = rows.itemAt(index)
+        const view = row.parent.parent.parent   // Column, its contentItem, the Flickable
+        view.reveal(row)
+        waitForPolish(window)
+    }
+    function chooseInputs(mic, reference) {
+        showInput(mic)
+        click("setupMic" + mic)
+        if (reference >= 0) {
+            showInput(reference)
+            click("setupReference" + reference)
+        }
+        compare(app.setup.micChannel, mic)
+        if (reference >= 0)
+            compare(app.setup.referenceChannel, reference)
+        compare(app.setup.channelsError, "")
+    }
+    // ⓪ → ③ by clicks; the device is set directly (the combo's own keys are
+    // in test_keyboardOnly)
+    function toLevelStep(mic, reference) {
+        snap("setup-0-mode")
+        click("setupTune")
+        compare(app.setup.step, 1)
+        app.setup.deviceId = harness.deviceId
+        snap("setup-1-interface")
+        click("setupNext")
+        compare(app.setup.step, 2)
+        showInput(0)
+        snap("setup-2-channels")
+        chooseInputs(mic, reference)
+        click("setupNext")
+        compare(app.setup.step, 3)
+    }
+    // the room noise, the fade to `level`, then a full second of meters
+    function settleAt(level) {
+        verify(app.setup.listening, "listening to the room first")
+        verify(!app.generator.playing)
+        tryVerify(() => !app.setup.listening, 4000, "the room noise is measured")
+        tryVerify(() => app.generator.playing, 1000, "the signal starts")
+        compare(app.generator.level, startLevel)
+        shown("setupStopSignal")
+        app.generator.level = level
+        tryVerify(() => !app.generator.fading, 5000, "the fade ends")
+        // the slow meter is a 1 s RMS, the peak the last second's (D42),
+        // and the verdicts update every 100 ms
+        wait(1300)
+    }
+    function verdict(name, status, text, icon) {
+        const row = shown(name)
+        compare(row.status, status, name)
+        if (text.endsWith("— "))
+            verify(row.shownText.startsWith(text), row.shownText)
+        else
+            compare(row.shownText, text, name)
+        compare(row.look[0], icon, name)
+    }
+    function statusIcon(status) {
+        return status === SetupViewModel.Good ? "circle-check"
+             : status === SetupViewModel.Warning ? "triangle-alert" : "circle-x"
+    }
+
+    // --- tests
+
+
+    // §6 "Tune a sound system": all five steps, then the workspace.
+    function test_tuneSystem() {
+        compare(app.setup.stepNumbers, [1, 2, 3, 4, 5])
+        toLevelStep(1, 0)
+        compare(app.traces.liveCount, 1)
+
+        // ③ starts quiet: too quiet at -40, good after seven Louder clicks
+        settleAt(startLevel)
+        console.log("level -40:", harness.levels(app, 1))
+        verdict("setupMicVerdict", SetupViewModel.Warning, messages.quiet, "triangle-alert")
+        verdict("setupReferenceVerdict", SetupViewModel.Good, messages.good, "circle-check")
+        for (let i = 0; i < 7; ++i)
+            click("setupLouder")
+        compare(app.generator.level, -19)
+        tryVerify(() => !app.generator.fading, 3000)
+        wait(1300)
+        console.log("level -19:", harness.levels(app, 1))
+        verdict("setupMicVerdict", SetupViewModel.Good, goodPrefix, "circle-check")
+        snap("setup-3-level")
+        click("setupNext")
+
+        // ④ the delay: 48 samples simulated. Within one sample (PLAN §3.2):
+        // the finder takes the impulse response's peak, whose neighbour can
+        // be as high when the mic's noise adds to it.
+        compare(app.setup.step, 4)
+        verify(app.setup.finding)
+        verify(!shown("setupNext").enabled, "Next waits for the delay")
+        tryVerify(() => !app.setup.finding, 12000, "the delay is found")
+        verify(app.setup.clearPeak, app.setup.delayMessage)
+        verify(Math.abs(app.setup.delaySamples - 48) <= 1, "delay " + app.setup.delaySamples + " samples")
+        compare(shown("setupDelayValue").text, app.setup.delayText)
+        verify(app.setup.delayText.indexOf("ms") > 0, app.setup.delayText)
+        snap("setup-4-delay")
+        click("setupNext")
+
+        // ⑤ save, then the workspace measuring with the delay applied
+        compare(app.setup.step, 5)
+        verify(!app.generator.playing, "the signal stops outside steps 3 and 4")
+        const name = shown("setupPresetName")
+        compare(name.text, app.setup.presetName)
+        compare(shown("setupNext").text, "Finish")
+        snap("setup-5-save")
+        click("setupNext")
+        tryVerify(() => !app.setup.open)
+        tryVerify(() => find("setupNext") === null, 2000, "the sheet is gone")
+        compare(app.layout.layout, LayoutViewModel.TransferFunction)
+        verify(app.traces.measuring)
+        verify(app.generator.playing, "it was playing in step 4, so it plays again (D49)")
+        compare(app.traces.liveCount, 1)
+
+        // The workspace shows the mic's response, 0 dB: Setup restarted the
+        // averages once the signal was steady (D58), so the silent seconds
+        // of step 3 and the fade-ins are not in them. Tolerance 0.5 dB, a
+        // requirement: less than any EQ decision rests on, and a tenth of
+        // the +4.7 dB those seconds left at 3.6 kHz. After 3 s of averages
+        // the bins of a band scatter by about 0.05 dB (tst_simulated).
+        tryVerify(() => !app.generator.fading, 4000)
+        wait(3000)
+        probe.traces = app.traces.chartTraces
+        probe.pointsPerOctave = app.layout.pointsPerOctave
+        for (const frequency of [125, 1000, 8000]) {
+            probe.frequency = frequency
+            probe.refresh()
+            const magnitude = probe.value(0, 0)
+            console.log("magnitude at", frequency, "Hz:", magnitude.toFixed(3), "dB")
+            verify(Math.abs(magnitude) <= 0.5, magnitude + " dB at " + frequency + " Hz")
+        }
+        snap("workspace-transfer-function")
+    }
+
+    // §6 "Measure level and spectrum only": no reference, no signal, no ④.
+    function test_measureOnly() {
+        click("setupMeasureOnly")
+        compare(app.setup.mode, SetupViewModel.MeasureOnly)
+        compare(app.setup.stepNumbers, [1, 2, 3, 5])
+        app.setup.deviceId = harness.deviceId
+        click("setupNext")
+        compare(app.setup.step, 2)
+        showInput(0)
+        verify(!find("setupReference0").visible, "no reference to choose")
+        chooseInputs(3, -1)
+        click("setupNext")
+        compare(app.setup.step, 3)
+        tryVerify(() => !app.setup.listening, 4000)
+        wait(300)
+        verify(!app.generator.playing, "no test signal")
+        verify(!find("setupStopSignal").visible)
+        verify(!find("setupReferenceVerdict").visible)
+        compare(app.setup.micStatus, -1)
+        click("setupNext")
+        compare(app.setup.step, 5)
+        click("setupNext")
+        tryVerify(() => !app.setup.open)
+        compare(app.layout.layout, LayoutViewModel.RtaSpl)
+        compare(app.traces.liveCount, 1)
+        verify(app.traces.measuring)
+    }
+
+    // The level check (§6.3, D18), one row of each table per case: the mic
+    // on one input, the reference on another.
+    function test_levelCheck_data() {
+        const S = SetupViewModel
+        return [
+            {tag: "mic good, reference good", mic: 1, reference: 0,
+             micStatus: S.Good, micText: goodPrefix, referenceStatus: S.Good, referenceText: messages.good},
+            {tag: "mic usable, no reference", mic: 2, reference: 7,
+             micStatus: S.Warning, micText: messages.usable,
+             referenceStatus: S.Error, referenceText: messages.noReference.arg("Out 1").arg("In 8")},
+            {tag: "mic too quiet, reference hot", mic: 3, reference: 5,
+             micStatus: S.Warning, micText: messages.quiet, referenceStatus: S.Warning, referenceText: messages.referenceHot},
+            {tag: "mic unheard, reference clipping", mic: 4, reference: 6,
+             micStatus: S.Error, micText: messages.unheard.arg("In 5"), referenceStatus: S.Error, referenceText: messages.clipping},
+            {tag: "mic hot", mic: 5, reference: 0,
+             micStatus: S.Warning, micText: messages.micHot, referenceStatus: S.Good, referenceText: messages.good},
+            {tag: "mic clipping", mic: 6, reference: 0,
+             micStatus: S.Error, micText: messages.clipping, referenceStatus: S.Good, referenceText: messages.good}
+        ]
+    }
+    function test_levelCheck(data) {
+        toLevelStep(data.mic, data.reference)
+        settleAt(testLevel)
+        console.log(data.tag + ":", harness.levels(app, data.mic), "|", harness.levels(app, data.reference))
+        verdict("setupMicVerdict", data.micStatus, data.micText, statusIcon(data.micStatus))
+        verdict("setupReferenceVerdict", data.referenceStatus, data.referenceText, statusIcon(data.referenceStatus))
+    }
+
+    // Not a test: with SETUPFLOW_SCREENSHOTS set, pictures of the windows
+    // for the phase report (PLAN §3.4). Skipped otherwise.
+    function test_zTour() {
+        if (harness.screenshots === "")
+            skip("screenshots only (SETUPFLOW_SCREENSHOTS)")
+        // through Setup with the good mic
+        click("setupTune")
+        app.setup.deviceId = harness.deviceId
+        click("setupNext")
+        chooseInputs(1, 0)
+        click("setupNext")
+        tryVerify(() => !app.setup.listening, 4000)
+        app.generator.level = -19
+        tryVerify(() => !app.generator.fading, 5000)
+        click("setupNext")
+        tryVerify(() => !app.setup.finding, 12000)
+        click("setupNext")
+        click("setupNext")
+        tryVerify(() => !app.setup.open)
+        tryVerify(() => !app.generator.fading, 5000)
+        wait(2500)
+
+        // two snapshots, the second after a change, both selected
+        keyClick(Qt.Key_S)
+        wait(200)
+        keyClick(Qt.Key_S)
+        app.traces.select(1)
+        app.traces.select(2, TracesViewModel.Toggle)
+        wait(300)
+        snap("workspace-multiselect")
+        app.traces.select(0)
+
+        app.commands.trigger("app.palette")
+        keyClick(Qt.Key_S)
+        keyClick(Qt.Key_T)
+        wait(300)
+        snap("palette")
+        keyClick(Qt.Key_Escape)
+
+        app.commands.trigger("help.shortcuts")
+        wait(300)
+        snap("shortcut-sheet")
+        keyClick(Qt.Key_Escape)
+
+        app.commands.trigger("help.about")
+        wait(300)
+        snap("about")
+        keyClick(Qt.Key_Escape)
+
+        app.commands.trigger("edit.preferences")
+        wait(300)
+        snap("preferences")
+        keyClick(Qt.Key_Escape)
+
+        app.appearance.theme = AppearanceViewModel.Light
+        wait(1500)
+        snap("workspace-light")
+        app.appearance.theme = AppearanceViewModel.Dark
+
+        app.layout.layout = LayoutViewModel.RtaSpl
+        wait(1500)
+        snap("workspace-rta")
+        app.layout.layout = LayoutViewModel.Impulse
+        wait(1500)
+        snap("workspace-impulse")
+        app.layout.layout = LayoutViewModel.Spectrogram
+        wait(3000)
+        snap("workspace-spectrogram")
+        app.layout.layout = LayoutViewModel.TransferFunction
+
+        window.width = 1000
+        window.height = 720
+        wait(500)
+        snap("workspace-narrow")
+        app.commands.trigger("view.tracesPanel")
+        wait(500)
+        snap("workspace-narrow-traces-overlay")
+    }
+
+    // Setup and the main actions with the keyboard alone (PLAN §3.2,
+    // DESIGN §17.1): Tab, arrows, Space, Return, G, F6 and the shortcuts.
+    function test_keyboardOnly() {
+        // ⓪ the first choice has the focus
+        verify(shown("setupTune").activeFocus, "Tune a sound system has the focus")
+        keyClick(Qt.Key_Return)
+        compare(app.setup.step, 1)
+
+        // ① the simulated interface is the last device in the list
+        tabTo("setupDevice")
+        for (let i = 0; i < 12 && app.setup.deviceId !== harness.deviceId; ++i)
+            keyClick(Qt.Key_Down)
+        compare(app.setup.deviceId, harness.deviceId)
+        tabTo("setupNext")
+        keyClick(Qt.Key_Space)
+        compare(app.setup.step, 2)
+
+        // ② Mic on In 2, Reference on In 1 (the rows come with the meters)
+        tryVerify(() => find("setupReference0") !== null, 2000, "the inputs are listed")
+        tabTo("setupMic1")
+        keyClick(Qt.Key_Space)
+        tabTo("setupReference0")
+        keyClick(Qt.Key_Space)
+        compare(app.setup.micChannel, 1)
+        compare(app.setup.referenceChannel, 0)
+        tabTo("setupNext")
+        keyClick(Qt.Key_Space)
+        compare(app.setup.step, 3)
+
+        // ③ Louder from the keyboard, and G stops and restarts the signal
+        tryVerify(() => app.generator.playing, 4000)
+        tabTo("setupLouder")
+        for (let i = 0; i < 7; ++i)
+            keyClick(Qt.Key_Space)
+        compare(app.generator.level, -19)
+        keyClick(Qt.Key_G)
+        verify(!app.generator.playing, "G stops the signal")
+        keyClick(Qt.Key_G)
+        verify(app.generator.playing, "G plays it again")
+        tryVerify(() => !app.generator.fading, 3000)
+        wait(1300)
+        compare(app.setup.micStatus, SetupViewModel.Good)
+        tabTo("setupNext")
+        keyClick(Qt.Key_Space)
+
+        // ④ and ⑤
+        compare(app.setup.step, 4)
+        tryVerify(() => !app.setup.finding, 12000)
+        verify(Math.abs(app.setup.delaySamples - 48) <= 1, "delay " + app.setup.delaySamples)
+        tabTo("setupNext")
+        keyClick(Qt.Key_Space)
+        compare(app.setup.step, 5)
+        tabTo("setupNext")
+        keyClick(Qt.Key_Space)
+        tryVerify(() => !app.setup.open)
+        verify(app.traces.measuring)
+
+        // the workspace: Space starts and stops, S stores a snapshot
+        tryVerify(() => find("setupNext") === null, 2000)
+        keyClick(Qt.Key_Space)
+        tryVerify(() => !app.traces.measuring, 1000, "Space stops")
+        keyClick(Qt.Key_Space)
+        tryVerify(() => app.traces.measuring, 1000, "Space starts")
+        keyClick(Qt.Key_S)
+        compare(app.traces.snapshotCount, 1)
+
+        // F6 walks the regions: toolbar, Traces, plots, Inspector, status bar
+        const regions = ["toolbar", "tracesPanel", "plotStack", "inspector", "statusBar"]
+        const visited = []
+        for (let i = 0; i < regions.length; ++i) {
+            keyClick(Qt.Key_F6)
+            const focus = window.activeFocusItem
+            verify(focus, "F6 gives the focus to a region")
+            const region = regions.find(r => isInside(focus, find(r)))
+            verify(region !== undefined, "focus in a region: " + focus)
+            visited.push(region)
+        }
+        compare(visited.slice().sort(), regions.slice().sort(), "F6 reaches every region once")
+
+        // Ctrl+K: the palette runs a command; Esc closes it
+        keyClick(Qt.Key_K, Qt.ControlModifier)
+        const palette = find("commandPalette")
+        verify(palette, "the palette")
+        tryVerify(() => palette.opened, 2000, "Ctrl+K opens the palette")
+        keyClick(Qt.Key_S)
+        keyClick(Qt.Key_T)
+        keyClick(Qt.Key_O)
+        keyClick(Qt.Key_R)
+        keyClick(Qt.Key_E)
+        keyClick(Qt.Key_Return)
+        tryVerify(() => !palette.opened, 2000, "Return runs the command and closes")
+        tryCompare(app.traces, "snapshotCount", 2, 2000, "\"store\" ran Store snapshot")
+
+        // F1: the shortcut sheet; Esc closes it
+        keyClick(Qt.Key_F1)
+        const sheet = find("shortcutSheet")
+        verify(sheet, "the shortcut sheet")
+        tryVerify(() => sheet.opened, 2000, "F1 opens the shortcut sheet")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !sheet.opened, 2000, "Esc closes it")
+    }
+}

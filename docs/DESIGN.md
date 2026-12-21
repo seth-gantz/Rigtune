@@ -32,7 +32,7 @@ Where the brief leaves a choice open, this document takes the simpler option and
 │ Toolbar (48 px): measuring · test signal · layout · store snapshot · setup · search         │
 ├───────────────┬─────────────────────────────────────────────────────────────┬───────────────┤
 │ Traces panel  │ Plot stack                                                  │ Inspector     │
-│ (260 px,      │ (fills the rest; plots share one frequency axis)            │ (300 px,      │
+│ (300 px, D59, │ (fills the rest; plots share one frequency axis)            │ (300 px,      │
 │ collapsible)  │                                                             │ collapsible)  │
 │               │                                                             │               │
 ├───────────────┴─────────────────────────────────────────────────────────────┴───────────────┤
@@ -250,8 +250,8 @@ Analysis preset  [Default ▾]  [Save…]
   * Short = low-pass 1 Hz;
   * Medium = low-pass 0.5 Hz;
   * Long = low-pass 0.25 Hz (OSM's default, and the default here).
-  * Tooltip: "Longer averaging gives a steadier trace but reacts more slowly to changes."
-  * Phase 3 measures how long each choice takes to settle, and the tooltip states it.
+  * Tooltip: "Longer averaging gives a steadier trace but reacts more slowly to changes. After a change, Short settles in about 1 s, Medium in 2 s and Long in 3 s."
+  * Measured in Phase 3: the time for a step to settle to 1 % (D45's measure) is 0.9 s, 1.6 s and 2.7 s through the engine's low-pass filters, plus 0.34 s for the Balanced window to fill; `tst_viewmodels::averagingSettleTimes` checks the rounded figures against the filters.
 * **Find delay** (D) reads the measurement's estimated delay (the impulse peak, as in OSM's "apply estimated delay") and applies it. If coherence is too low for a clear peak, it says: "Couldn't find a clear delay. Make sure the test signal is playing and the mic hears it." Distance uses 343 m/s (D9).
 
 **Live measurement, Advanced section** (collapsed by default; the open or closed state is remembered):
@@ -549,6 +549,7 @@ Compare is a mode of the workspace, not a separate screen.
 | `window` (app background) | `#121212` | `#f3f3f3` | — |
 | `panel` (Traces, Inspector, bars) | `#222222` | `#f3f3f3` | — |
 | `chartSurface` | `#191919` | `#ffffff` | — |
+| `field` (text fields, menus; Fusion's `base`) | `#2a2a2a` | `#ffffff` | Check and radio boxes are drawn from it: 1.6:1 / 1.7:1 on the panel, under 3:1 (D60) |
 | `textPrimary` | `#efefef` | `#191919` | 15.3:1 on dark chart, 13.8:1 on dark panel · 17.6:1 on white |
 | `textSecondary` (axis labels, hints) | `#a6a6a6` | `#5e5e5e` | 7.2:1 / 6.5:1 dark · 6.5:1 / 5.8:1 light (AA ≥ 4.5:1) |
 | `grid` (decorative) | `#3a3a3a` | `#e3e3e3` | 1.6:1 / 1.3:1, recessive on purpose; labels carry the values |
@@ -942,6 +943,16 @@ Each one is the simpler option, where the brief left the choice open.
 | D50 | Until Phase 4, the commands it brings (Import, the Export items, Undo, Redo, Compare, Calibrate SPL, Save layout as preset, Wavelength calculator) are in the menus and the palette, disabled, with the reason "Comes in a later version." All of them work in v1; §20's no-placeholder rule is about v1.1 features | Menus that change shape between phases |
 | D51 | The status bar's CPU figure is the process's share of the whole machine (100 % = every core busy) | Per-core percent, which passes 100 % on a multi-core machine |
 | D52 | The Traces panel's order lives in the view model and the session's `app` part; the engine's source list keeps the order items were added in. Phase 4's `.osm` export writes the panel's order | Reordering the engine's list on every move |
+| D53 | §16.4's question comes before New, Open and Open recent whenever the session has unsaved changes. Quit asks for a session with a file, and for an untitled one only when "Restore last session at start" is off: otherwise the untitled session reopens at the next start | Asking at every Quit of an untitled session that would come back anyway |
+| D54 | Below D1's widths, Ctrl+Alt+1 / Ctrl+Alt+2 and the View menu items open the panel as an overlay over the plots and leave the docked setting alone; Esc or a click outside closes it. The view model forwards panel commands to the window, which knows its width | A second setting for the overlay, or toggles that do nothing at narrow widths |
+| D55 | Toolbar and row buttons take focus on Tab only, not on click, so Space keeps starting and stopping measuring after a click. A button or list that has focus from Tab takes Space for itself | Space pressing whichever button was clicked last |
+| D56 | Lucide icons are tinted with Qt's `IconImage`, in one component (`Icon`); a plain `Image` draws `currentColor` as black | A recoloured copy of each SVG per theme |
+| D57 | A plot's ⋯ settings (§5.2) last while the layout stays and are not saved in the session until layout presets arrive in Phase 4 | Saving them now in a format Phase 4 may change |
+| D58 | The engine's magnitude is a low-pass average of each frame's \|D\|/\|R\|, so step ③'s seconds of room noise and each fade-in stay in it for tens of seconds (+4.7 dB at 3.6 kHz in the Quick Test). Setup resets the measurement's averages once the signal is steady: as step ④ starts, and after Finish. The averaging itself is unchanged (CLAUDE.md rule 1) | Leaving a biased transfer function after Setup; changing the engine's averaging |
+| D59 | The Traces panel is 300 px wide by default (240–420 px), with 24 px row buttons, so a snapshot name such as "Measure @ 10:15" fits beside the badge, the eye and ⋯; at the layout's first 260 px it was cut to "Me…" | 260 px with names cut short |
+| D60 | Text fields, menus, and check and radio boxes use a `field` token (§9.1) rather than the chart surface: Fusion fills the boxes with it, lightened. Their outlines are 1.6:1 (dark) and 1.7:1 (light) on the panel, under WCAG 1.4.11's 3:1; the check mark is 5.9:1. Phase 4's accessibility pass gives them a 3:1 outline | A custom style for every control in Phase 3 |
+| D61 | With a query, the command palette lists matches best first, without group headings; the empty query is grouped (Recent, then the menus) as §11 says. The shortcut sheet shows a key pair as "↑ / ↓" and wraps long actions | Headings that repeat as the menus interleave |
+| D62 | The toolbar's text buttons become icons below 1180 px, or 1340 px while the signal plays, since the signal group grows by about 160 px (§5.4) | One threshold, with the toggles cut off while playing |
 
 ---
 

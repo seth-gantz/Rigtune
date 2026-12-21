@@ -55,7 +55,9 @@ after `--warm-up` seconds (default 5), the metrics of PLAN.md §2.4:
 It prints one JSON line and a table, including the platform, the graphics
 API, the MSAA sample count and the adapter. `--check` exits with status 2
 when a target is missed. The probe is `app/benchmark/` (the library
-`app_benchmark`), shared with the app.
+`app_benchmark`); the app has the same option for its workspace
+(PLAN.md §3.3): `app --benchmark` times the start, then runs four transfer
+functions with both panels open.
 
 The adapter matters: on a machine without a GPU (CI runners, virtual
 machines) Qt Quick renders through a software rasteriser, which competes

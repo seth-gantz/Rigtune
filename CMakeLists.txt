@@ -35,8 +35,14 @@ endif()
 if(APP_BUILD_UI)
     # GuiPrivate: the spectrogram's texture uploads changed rows through
     # QRhi, which Qt offers with a limited compatibility promise (app/charts).
-    find_package(Qt6 6.12 REQUIRED COMPONENTS Quick Qml GuiPrivate)
+    # QuickControls2: the Fusion style (DESIGN.md §9.1); Svg: the Lucide
+    # icons (§10.1). QtQuick.Dialogs is a QML import, deployed with Qt.
+    find_package(Qt6 6.12 REQUIRED COMPONENTS Quick Qml GuiPrivate QuickControls2 Svg)
     qt_standard_project_setup(REQUIRES 6.12)
+    # Every QML module's build output goes to qml/<URI as a path>, so
+    # qmllint and the QML tooling resolve imports such as App.Ui between
+    # the modules (the executables load them from resources either way).
+    set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml")
 endif()
 
 include(cmake/CompilerSettings.cmake)

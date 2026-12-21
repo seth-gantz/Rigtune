@@ -63,6 +63,22 @@ if(APP_BUILD_UI)
     app_add_test(tst_viewmodels)
     target_link_libraries(tst_viewmodels PRIVATE app_viewmodels)
 
+    # The Setup assistant through its QML (PLAN.md §3.2): a Qt Quick Test
+    # over the app's modules and the simulated interface, in real time for
+    # about a minute. The offscreen platform draws no charts (D40), which
+    # this test doesn't look at.
+    find_package(Qt6 6.12 REQUIRED COMPONENTS QuickTest)
+    add_executable(tst_setupflow tst_setupflow/tst_setupflow.cpp)
+    target_link_libraries(tst_setupflow PRIVATE test_common Qt6::QuickTest Qt6::QuickControls2
+        app_viewmodels app_viewmodelsplugin app_ui app_uiplugin app_charts app_chartsplugin)
+    target_compile_definitions(tst_setupflow PRIVATE
+        QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tst_setupflow")
+    app_warnings(tst_setupflow)
+    add_test(NAME tst_setupflow COMMAND tst_setupflow)
+    set_tests_properties(tst_setupflow PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 300)
+
     add_executable(tst_chartrender tst_chartrender/tst_chartrender.cpp)
     target_link_libraries(tst_chartrender PRIVATE test_common app_charts)
     app_warnings(tst_chartrender)

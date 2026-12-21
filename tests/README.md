@@ -39,10 +39,13 @@ passed, so the pass count did not change). Phase 2 adds `tst_bandlevels`
 (39 pass) and `tst_chartrender` (6 pass; it skips itself where Qt Quick has
 no GPU backend, see below): 576 pass, 6 XFAIL, 2 skips. Phase 3 adds
 `tst_inputmonitor` (8 pass), `tst_quality` (7 pass), `tst_setupthresholds`
-(23 pass) and `tst_viewmodels` (19 pass): 627 pass, 6 XFAIL, 2 skips.
-`tst_simulated` and `tst_inputmonitor` run the simulated interface in real
-time and take about 10 s each, `tst_viewmodels` about 35 s; the others take
-under 2 s each.
+(23 pass), `tst_viewmodels` (20 pass) and `tst_setupflow` (11 pass and
+1 skip, its screenshot tour, below), and `tst_chartgeometry` gains 3 for the
+crosshair readout (42 pass): 648 pass, 6 XFAIL, 3 skips. (The view models'
+commit gave 627 for its step; 633 is right.) `tst_simulated` and
+`tst_inputmonitor` run the simulated interface in real time and take about
+10 s each, `tst_viewmodels` about 35 s and `tst_setupflow` about 70 s; the
+others take under 2 s each.
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -68,6 +71,19 @@ platform has only the software backend, which draws no charts. On Linux,
 CTest runs it under `xvfb-run` when that is installed (Mesa's llvmpipe then
 does the OpenGL); without a display it skips. CI sets `APP_REQUIRE_RHI=1`,
 which turns that skip into a failure.
+
+`tst_setupflow` is a Qt Quick Test (`tst_setupflow.qml`): the app's own
+window, offscreen, with the simulated interface and its loopback, driven
+through Setup with the mouse and with the keyboard alone. Its last function,
+`test_zTour`, skips unless `SETUPFLOW_SCREENSHOTS` names a folder; then the
+test saves Setup's steps and the workspace's main views there as PNG files.
+Charts draw only with a GPU backend (as `tst_chartrender`), so take them
+under a display:
+
+```sh
+SETUPFLOW_SCREENSHOTS=$PWD/shots xvfb-run -a -s "-screen 0 1600x1000x24" \
+    env -u QT_QPA_PLATFORM build/tests/tst_setupflow
+```
 
 `tst_threads::outputDeviceWhileChangingSettings` needs an audio output device
 and skips itself when there is none (on Linux, `modprobe snd-dummy` provides
@@ -97,6 +113,7 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_quality` | `v2` only. `analysis/quality`: the quality badge's number (D7), the mean coherence of the 1/3-octave bands from 100 Hz to 10 kHz, exactly against the bands' own values; no bands, NaN; the Good, Fair and Poor limits at and just past 90 % and 70 % |
 | `tst_setupthresholds` | `v2` only. `app/viewmodels/setupthresholds`: every row of the Setup level check (DESIGN.md §6.3, D48) at and 0.01 dB past each threshold, exactly |
 | `tst_viewmodels` | `v2` only. `app/viewmodels` over a real engine and the simulated interface with its loopback: the Traces panel's sections, order, colour slots, selection, averages and their dependents (§5.6, §9.2, D44); measurement settings (§5.4, D8) and the Averaging tooltip's settle times against the engine's filters (§5.4); session save and open, the last session, recovery after a crash (§3, §15); commands, palette and shortcut sheet (§11, §12); the status bar (§5.8, D47); then in real time (about 30 s) Find delay with and without the signal (within one sample, D45), and the Setup assistant's two paths with the room noise within 1.1 dB and each level verdict at least 2.6 dB from its threshold (§6) |
+| `tst_setupflow` | `v2` only. The app's QML over the simulated interface (PLAN.md §3.2): both Setup paths; the level check's verdict and wording for each threshold row, with mics set 2 dB or more inside each band (the very-hot band is 2.9 dB wide, so its mic sits 0.7 dB inside); the delay found within one sample; after Finish, the workspace measuring with the signal playing and the transfer function within 0.5 dB of the simulated mic at 125 Hz, 1 kHz and 8 kHz; and Setup, Start/Stop, the test signal, a snapshot, the five F6 regions, the palette and the shortcut sheet with the keyboard alone |
 | `tst_timecurves` | `v2` only. `analysis/timecurves`: the impulse response (linear, log, normalised, with and without its DC offset) and the step response (each zero time) against copies of OSM's `ImpulseSeriesRenderer` and `StepSeriesRenderer` loops, exactly |
 | `tst_chartgeometry` | `v2` only. `app/charts`, without a window: axis mapping, zoom and pan within the limits, ticks, number labels; OSM's spline through the bands (values exactly as OSM's `iterateForSpline`; coherence exactly from the fifth segment, U18) and its ends; strip width, mitre and bevel joins, degenerate joins between runs, decimation keeping each pixel column's envelope, premultiplied colour; phase wrap splitting, RTA bars, the time curves' view window, the spectrogram row; no allocation once the buffers have grown; the crosshair readout, as the values table reads, between bands, and as period and wavelength |
 | `tst_chartrender` | `v2` only. The chart items in a window: a magnitude trace drawn where its value is and in its colour, the coherence fade's floor, the spectrogram's texture rows, and the level history (which once drew nothing, ARCHITECTURE.md §5). No golden images |

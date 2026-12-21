@@ -55,6 +55,14 @@ if(APP_BUILD_UI)
     app_add_test(tst_chartgeometry)
     target_link_libraries(tst_chartgeometry PRIVATE app_charts)
 
+    # The view models (app/viewmodels): the Setup thresholds alone, then
+    # the view models over the engine and the simulated interface. The
+    # second runs in real time for about half a minute.
+    app_add_test(tst_setupthresholds)
+    target_link_libraries(tst_setupthresholds PRIVATE app_viewmodels)
+    app_add_test(tst_viewmodels)
+    target_link_libraries(tst_viewmodels PRIVATE app_viewmodels)
+
     add_executable(tst_chartrender tst_chartrender/tst_chartrender.cpp)
     target_link_libraries(tst_chartrender PRIVATE test_common app_charts)
     app_warnings(tst_chartrender)

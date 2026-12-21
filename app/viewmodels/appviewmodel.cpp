@@ -1,0 +1,676 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "appviewmodel.h"
+
+#include <QDesktopServices>
+#include <QDir>
+#include <QJsonArray>
+#include <QStandardPaths>
+#include <QtGlobal>
+
+#include "audio/client.h"
+#include "context/context.h"
+#include "monitor/inputmonitor.h"
+#include "persistence/presetstore.h"
+#include "persistence/settings.h"
+#include "source/measurement.h"
+#include "source/sourcelist.h"
+
+namespace {
+
+QString later()
+{
+    return AppViewModel::tr("Comes in a later version.");
+}
+
+} // namespace
+
+AppViewModel::AppViewModel(const Options &options, QObject *parent)
+    : QObject(parent),
+      m_context(std::make_unique<engine::Context>()),
+      m_settings(std::make_unique<Settings>(options.settingsPath))
+{
+    const QString data = options.dataFolder.isEmpty()
+                             ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                             : options.dataFolder;
+    m_presets = std::make_unique<PresetStore>(QDir(data).filePath(QStringLiteral("presets")));
+    m_logFolder = options.logFolder.isEmpty() ? QDir(data).filePath(QStringLiteral("logs")) : options.logFolder;
+
+    m_appearance = new AppearanceViewModel(*m_settings, this);
+    m_banners = new BannerViewModel(this);
+    m_commands = new CommandRegistry(*m_settings, this);
+    m_inputs = new DeviceListViewModel(m_context->audio(), DeviceListViewModel::Inputs, this);
+    m_outputs = new DeviceListViewModel(m_context->audio(), DeviceListViewModel::Outputs, this);
+    m_generator = new GeneratorViewModel(m_context->generator(), *m_settings, *m_outputs, this);
+    m_layout = new LayoutViewModel(*m_settings, this);
+    m_traces = new TracesViewModel(m_context->sources(), *m_appearance, *m_inputs, this);
+    m_status = new StatusViewModel(m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs, this);
+    m_setup = new SetupViewModel(m_context->audio(), m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs,
+                                 *m_outputs, *m_layout, *m_appearance, *m_settings, *m_presets, this);
+    m_session = new SessionViewModel(m_context->sources(), *m_traces, *m_layout, *m_banners, *m_settings, data, this);
+
+    // Setup has the input monitor to itself while it is open.
+    connect(m_setup, &SetupViewModel::openChanged, this, [this]() {
+        m_status->setSuspended(m_setup->isOpen());
+    });
+    connect(m_context.get(), &engine::Context::message, this, &AppViewModel::showEngineMessage);
+    connect(m_traces, &TracesViewModel::message, this, [this](const QString &text) {
+        m_banners->show(QStringLiteral("traces"), text);
+    });
+
+    registerCommands();
+    connectRefresh();
+}
+
+AppViewModel::~AppViewModel()
+{
+    shutDown();
+    // The view models hold references into the context and the settings,
+    // which, as members, would go before ~QObject deletes its children:
+    // delete them first, newest first.
+    const QList<QObject *> owned{m_session, m_setup,  m_status,  m_traces,   m_layout, m_generator,
+                                 m_outputs, m_inputs, m_commands, m_banners, m_appearance};
+    qDeleteAll(owned);
+}
+
+engine::Context &AppViewModel::context()
+{
+    return *m_context;
+}
+
+Settings &AppViewModel::settings()
+{
+    return *m_settings;
+}
+
+PresetStore &AppViewModel::presets()
+{
+    return *m_presets;
+}
+
+AppearanceViewModel *AppViewModel::appearance() const
+{
+    return m_appearance;
+}
+
+BannerViewModel *AppViewModel::banners() const
+{
+    return m_banners;
+}
+
+CommandRegistry *AppViewModel::commands() const
+{
+    return m_commands;
+}
+
+DeviceListViewModel *AppViewModel::inputs() const
+{
+    return m_inputs;
+}
+
+DeviceListViewModel *AppViewModel::outputs() const
+{
+    return m_outputs;
+}
+
+GeneratorViewModel *AppViewModel::generator() const
+{
+    return m_generator;
+}
+
+LayoutViewModel *AppViewModel::layout() const
+{
+    return m_layout;
+}
+
+SessionViewModel *AppViewModel::session() const
+{
+    return m_session;
+}
+
+SetupViewModel *AppViewModel::setup() const
+{
+    return m_setup;
+}
+
+StatusViewModel *AppViewModel::status() const
+{
+    return m_status;
+}
+
+TracesViewModel *AppViewModel::traces() const
+{
+    return m_traces;
+}
+
+QString AppViewModel::appName() const
+{
+    return QStringLiteral(APP_NAME);
+}
+
+QString AppViewModel::versionText() const
+{
+    return tr("Version %1 · Qt %2").arg(QStringLiteral(APP_VERSION), QString::fromLatin1(qVersion()));
+}
+
+QUrl AppViewModel::logFolder() const
+{
+    return QUrl::fromLocalFile(m_logFolder);
+}
+
+bool AppViewModel::tracesPanelVisible() const
+{
+    return m_tracesPanel;
+}
+
+void AppViewModel::setTracesPanelVisible(bool visible)
+{
+    if (m_tracesPanel != visible) {
+        m_tracesPanel = visible;
+        emit panelsChanged();
+        m_commands->refresh();
+    }
+}
+
+bool AppViewModel::inspectorVisible() const
+{
+    return m_inspector;
+}
+
+void AppViewModel::setInspectorVisible(bool visible)
+{
+    if (m_inspector != visible) {
+        m_inspector = visible;
+        emit panelsChanged();
+        m_commands->refresh();
+    }
+}
+
+bool AppViewModel::inspectorAdvancedOpen() const
+{
+    return m_settings->inspectorAdvancedOpen();
+}
+
+void AppViewModel::setInspectorAdvancedOpen(bool open)
+{
+    if (open != inspectorAdvancedOpen()) {
+        m_settings->setInspectorAdvancedOpen(open);
+        emit panelsChanged();
+    }
+}
+
+void AppViewModel::startUp()
+{
+    if (!m_settings->setupDone()) {
+        m_session->startUp();
+        m_setup->start(true);
+        return;
+    }
+    const bool restored = m_session->startUp();
+    if (m_session->recoveryAvailable()) {
+        return;   // the recovery dialog decides
+    }
+    const auto preset = m_settings->startupPreset();
+    if (!restored && !preset.isEmpty()) {
+        applyIoPreset(preset);
+        m_session->setModified(false);
+    }
+    // §3: the interface of each live measurement must be connected.
+    for (const auto &device : m_traces->liveDevices()) {
+        if (m_inputs->indexOf(device) < 0) {
+            const auto name = device;
+            m_banners->show(QStringLiteral("device"),
+                            tr("%1 is not connected. Connect it, or pick another interface.").arg(name),
+                            BannerViewModel::Warning, {tr("Choose interface…")}, [this](int) {
+                                m_setup->start(false);
+                            });
+            return;
+        }
+    }
+    if (m_traces->liveCount() > 0) {
+        m_banners->show(QStringLiteral("start"),
+                        preset.isEmpty() ? tr("Press Start (Space) to measure.")
+                                         : tr("Press Start (Space) to measure with %1.").arg(preset));
+    }
+}
+
+void AppViewModel::shutDown()
+{
+    if (m_shutDown) {
+        return;
+    }
+    m_shutDown = true;
+    m_setup->close();
+    m_generator->stop();
+    m_session->shutDown();
+    m_traces->stopAll();
+    m_context->inputMonitor().close();
+    m_settings->sync();
+}
+
+void AppViewModel::resetAverages()
+{
+    m_traces->resetAverages();
+    m_status->resetClip();
+}
+
+void AppViewModel::startStop()
+{
+    if (m_traces->measuring()) {
+        m_traces->stopAll();
+    } else {
+        m_traces->startAll();
+        m_banners->hide(QStringLiteral("start"));
+    }
+}
+
+bool AppViewModel::applyIoPreset(const QString &name)
+{
+    const auto preset = m_presets->load(PresetStore::IO, name);
+    const auto device = preset.value("deviceId").toString();
+    if (preset.isEmpty() || m_inputs->indexOf(device) < 0) {
+        return false;
+    }
+    if (preset.contains("sampleRate")) {
+        m_context->audio().setSampleRate(device, static_cast<unsigned int>(preset.value("sampleRate").toInt()));
+    }
+    MeasurementConfig config;
+    config.deviceId = device;
+    config.micChannel = static_cast<unsigned int>(preset.value("micChannel").toInt());
+    config.referenceChannel = preset.value("measureOnly").toBool()          ? MeasurementConfig::NO_REFERENCE
+                              : preset.value("internalReference").toBool() ? MeasurementConfig::INTERNAL_REFERENCE
+                                                                          : preset.value("referenceChannel").toInt();
+    config.delay = preset.value("delay").toInt();
+
+    int row = m_traces->currentIndex();
+    auto *measurement = m_traces->measurement(row);
+    if (!measurement) {
+        row = m_traces->addMeasurement(config);
+        measurement = m_traces->measurement(row);
+    } else {
+        measurement->setDeviceId(device);
+        measurement->setDataChanel(config.micChannel);
+        const int inputs = static_cast<int>(m_inputs->inputChannels(device).size());
+        measurement->setReferenceChanel(
+            static_cast<unsigned int>(config.referenceChannel >= 0 ? config.referenceChannel : inputs));
+        measurement->setDelay(config.delay);
+        m_traces->setRtaOnly(row, config.referenceChannel == MeasurementConfig::NO_REFERENCE);
+    }
+    const auto calibration = preset.value("calibrationFile").toString();
+    if (measurement && !calibration.isEmpty()
+            && measurement->loadCalibrationFile(QUrl::fromLocalFile(calibration))) {
+        measurement->setCalibration(true);
+    }
+    if (!preset.value("measureOnly").toBool()) {
+        const auto output = preset.value("outputDeviceId").toString();
+        m_generator->setDeviceId(output.isEmpty() ? device : output);
+        QList<int> channels;
+        for (const auto &value : preset.value("outputs").toArray()) {
+            channels.append(value.toInt());
+        }
+        m_generator->setOutputChannels(channels);
+    }
+    m_traces->select(row);
+    return true;
+}
+
+void AppViewModel::showEngineMessage(const QString &title, const QString &text)
+{
+    // Engine errors become banners in plain language (§5.9); their text
+    // is OSM's, which names the source.
+    m_banners->show(QStringLiteral("engine"), title.isEmpty() ? text : QStringLiteral("%1: %2").arg(title, text),
+                    BannerViewModel::Warning);
+}
+
+void AppViewModel::registerCommands()
+{
+    using Command = CommandRegistry::Command;
+    const QString file = tr("File"), edit = tr("Edit"), measure = tr("Measure"), signal = tr("Signal"),
+                  view = tr("View"), help = tr("Help");
+    const QString measuringGroup = tr("Measuring"), signalGroup = tr("Test signal"), tracesGroup = tr("Traces"),
+                  plotsGroup = tr("Plots"), sessionGroup = tr("Session"), appGroup = tr("App");
+    auto ui = [this](const QString &id) {
+        return [this, id]() {
+            emit uiAction(id);
+        };
+    };
+    auto notYet = [](Command command) {
+        command.enabled = []() { return false; };
+        command.reason = later;
+        return command;
+    };
+    auto hasCurrent = [this]() {
+        return m_traces->currentIndex() >= 0;
+    };
+    auto selectTrace = []() {
+        return tr("Select a trace first.");
+    };
+
+    // File
+    m_commands->add({"file.new", tr("New session"), file, sessionGroup, {"Ctrl+N"}, ui("file.new")});
+    m_commands->add({"file.open", tr("Open…"), file, sessionGroup, {"Ctrl+O"}, ui("file.open")});
+    m_commands->add({"file.save", tr("Save"), file, sessionGroup, {"Ctrl+S"}, [this]() {
+                         if (!m_session->save()) {
+                             emit uiAction("file.saveAs");
+                         }
+                     }});
+    m_commands->add({"file.saveAs", tr("Save as…"), file, sessionGroup, {"Ctrl+Shift+S"}, ui("file.saveAs")});
+    m_commands->add(notYet({"file.import", tr("Import…"), file, sessionGroup, {"Ctrl+I"}, ui("file.import")}));
+    m_commands->add(notYet({"file.exportSnapshot", tr("Export snapshot…"), file, {}, {}, ui("file.exportSnapshot")}));
+    // Names the file format, as D15 allows.
+    m_commands->add(notYet({"file.exportOsm", tr("Export session as OSM 1.5 file…"), file, {}, {},
+                            ui("file.exportOsm")}));
+    m_commands->add(notYet({"file.exportImage", tr("Export plot image…"), file, {}, {}, ui("file.exportImage")}));
+    m_commands->add({"file.clearRecent", tr("Clear recent files"), {}, {}, {}, [this]() {
+                         m_session->clearRecentFiles();
+                     }});
+    m_commands->add({"file.quit", tr("Quit"), file, appGroup, {"Ctrl+Q"}, ui("file.quit")});
+
+    // Edit
+    {
+        Command undo{"edit.undo", tr("Undo"), edit, sessionGroup, {"Ctrl+Z"}, ui("edit.undo")};
+        m_commands->add(notYet(undo));
+        Command redo{"edit.redo", tr("Redo"), edit, sessionGroup, {"Ctrl+Shift+Z"}, ui("edit.redo")};
+#ifdef Q_OS_WIN
+        redo.shortcuts << "Ctrl+Y";
+#endif
+        m_commands->add(notYet(redo));
+    }
+    {
+        Command rename{"edit.rename", tr("Rename"), edit, tracesGroup, {"F2"}, ui("edit.rename")};
+        rename.enabled = hasCurrent;
+        rename.reason = selectTrace;
+        m_commands->add(rename);
+        Command duplicate{"edit.duplicate", tr("Duplicate"), edit, tracesGroup, {"Ctrl+D"}, [this]() {
+                              m_traces->duplicate(m_traces->currentIndex());
+                          }};
+        duplicate.enabled = hasCurrent;
+        duplicate.reason = selectTrace;
+        m_commands->add(duplicate);
+        Command remove{"edit.delete", tr("Delete"), edit, tracesGroup, {"Delete", "Backspace"}, ui("edit.delete")};
+        remove.enabled = [this]() {
+            return m_traces->selectionCount() > 0;
+        };
+        remove.reason = selectTrace;
+        m_commands->add(remove);
+        Command all{"edit.selectAll", tr("Select all traces"), edit, tracesGroup, {}, [this]() {
+                        m_traces->selectAll();
+                    }};
+        all.sheetText = tr("Select all traces (Traces panel focused)");
+        m_commands->add(all);
+        m_commands->add({"edit.preferences", tr("Preferences…"), edit, appGroup, {"Ctrl+,"},
+                         ui("edit.preferences")});
+    }
+
+    // Measure
+    {
+        Command startCommand{"measure.startStop", tr("Start / Stop"), measure, measuringGroup, {"Space"}, [this]() {
+                              this->startStop();
+                          }};
+        startCommand.enabled = [this]() {
+            return m_traces->liveCount() > 0;
+        };
+        startCommand.reason = []() {
+            return tr("Add a measurement first.");
+        };
+        startCommand.sheetText = tr("Start / stop measuring");
+        startCommand.checked = [this]() {
+            return m_traces->measuring();
+        };
+        m_commands->add(startCommand);
+
+        Command add{"measure.new", tr("New measurement"), measure, measuringGroup, {"Ctrl+Shift+N"}, [this]() {
+                        m_traces->newMeasurement();
+                    }};
+        add.enabled = [this]() {
+            return m_inputs->rowCount() > 0;
+        };
+        add.reason = []() {
+            return tr("No audio interface was found.");
+        };
+        m_commands->add(add);
+
+        auto anyLive = [this]() {
+            return m_traces->liveCount() > 0;
+        };
+        auto noLive = []() {
+            return tr("Needs a live measurement.");
+        };
+        Command store{"measure.store", tr("Store snapshot"), measure, measuringGroup, {"S"}, [this]() {
+                          m_traces->storeSelectedOrAll();
+                      }};
+        store.enabled = anyLive;
+        store.reason = noLive;
+        store.sheetText = tr("Store snapshot / store all live measurements");
+        m_commands->add(store);
+        Command storeAll{"measure.storeAll", tr("Store all live measurements"), measure, {}, {"Shift+S"}, [this]() {
+                             m_traces->storeAllLive();
+                         }};
+        storeAll.enabled = anyLive;
+        storeAll.reason = noLive;
+        m_commands->add(storeAll);
+
+        Command reset{"measure.reset", tr("Reset averages"), measure, measuringGroup, {"R"}, [this]() {
+                          resetAverages();
+                      }};
+        reset.sheetText = tr("Reset averages, peak holds and Leq");
+        m_commands->add(reset);
+
+        Command delay{"measure.findDelay", tr("Find delay"), measure, measuringGroup, {"D"}, [this]() {
+                          m_traces->current()->measurement()->findDelay();
+                      }};
+        delay.enabled = [this]() {
+            const int row = m_traces->currentIndex();
+            return m_traces->measurement(row) && !m_traces->isRtaOnly(row);
+        };
+        delay.reason = []() {
+            return tr("Needs a measurement with a reference.");
+        };
+        delay.sheetText = tr("Find delay for the selected measurement");
+        m_commands->add(delay);
+
+        Command average{"measure.average", tr("Average selected traces"), measure, {}, {}, [this]() {
+                            m_traces->averageSelected();
+                        }};
+        average.enabled = [this]() {
+            return m_traces->selectionCount() >= 2;
+        };
+        average.reason = []() {
+            return tr("Select two or more traces.");
+        };
+        m_commands->add(average);
+        Command compare{"measure.compare", tr("Compare selected traces"), measure, tracesGroup, {"C"},
+                        ui("measure.compare")};
+        compare.sheetText = tr("Compare the two selected traces");
+        m_commands->add(notYet(compare));
+        m_commands->add(notYet({"measure.calibrate", tr("Calibrate SPL…"), measure, {}, {}, ui("measure.calibrate")}));
+        m_commands->add({"measure.setup", tr("Setup assistant…"), measure, {}, {}, [this]() {
+                             m_setup->start(false);
+                         }});
+    }
+
+    // Signal
+    {
+        Command toggle{"signal.toggle", tr("Play / Stop"), signal, signalGroup, {"G"}, [this]() {
+                           m_generator->toggle();
+                       }};
+        toggle.sheetText = tr("Play / stop the test signal");
+        toggle.checked = [this]() {
+            return m_generator->playing();
+        };
+        m_commands->add(toggle);
+        const auto names = m_generator->typeNames();
+        for (int type = 0; type < names.size(); ++type) {
+            Command item{QStringLiteral("signal.type.%1").arg(type), names.at(type), signal, {}, {}, [this, type]() {
+                             m_generator->setType(type);
+                         }};
+            item.checked = [this, type]() {
+                return m_generator->type() == type;
+            };
+            item.keywords = tr("test signal");
+            m_commands->add(item);
+        }
+        m_commands->add({"signal.settings", tr("Signal settings…"), signal, {}, {}, ui("signal.settings")});
+    }
+
+    // View
+    {
+        const auto layouts = m_layout->layoutNames();
+        for (int layout = 0; layout < layouts.size(); ++layout) {
+            Command item{QStringLiteral("view.layout.%1").arg(layout), layouts.at(layout), view,
+                         layout == 0 ? plotsGroup : QString{}, {QStringLiteral("Ctrl+%1").arg(layout + 1)},
+                         [this, layout]() {
+                             m_layout->setLayout(layout);
+                         }};
+            item.checked = [this, layout]() {
+                return m_layout->layout() == layout;
+            };
+            item.keywords = tr("layout");
+            if (layout == 0) {
+                item.sheetText = tr("Layouts");
+            }
+            m_commands->add(item);
+        }
+        m_commands->add(notYet({"view.saveLayout", tr("Save layout as preset…"), view, {}, {}, ui("view.saveLayout")}));
+        Command hidden{"view.showHidden", tr("Show hidden traces"), view, {}, {"Shift+H"}, [this]() {
+                           m_traces->setShowHidden(!m_traces->showHidden());
+                       }};
+        hidden.checked = [this]() {
+            return m_traces->showHidden();
+        };
+        m_commands->add(hidden);
+        Command panel{"view.tracesPanel", tr("Traces panel"), view, appGroup, {"Ctrl+Alt+1"}, [this]() {
+                          setTracesPanelVisible(!m_tracesPanel);
+                      }};
+        panel.checked = [this]() {
+            return m_tracesPanel;
+        };
+        panel.sheetText = tr("Show/hide Traces panel / Inspector");
+        m_commands->add(panel);
+        Command inspector{"view.inspector", tr("Inspector"), view, {}, {"Ctrl+Alt+2"}, [this]() {
+                              setInspectorVisible(!m_inspector);
+                          }};
+        inspector.checked = [this]() {
+            return m_inspector;
+        };
+        m_commands->add(inspector);
+        Command resetView{"view.resetView", tr("Reset view"), view, plotsGroup, {"Ctrl+0"}, ui("view.resetView")};
+        resetView.sheetText = tr("Reset every plot's view");
+        m_commands->add(resetView);
+        const QStringList themes{tr("Dark theme"), tr("Light theme"), tr("Follow system theme")};
+        for (int theme = 0; theme < themes.size(); ++theme) {
+            Command item{QStringLiteral("view.theme.%1").arg(theme), themes.at(theme), view, {}, {},
+                         [this, theme]() {
+                             m_appearance->setTheme(theme);
+                         }};
+            item.checked = [this, theme]() {
+                return m_appearance->theme() == theme;
+            };
+            m_commands->add(item);
+        }
+    }
+
+    // Help
+    {
+        Command sheet{"help.shortcuts", tr("Keyboard shortcuts"), help, appGroup, {"F1", "?"}, ui("help.shortcuts")};
+        sheet.sheetText = tr("Shortcut sheet");
+        m_commands->add(sheet);
+        m_commands->add(notYet({"help.wavelength", tr("Wavelength calculator"), help, {}, {}, ui("help.wavelength")}));
+        m_commands->add({"help.logFolder", tr("Show log folder"), help, {}, {}, [this]() {
+                             QDir().mkpath(m_logFolder);
+                             QDesktopServices::openUrl(logFolder());
+                         }});
+        m_commands->add({"help.about", tr("About %1").arg(appName()), help, {}, {}, ui("help.about")});
+    }
+
+    // Keys without a menu item (§12)
+    {
+        m_commands->add({"app.palette", tr("Command palette"), {}, appGroup, {"Ctrl+K"}, ui("app.palette")});
+        Command previous{"traces.previous", tr("Select previous trace"), {}, tracesGroup, {"Up"}, {}};
+        previous.sheetText = tr("Select previous / next trace");
+        m_commands->add(previous);
+        Command move{"traces.moveUp", tr("Move trace up"), {}, tracesGroup, {"Alt+Up"}, [this]() {
+                         m_traces->moveUp(m_traces->currentIndex());
+                     }};
+        move.enabled = hasCurrent;
+        move.reason = selectTrace;
+        move.sheetText = tr("Move trace up / down");
+        m_commands->add(move);
+        Command moveDown{"traces.moveDown", tr("Move trace down"), {}, {}, {"Alt+Down"}, [this]() {
+                             m_traces->moveDown(m_traces->currentIndex());
+                         }};
+        moveDown.enabled = hasCurrent;
+        moveDown.reason = selectTrace;
+        m_commands->add(moveDown);
+        Command hide{"traces.hide", tr("Hide or show the selected traces"), {}, tracesGroup, {"H"}, [this]() {
+                         const auto rows = m_traces->selectedRows();
+                         bool allVisible = true;
+                         for (int row : rows) {
+                             allVisible = allVisible && m_traces->data(m_traces->index(row),
+                                                                       TracesViewModel::VisibleRole).toBool();
+                         }
+                         for (int row : rows) {
+                             m_traces->setVisible(row, !allVisible);
+                         }
+                     }};
+        hide.enabled = [this]() {
+            return m_traces->selectionCount() > 0;
+        };
+        hide.reason = selectTrace;
+        hide.sheetText = tr("Hide or show the selected traces / show hidden traces in the list");
+        m_commands->add(hide);
+        Command crosshair{"plots.crosshair", tr("Move the crosshair"), {}, plotsGroup, {"Left"}};
+        crosshair.sheetText = tr("Move the crosshair (Shift: bigger steps)");
+        m_commands->add(crosshair);
+        m_commands->add({"plots.pin", tr("Pin / unpin the crosshair"), {}, plotsGroup, {"Return"}, {}});
+        m_commands->add({"plots.zoom", tr("Zoom the frequency axis"), {}, plotsGroup, {"+"}, {}});
+        m_commands->add({"app.regions", tr("Next / previous window region"), {}, appGroup, {"F6"}, {}});
+    }
+
+    m_commands->setDynamicProvider([this]() {
+        QList<CommandRegistry::Command> list;
+        for (int row = 0; row < m_traces->rowCount(); ++row) {
+            const auto index = m_traces->index(row);
+            const auto uuid = m_traces->data(index, TracesViewModel::UuidRole).toUuid();
+            list.append({QStringLiteral("trace.%1").arg(uuid.toString(QUuid::WithoutBraces)),
+                         tr("Go to trace: \"%1\" (%2)")
+                             .arg(m_traces->data(index, TracesViewModel::NameRole).toString(),
+                                  m_traces->data(index, TracesViewModel::KindLabelRole).toString()),
+                         {}, {}, {}, [this, uuid]() {
+                             if (!m_traces->showHidden()
+                                     && !m_traces->data(m_traces->index(m_traces->rowOf(uuid)),
+                                                        TracesViewModel::VisibleRole).toBool()) {
+                                 m_traces->setShowHidden(true);
+                             }
+                             m_traces->selectUuid(uuid);
+                         }});
+        }
+        for (const auto &name : m_presets->names(PresetStore::IO)) {
+            list.append({QStringLiteral("preset.io.%1").arg(name), tr("Load I/O preset: %1").arg(name), {}, {}, {},
+                         [this, name]() {
+                             if (!applyIoPreset(name)) {
+                                 m_banners->show(QStringLiteral("preset"),
+                                                 tr("The interface of %1 is not connected.").arg(name),
+                                                 BannerViewModel::Warning);
+                             }
+                         }});
+        }
+        return list;
+    });
+}
+
+void AppViewModel::connectRefresh()
+{
+    auto refresh = [this]() {
+        m_commands->refresh();
+    };
+    connect(m_traces, &TracesViewModel::countChanged, this, refresh);
+    connect(m_traces, &TracesViewModel::selectionChanged, this, refresh);
+    connect(m_traces, &TracesViewModel::measuringChanged, this, refresh);
+    connect(m_traces, &TracesViewModel::showHiddenChanged, this, refresh);
+    connect(m_traces, &TracesViewModel::visibilityChanged, this, refresh);
+    connect(m_generator, &GeneratorViewModel::playingChanged, this, refresh);
+    connect(m_generator, &GeneratorViewModel::typeChanged, this, refresh);
+    connect(m_layout, &LayoutViewModel::layoutChanged, this, refresh);
+    connect(m_appearance, &AppearanceViewModel::themeChanged, this, refresh);
+    connect(m_inputs, &DeviceListViewModel::countChanged, this, refresh);
+}

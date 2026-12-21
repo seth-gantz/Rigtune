@@ -38,9 +38,11 @@ passed, so the pass count did not change). Phase 2 adds `tst_bandlevels`
 2 skips. The charts add `tst_timecurves` (12 pass), `tst_chartgeometry`
 (39 pass) and `tst_chartrender` (6 pass; it skips itself where Qt Quick has
 no GPU backend, see below): 576 pass, 6 XFAIL, 2 skips. Phase 3 adds
-`tst_inputmonitor` (8 pass): 584 pass, 6 XFAIL, 2 skips. `tst_simulated`
-and `tst_inputmonitor` run the simulated interface in real time and take
-about 10 s each; the others take under 2 s each.
+`tst_inputmonitor` (8 pass), `tst_quality` (7 pass), `tst_setupthresholds`
+(23 pass) and `tst_viewmodels` (19 pass): 627 pass, 6 XFAIL, 2 skips.
+`tst_simulated` and `tst_inputmonitor` run the simulated interface in real
+time and take about 10 s each, `tst_viewmodels` about 35 s; the others take
+under 2 s each.
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -92,6 +94,9 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_bandlevels` | `v2` only. `analysis/bandlevels`: the value of each band for every plotted quantity, against the mean of the band's bins (exact), OSM's group-delay expression (exact), a flat spectrum at every smoothing (#134), a constant phase, a pure delay (U14), the first group-delay band (U15), and no allocation once warmed up (ARCHITECTURE T19) |
 | `tst_simulated` | `v2` only. `audio/plugins/simulated`: the test signal is deterministic for a seed in any block size, the reference is pink at its level, each mic is the reference delayed, filtered and scaled plus independent noise at its level; then through `engine::Context` and `Measurement` in real time (about 10 s): each delay found within one sample, each transfer function within 0.1 dB of its filter, and coherence following the noise |
 | `tst_inputmonitor` | `v2` only. The audio additions T25 on the simulated interface (the device lists its rates, a new rate applies to streams opened afterwards, streams report their 256-frame blocks) and `monitor/InputMonitor`: silence when closed, the pink reference's Slow RMS and peak, the clip latch, and, through the loopback, a −20 dB sine from the generator read to 0.01 dB (about 8 s) |
+| `tst_quality` | `v2` only. `analysis/quality`: the quality badge's number (D7), the mean coherence of the 1/3-octave bands from 100 Hz to 10 kHz, exactly against the bands' own values; no bands, NaN; the Good, Fair and Poor limits at and just past 90 % and 70 % |
+| `tst_setupthresholds` | `v2` only. `app/viewmodels/setupthresholds`: every row of the Setup level check (DESIGN.md §6.3, D48) at and 0.01 dB past each threshold, exactly |
+| `tst_viewmodels` | `v2` only. `app/viewmodels` over a real engine and the simulated interface with its loopback: the Traces panel's sections, order, colour slots, selection, averages and their dependents (§5.6, §9.2, D44); measurement settings (§5.4, D8); session save and open, the last session, recovery after a crash (§3, §15); commands, palette and shortcut sheet (§11, §12); the status bar (§5.8, D47); then in real time (about 30 s) Find delay with and without the signal (within one sample, D45), and the Setup assistant's two paths with the room noise within 1.1 dB and each level verdict at least 2.6 dB from its threshold (§6) |
 | `tst_timecurves` | `v2` only. `analysis/timecurves`: the impulse response (linear, log, normalised, with and without its DC offset) and the step response (each zero time) against copies of OSM's `ImpulseSeriesRenderer` and `StepSeriesRenderer` loops, exactly |
 | `tst_chartgeometry` | `v2` only. `app/charts`, without a window: axis mapping, zoom and pan within the limits, ticks, number labels; OSM's spline through the bands (values exactly as OSM's `iterateForSpline`; coherence exactly from the fifth segment, U18) and its ends; strip width, mitre and bevel joins, degenerate joins between runs, decimation keeping each pixel column's envelope, premultiplied colour; phase wrap splitting, RTA bars, the time curves' view window, the spectrogram row; no allocation once the buffers have grown |
 | `tst_chartrender` | `v2` only. The chart items in a window: a magnitude trace drawn where its value is and in its colour, the coherence fade's floor, the spectrogram's texture rows, and the level history (which once drew nothing, ARCHITECTURE.md §5). No golden images |

@@ -1,0 +1,987 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ *  The Phase 3 view models (app/viewmodels) over a real engine and the
+ *  simulated audio interface with its loopback (SimulatedPlugin): the
+ *  Traces panel's rules (DESIGN.md §5.6, §9.2, D44–D46), sessions and
+ *  recovery (§3, §15), commands (§4, §11, §12), the status bar (§5.8, D47),
+ *  Find delay (§5.7, D45) and the Setup assistant (§6).
+ *
+ *  Most checks are exact: they compare names, rows, slots and states.
+ *  The real-time tests read levels and delays from the simulated
+ *  interface; each states its tolerance where it is checked.
+ *
+ *  The simulated interface: input 0 carries what output 1 plays (a
+ *  loopback cable), inputs 1-4 are mics that hear it through their delay
+ *  and filter, plus their own pink noise (SimulatedPlugin). Generator
+ *  levels are peak ceilings (D43): pink noise at level L reads about
+ *  L - 15.8 dBFS on the slow (1 s RMS) meter and L - 4 dBFS peak.
+ */
+#include <cmath>
+#include <memory>
+
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "audio/client.h"
+#include "audio/plugins/simulated.h"
+#include "context/context.h"
+#include "monitor/inputmonitor.h"
+#include "source/measurement.h"
+#include "source/stored.h"
+
+#include "persistence/presetstore.h"
+#include "persistence/settings.h"
+#include "viewmodels/appearanceviewmodel.h"
+#include "viewmodels/appviewmodel.h"
+#include "viewmodels/bannerviewmodel.h"
+#include "viewmodels/commandregistry.h"
+#include "viewmodels/generatorviewmodel.h"
+#include "viewmodels/layoutviewmodel.h"
+#include "viewmodels/sessionviewmodel.h"
+#include "viewmodels/setupviewmodel.h"
+#include "viewmodels/statusviewmodel.h"
+#include "viewmodels/traceviewmodel.h"
+#include "viewmodels/tracesviewmodel.h"
+
+using audio::SimulatedPlugin;
+using audio::SimulatedSignal;
+
+namespace {
+
+const QString DEVICE = SimulatedPlugin::DEVICE_ID;
+const QString MINUS = QStringLiteral("\u2212");
+
+std::unique_ptr<AppViewModel> makeApp(const QString &folder, std::vector<SimulatedSignal::Mic> mics = {})
+{
+    AppViewModel::Options options;
+    options.settingsPath = QDir(folder).filePath(QStringLiteral("settings.ini"));
+    options.dataFolder = QDir(folder).filePath(QStringLiteral("data"));
+    auto app = std::make_unique<AppViewModel>(options);
+    app->context().audio().addPlugin(
+        QSharedPointer<SimulatedPlugin>::create(std::move(mics), 48000, 1, /*loopback*/ true));
+    return app;
+}
+
+// Mic 1 of the default set, without its filter: the delayed reference plus
+// pink noise at -60 dBFS RMS, so levels follow from the generator's alone.
+std::vector<SimulatedSignal::Mic> plainMic()
+{
+    return {{"Plain mic", 48, 1, 0.01, {}}};
+}
+
+MeasurementConfig config(unsigned int mic, int reference)
+{
+    MeasurementConfig config;
+    config.deviceId = DEVICE;
+    config.micChannel = mic;
+    config.referenceChannel = reference;
+    return config;
+}
+
+QVariant role(const TracesViewModel &traces, int row, int role)
+{
+    return traces.data(traces.index(row), role);
+}
+
+QString name(const TracesViewModel &traces, int row)
+{
+    return role(traces, row, TracesViewModel::NameRole).toString();
+}
+
+int slotOf(const TracesViewModel &traces, int row)
+{
+    return role(traces, row, TracesViewModel::SlotRole).toInt();
+}
+
+QString section(const TracesViewModel &traces, int row)
+{
+    return role(traces, row, TracesViewModel::SectionRole).toString();
+}
+
+QStringList names(const TracesViewModel &traces)
+{
+    QStringList list;
+    for (int row = 0; row < traces.rowCount(); ++row) {
+        list << name(traces, row);
+    }
+    return list;
+}
+
+QStringList chartNames(const QList<Charts::ChartTrace *> &charts)
+{
+    QStringList list;
+    for (auto *chart : charts) {
+        list << chart->source()->name();
+    }
+    return list;
+}
+
+bool containsCommand(const QVariantList &entries, const QString &id)
+{
+    return std::any_of(entries.cbegin(), entries.cend(), [&id](const QVariant &entry) {
+        return entry.toMap().value("commandId").toString() == id;
+    });
+}
+
+} // namespace
+
+class TestViewModels : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init();
+    void cleanup();
+
+    // Traces panel
+    void slotsFollowTheEntity();
+    void themeRecoloursSlotsOnly();
+    void sectionsAndOrder();
+    void selectionModes();
+    void averageAndDependents();
+    void duplicateNames();
+    void measuringAndPause();
+    void measurementSettings();
+
+    // sessions
+    void sessionRoundTrip();
+    void restoreLastSession();
+    void recoveryAfterACrash();
+
+    // commands and status
+    void commands();
+    void statusBar();
+
+    // real time
+    void findDelayOnTheLoopback();
+    void findDelayWithoutSignal();
+    void setupTuneSystem();
+    void setupMeasureOnly();
+
+private:
+    std::unique_ptr<QTemporaryDir> m_dir;
+    std::unique_ptr<AppViewModel> m_app;
+};
+
+void TestViewModels::init()
+{
+    m_dir = std::make_unique<QTemporaryDir>();
+    QVERIFY(m_dir->isValid());
+    m_app = makeApp(m_dir->path());
+    QVERIFY(m_app->inputs()->indexOf(DEVICE) >= 0);
+}
+
+void TestViewModels::cleanup()
+{
+    m_app.reset();
+    m_dir.reset();
+}
+
+// §9.2: a new live trace takes the lowest slot no other live trace uses; a
+// snapshot takes its source's; removing a trace repaints no other.
+void TestViewModels::slotsFollowTheEntity()
+{
+    auto &traces = *m_app->traces();
+    auto &appearance = *m_app->appearance();
+
+    const int a = traces.addMeasurement(config(1, 0));
+    const int b = traces.addMeasurement(config(2, 0));
+    QCOMPARE(slotOf(traces, a), 0);
+    QCOMPARE(slotOf(traces, b), 1);
+    QCOMPARE(traces.source(a)->color(), appearance.slotColor(0));
+    QCOMPARE(traces.source(b)->color(), appearance.slotColor(1));
+
+    const int snapshot = traces.storeSnapshot(a);
+    QCOMPARE(snapshot, 2);
+    QCOMPARE(section(traces, snapshot), QString("snapshots"));
+    QCOMPARE(slotOf(traces, snapshot), 0);
+    QCOMPARE(traces.source(snapshot)->color(), appearance.slotColor(0));
+
+    const auto bUuid = traces.source(b)->uuid();
+    traces.remove({a});
+    QCOMPARE(traces.rowCount(), 2);
+    const int bRow = traces.rowOf(bUuid);
+    QCOMPARE(slotOf(traces, bRow), 1);
+    QCOMPARE(traces.source(bRow)->color(), appearance.slotColor(1));
+
+    // The snapshot is in SNAPSHOTS, so slot 0 is free again for LIVE.
+    const int c = traces.addMeasurement(config(3, 0));
+    QCOMPARE(slotOf(traces, c), 0);
+    QCOMPARE(section(traces, c), QString("live"));
+}
+
+void TestViewModels::themeRecoloursSlotsOnly()
+{
+    auto &traces = *m_app->traces();
+    auto &appearance = *m_app->appearance();
+    const int a = traces.addMeasurement(config(1, 0));
+    const int b = traces.addMeasurement(config(2, 0));
+    const QColor custom(12, 34, 56);
+    traces.setCustomColor(b, custom);
+    QCOMPARE(slotOf(traces, b), -1);
+
+    appearance.setTheme(AppearanceViewModel::Light);
+    QVERIFY(!appearance.dark());
+    QCOMPARE(traces.source(a)->color(), AppearanceViewModel::slotColor(0, false));
+    QCOMPARE(traces.source(b)->color(), custom);
+
+    appearance.setTheme(AppearanceViewModel::Dark);
+    QCOMPARE(traces.source(a)->color(), AppearanceViewModel::slotColor(0, true));
+
+    // A colour from a file that matches a slot follows the theme (§9.2).
+    QCOMPARE(AppearanceViewModel::slotOf(AppearanceViewModel::slotColor(5, false)), 5);
+    QCOMPARE(AppearanceViewModel::slotOf(custom), -1);
+}
+
+// D44: Measurement in LIVE, snapshots in SNAPSHOTS; a move stays in its
+// section; the plots draw the bottom row first; hidden traces are not
+// drawn; RTA-only measurements are left out of the transfer plots.
+void TestViewModels::sectionsAndOrder()
+{
+    auto &traces = *m_app->traces();
+    const int a = traces.addMeasurement(config(1, 0));
+    traces.rename(a, "A");
+    const int b = traces.addMeasurement(config(2, 0));
+    traces.rename(b, "B");
+    const int s = traces.storeSnapshot(traces.rowOf(traces.source(a)->uuid()));
+    traces.rename(s, "S");
+    QCOMPARE(names(traces), (QStringList{"A", "B", "S"}));
+    QCOMPARE(traces.liveCount(), 2);
+    QCOMPARE(traces.snapshotCount(), 1);
+
+    QVERIFY(!traces.move(0, 2));   // across sections
+    QVERIFY(!traces.moveDown(1));  // B is last in LIVE
+    QVERIFY(traces.moveUp(1));
+    QCOMPARE(names(traces), (QStringList{"B", "A", "S"}));
+
+    QCOMPARE(chartNames(traces.chartTraces()), (QStringList{"S", "A", "B"}));
+
+    // A snapshot's visibility is its source's `active` (OSM files keep it).
+    QSignalSpy charts(&traces, &TracesViewModel::chartTracesChanged);
+    traces.setVisible(2, false);
+    QVERIFY(!traces.source(2)->active());
+    QVERIFY(charts.count() >= 1);
+    QCOMPARE(chartNames(traces.chartTraces()), (QStringList{"A", "B"}));
+    QCOMPARE(traces.hiddenCount(), 1);
+    QVERIFY(!role(traces, 2, TracesViewModel::ListedRole).toBool());
+    traces.setShowHidden(true);
+    QVERIFY(role(traces, 2, TracesViewModel::ListedRole).toBool());
+    traces.setShowHidden(false);
+
+    traces.setRtaOnly(1, true);   // A
+    QCOMPARE(chartNames(traces.transferTraces()), (QStringList{"B"}));
+    QCOMPARE(chartNames(traces.chartTraces()), (QStringList{"A", "B"}));
+    // An RTA-only measurement shows its mic input only on the meters.
+    QCOMPARE(traces.liveChannels(DEVICE), (QList<int>{0, 1, 2}));
+    traces.setRtaOnly(0, true);   // B too: no reference input left
+    QCOMPARE(traces.liveChannels(DEVICE), (QList<int>{1, 2}));
+}
+
+void TestViewModels::selectionModes()
+{
+    auto &traces = *m_app->traces();
+    for (unsigned int mic = 1; mic <= 4; ++mic) {
+        traces.addMeasurement(config(mic, 0));
+    }
+    // The first trace is selected as it arrives.
+    QCOMPARE(traces.selectedRows(), (QList<int>{0}));
+    QCOMPARE(traces.currentIndex(), 0);
+
+    traces.select(2, TracesViewModel::Toggle);
+    QCOMPARE(traces.selectedRows(), (QList<int>{0, 2}));
+    QCOMPARE(traces.currentIndex(), 2);
+    traces.select(2, TracesViewModel::Toggle);
+    QCOMPARE(traces.selectedRows(), (QList<int>{0}));
+    QCOMPARE(traces.currentIndex(), 0);
+
+    traces.select(1);
+    traces.select(3, TracesViewModel::Range);
+    QCOMPARE(traces.selectedRows(), (QList<int>{1, 2, 3}));
+    QCOMPARE(traces.currentIndex(), 1);
+
+    // A hidden trace cannot be selected, and Select all leaves it out.
+    traces.setVisible(2, false);
+    traces.select(2);
+    QCOMPARE(traces.currentIndex(), 1);
+    traces.selectAll();
+    QCOMPARE(traces.selectedRows(), (QList<int>{0, 1, 3}));
+
+    traces.select(1);
+    traces.selectNext();
+    QCOMPARE(traces.currentIndex(), 3);   // past the hidden one
+    traces.selectPrevious();
+    QCOMPARE(traces.currentIndex(), 1);
+
+    // Deleting the current trace selects the next listed one, past the
+    // hidden one; deleting the last selects the one before.
+    traces.remove({1});
+    QCOMPARE(traces.currentIndex(), 2);
+    QCOMPARE(name(traces, 2), QString("Measurement 4"));
+    QCOMPARE(traces.selectionCount(), 1);
+    traces.remove({2});
+    QCOMPARE(traces.currentIndex(), 0);
+    QCOMPARE(traces.selectionCount(), 1);
+    traces.clearSelection();
+    QCOMPARE(traces.currentIndex(), -1);
+    QCOMPARE(traces.selectionCount(), 0);
+}
+
+// D44, D45: an average of live traces is LIVE, of snapshots SNAPSHOTS; it
+// takes a free slot; deleting an input deletes it too.
+void TestViewModels::averageAndDependents()
+{
+    auto &traces = *m_app->traces();
+    const int a = traces.addMeasurement(config(1, 0));
+    traces.addMeasurement(config(2, 0));
+    traces.select(a);
+    QCOMPARE(traces.averageSelected(), -1);   // needs two
+    traces.select(1, TracesViewModel::Toggle);
+
+    const int average = traces.averageSelected();
+    QCOMPARE(average, 2);
+    QCOMPARE(name(traces, average), QString("Average 1"));
+    QCOMPARE(traces.kind(average), TracesViewModel::Average);
+    QCOMPARE(section(traces, average), QString("live"));
+    QCOMPARE(slotOf(traces, average), 2);
+    QCOMPARE(traces.currentIndex(), average);
+    QVERIFY(traces.source(average)->active());
+
+    QCOMPARE(traces.dependentsOf({0}), QStringList{"Average 1"});
+    traces.remove({0});
+    QCOMPARE(names(traces), QStringList{"Measurement 2"});
+
+    // snapshots only
+    const int s1 = traces.storeSnapshot(0);
+    traces.select(s1);
+    const int s2 = traces.storeSnapshot(0);
+    traces.select(s2, TracesViewModel::Toggle);
+    QCOMPARE(traces.selectionCount(), 2);
+    const int snapshotsAverage = traces.averageSelected();
+    QCOMPARE(name(traces, snapshotsAverage), QString("Average 1"));
+    QCOMPARE(section(traces, snapshotsAverage), QString("snapshots"));
+    QCOMPARE(snapshotsAverage, traces.rowCount() - 1);
+}
+
+void TestViewModels::duplicateNames()
+{
+    auto &traces = *m_app->traces();
+    const int a = traces.addMeasurement(config(1, 0));
+    QCOMPARE(name(traces, a), QString("Measurement 1"));
+    QCOMPARE(name(traces, traces.addMeasurement(config(2, 0))), QString("Measurement 2"));
+    traces.rename(0, "Main L");
+
+    const int copy = traces.duplicate(0);
+    QCOMPARE(name(traces, copy), QString("Main L (2)"));
+    QCOMPARE(traces.kind(copy), TracesViewModel::Live);
+    QCOMPARE(slotOf(traces, copy), 2);
+    QCOMPARE(traces.measurement(copy)->dataChanel(), 1u);
+    QVERIFY(!traces.measurement(copy)->active());   // not measuring
+    QCOMPARE(name(traces, traces.duplicate(0)), QString("Main L (3)"));
+    QCOMPARE(traces.uniqueName("Measurement 2"), QString("Measurement 3"));
+}
+
+void TestViewModels::measuringAndPause()
+{
+    auto &traces = *m_app->traces();
+    const int a = traces.addMeasurement(config(1, 0));
+    const int b = traces.addMeasurement(config(2, 0));
+    QVERIFY(!traces.measuring());
+
+    QSignalSpy measuring(&traces, &TracesViewModel::measuringChanged);
+    traces.startAll();
+    QVERIFY(traces.measuring());
+    QCOMPARE(measuring.count(), 1);
+    QVERIFY(traces.measurement(a)->active() && traces.measurement(b)->active());
+
+    traces.setPaused(b, true);
+    QVERIFY(!traces.measurement(b)->active());
+    QVERIFY(traces.measuring());
+
+    // A measurement added while measuring starts at once.
+    const int c = traces.addMeasurement(config(3, 0));
+    QVERIFY(traces.measurement(c)->active());
+
+    traces.stopAll();
+    QVERIFY(!traces.measuring());
+    QVERIFY(!traces.measurement(a)->active());
+
+    traces.startAll();
+    QVERIFY(!traces.measurement(b)->active());   // still paused
+    QVERIFY(traces.measurement(a)->active());
+
+    // With no live measurement left, measuring ends.
+    traces.remove({0, 1, 2});
+    QCOMPARE(traces.rowCount(), 0);
+    QVERIFY(!traces.measuring());
+}
+
+// The Inspector's measurement block (§5.4, §5.7, D8): the plain-language
+// choices map onto OSM's settings and back.
+void TestViewModels::measurementSettings()
+{
+    QCOMPARE(MeasurementSettingsViewModel::fftSize(Meta::Measurement::FFT14), 16384u);
+    QCOMPARE(MeasurementSettingsViewModel::resolutionText(Meta::Measurement::FFT14, 48000),
+             QString("16384-point FFT · 2.9 Hz bins · 341 ms window"));
+    QCOMPARE(MeasurementSettingsViewModel::resolutionOf(Meta::Measurement::FFT13), 0);
+    QCOMPARE(MeasurementSettingsViewModel::resolutionOf(Meta::Measurement::FFT14), 1);
+    QCOMPARE(MeasurementSettingsViewModel::resolutionOf(Meta::Measurement::FFT15), 2);
+    QCOMPARE(MeasurementSettingsViewModel::resolutionOf(Meta::Measurement::FFT16),
+             static_cast<int>(MeasurementSettingsViewModel::CustomResolution));
+
+    auto &traces = *m_app->traces();
+    const int row = traces.addMeasurement(config(1, 0));
+    traces.select(row);
+    auto *settings = traces.current()->measurement();
+    QVERIFY(settings->valid());
+    QSignalSpy edited(&traces, &TracesViewModel::edited);
+
+    settings->setResolution(MeasurementSettingsViewModel::Detailed);
+    QCOMPARE(traces.measurement(row)->mode(), Meta::Measurement::FFT15);
+    settings->setAveraging(MeasurementSettingsViewModel::Short);   // low-pass 1 Hz (D8)
+    QCOMPARE(traces.measurement(row)->averageType(), Meta::Measurement::LPF);
+    QCOMPARE(traces.measurement(row)->filtersFrequency(), Filter::Frequency::OneHz);
+    settings->setAveraging(MeasurementSettingsViewModel::Long);    // low-pass 0.25 Hz
+    QCOMPARE(traces.measurement(row)->filtersFrequency(), Filter::Frequency::FourthHz);
+    settings->setAveraging(MeasurementSettingsViewModel::AveragingOff);
+    QCOMPARE(traces.measurement(row)->averageType(), Meta::Measurement::Off);
+    settings->setDelaySamples(96);
+    QCOMPARE(traces.measurement(row)->delay(), 96);
+    QCOMPARE(settings->delayText(), m_app->appearance()->delayText(2.0));
+    // one edit each, none for a value that is already set
+    QCOMPARE(edited.count(), 5);
+    settings->setDelaySamples(96);
+    settings->setResolution(MeasurementSettingsViewModel::Detailed);
+    QCOMPARE(edited.count(), 5);
+
+    // the reference list: the inputs, then the two choices without one
+    const auto options = settings->referenceOptions();
+    QCOMPARE(options.size(), m_app->inputs()->inputChannels(DEVICE).size() + 2);
+    QCOMPARE(options.at(options.size() - 2), QString("No loopback cable (internal reference)"));
+    QCOMPARE(options.last(), QString("None (RTA only)"));
+    settings->setReferenceIndex(static_cast<int>(options.size()) - 1);
+    QVERIFY(traces.isRtaOnly(row));
+    settings->setReferenceIndex(0);
+    QVERIFY(!traces.isRtaOnly(row));
+    QCOMPARE(traces.measurement(row)->referenceChanel(), 0u);
+}
+
+// §15: a session file keeps the traces, their interface state and the
+// layout; opening one leaves the measurements stopped (§3).
+void TestViewModels::sessionRoundTrip()
+{
+    auto &traces = *m_app->traces();
+    auto &session = *m_app->session();
+    QSignalSpy modified(&session, &SessionViewModel::modifiedChanged);
+
+    const int a = traces.addMeasurement(config(1, 0));
+    traces.rename(a, "Main L");
+    const int b = traces.addMeasurement(config(2, MeasurementConfig::NO_REFERENCE));
+    traces.rename(b, "Room");
+    traces.measurement(b)->setDelay(123);
+    const int s = traces.storeSnapshot(a);
+    traces.rename(s, "Before EQ");
+    traces.setVisible(s, false);
+    traces.setPaused(b, true);
+    traces.setCustomColor(b, QColor(200, 100, 50));
+    m_app->layout()->setLayout(LayoutViewModel::Impulse);
+    traces.startAll();
+    QVERIFY(session.modified());
+    QVERIFY(modified.count() >= 1);
+    const auto before = traces.toJson();
+
+    const QString path = QDir(m_dir->path()).filePath("venue");
+    QVERIFY(session.saveAs(QUrl::fromLocalFile(path)));
+    QVERIFY(!session.modified());
+    QCOMPARE(session.title(), QString("venue"));
+    QVERIFY(QFile::exists(path + ".appsession"));
+    QCOMPARE(session.recentFiles().value(0), path + ".appsession");
+
+    session.newSession();
+    QCOMPARE(traces.rowCount(), 0);
+    QCOMPARE(session.title(), QString("Untitled"));
+    QVERIFY(!session.modified());
+    m_app->layout()->setLayout(LayoutViewModel::TransferFunction);
+
+    QVERIFY(session.open(QUrl::fromLocalFile(path + ".appsession")));
+    QCOMPARE(names(traces), (QStringList{"Main L", "Room", "Before EQ"}));
+    QCOMPARE(traces.kind(0), TracesViewModel::Live);
+    QCOMPARE(traces.kind(2), TracesViewModel::Snapshot);
+    QCOMPARE(section(traces, 2), QString("snapshots"));
+    QVERIFY(!role(traces, 2, TracesViewModel::VisibleRole).toBool());
+    QVERIFY(traces.isRtaOnly(1));
+    QVERIFY(role(traces, 1, TracesViewModel::PausedRole).toBool());
+    QCOMPARE(slotOf(traces, 0), 0);
+    QCOMPARE(slotOf(traces, 1), -1);
+    QCOMPARE(traces.source(1)->color(), QColor(200, 100, 50));
+    QCOMPARE(slotOf(traces, 2), 0);
+    QCOMPARE(traces.measurement(1)->delay(), 123);
+    QCOMPARE(traces.measurement(0)->dataChanel(), 1u);
+    QCOMPARE(traces.measurement(0)->referenceChanel(), 0u);
+    QCOMPARE(m_app->layout()->layout(), static_cast<int>(LayoutViewModel::Impulse));
+    QVERIFY(!traces.measuring());
+    QVERIFY(!traces.measurement(0)->active());
+    QVERIFY(!session.modified());
+    QCOMPARE(session.title(), QString("venue"));
+    QCOMPARE(traces.measuredWith(2), before.value("traces").toArray().at(2).toObject().value("measuredWith").toString());
+    QVERIFY(!traces.measuredWith(2).isEmpty());
+
+    QVERIFY(session.save());
+    traces.rename(0, "Main R");
+    QVERIFY(session.modified());
+}
+
+// §3: a clean quit keeps the session for the next start.
+void TestViewModels::restoreLastSession()
+{
+    m_app->settings().setSetupDone(true);
+    m_app->startUp();
+    const int a = m_app->traces()->addMeasurement(config(1, 0));
+    m_app->traces()->rename(a, "Main L");
+    m_app->traces()->startAll();
+    m_app.reset();   // quits
+
+    const QDir data(QDir(m_dir->path()).filePath("data"));
+    QVERIFY(data.exists("last.appsession"));
+    QVERIFY(!data.exists("running"));
+    QVERIFY(!data.exists("autosave.appsession"));
+
+    m_app = makeApp(m_dir->path());
+    m_app->startUp();
+    QCOMPARE(names(*m_app->traces()), QStringList{"Main L"});
+    QVERIFY(!m_app->traces()->measuring());
+    QVERIFY(!m_app->session()->modified());
+    QCOMPARE(m_app->session()->title(), QString("Untitled"));
+    QVERIFY(m_app->banners()->contains("start"));
+    QVERIFY(data.exists("running"));
+
+    // without "Restore the last session" (§16.3)
+    m_app->settings().setRestoreLastSession(false);
+    m_app.reset();
+    m_app = makeApp(m_dir->path());
+    m_app->startUp();
+    QCOMPARE(m_app->traces()->rowCount(), 0);
+}
+
+// §3: after a crash the autosave is offered; quitting before answering
+// keeps it; Restore brings it back unsaved, Start fresh drops it.
+void TestViewModels::recoveryAfterACrash()
+{
+    m_app->settings().setSetupDone(true);
+    m_app->startUp();
+    const int a = m_app->traces()->addMeasurement(config(1, 0));
+    m_app->traces()->rename(a, "Main L");
+    QVERIFY(m_app->session()->autosaveNow());
+
+    // A crash leaves the marker and the autosave: keep copies, since a
+    // clean quit removes them.
+    const QDir data(QDir(m_dir->path()).filePath("data"));
+    QVERIFY(data.exists("running"));
+    QVERIFY(QFile::copy(data.filePath("running"), data.filePath("running.crash")));
+    QVERIFY(QFile::copy(data.filePath("autosave.appsession"), data.filePath("autosave.crash")));
+    m_app.reset();
+    QVERIFY(QFile::remove(data.filePath("last.appsession")));
+    QVERIFY(QFile::rename(data.filePath("running.crash"), data.filePath("running")));
+    QVERIFY(QFile::rename(data.filePath("autosave.crash"), data.filePath("autosave.appsession")));
+
+    m_app = makeApp(m_dir->path());
+    m_app->startUp();
+    QVERIFY(m_app->session()->recoveryAvailable());
+    QVERIFY(!m_app->session()->recoveryTime().isEmpty());
+    QCOMPARE(m_app->traces()->rowCount(), 0);
+
+    // quit with the question open
+    m_app.reset();
+    QVERIFY(data.exists("running"));
+    QVERIFY(data.exists("autosave.appsession"));
+
+    m_app = makeApp(m_dir->path());
+    m_app->startUp();
+    QVERIFY(m_app->session()->recoveryAvailable());
+    m_app->session()->restoreRecovery();
+    QVERIFY(!m_app->session()->recoveryAvailable());
+    QCOMPARE(names(*m_app->traces()), QStringList{"Main L"});
+    QVERIFY(m_app->session()->modified());
+    QVERIFY(m_app->banners()->contains("restored"));
+    QVERIFY(!m_app->traces()->measuring());
+
+    // again, and this time start fresh
+    QVERIFY(m_app->session()->autosaveNow());
+    QVERIFY(QFile::copy(data.filePath("running"), data.filePath("running.crash")));
+    QVERIFY(QFile::copy(data.filePath("autosave.appsession"), data.filePath("autosave.crash")));
+    m_app.reset();
+    QFile::remove(data.filePath("last.appsession"));
+    QVERIFY(QFile::rename(data.filePath("running.crash"), data.filePath("running")));
+    QVERIFY(QFile::rename(data.filePath("autosave.crash"), data.filePath("autosave.appsession")));
+    m_app = makeApp(m_dir->path());
+    m_app->startUp();
+    QVERIFY(m_app->session()->recoveryAvailable());
+    m_app->session()->discardRecovery();
+    QVERIFY(!m_app->session()->recoveryAvailable());
+    QCOMPARE(m_app->traces()->rowCount(), 0);
+    QVERIFY(!data.exists("autosave.appsession"));
+    QVERIFY(data.exists("running"));
+}
+
+// §4, §11, §12: one table for the menus, the palette and the sheet.
+void TestViewModels::commands()
+{
+    auto &commands = *m_app->commands();
+    auto &traces = *m_app->traces();
+
+    QVERIFY(!commands.isEnabled("measure.store"));
+    QVERIFY(!commands.isEnabled("measure.findDelay"));
+    QVERIFY(!commands.isEnabled("edit.duplicate"));
+    QVERIFY(!commands.isEnabled("file.import"));
+    QVERIFY(!commands.trigger("file.import"));
+    const auto later = commands.search("import");
+    QVERIFY(!later.isEmpty());
+    QCOMPARE(later.first().toMap().value("commandId").toString(), QString("file.import"));
+    QCOMPARE(later.first().toMap().value("reason").toString(), QString("Comes in a later version."));
+
+    traces.addMeasurement(config(1, 0));
+    QVERIFY(commands.isEnabled("measure.store"));
+    QVERIFY(commands.isEnabled("edit.duplicate"));
+    QVERIFY(commands.trigger("edit.duplicate"));
+    QCOMPARE(traces.liveCount(), 2);
+    QVERIFY(commands.trigger("measure.startStop"));
+    QVERIFY(traces.measuring());
+    QVERIFY(commands.trigger("measure.startStop"));
+    QVERIFY(!traces.measuring());
+
+    QVERIFY(commands.trigger("view.layout.2"));
+    QCOMPARE(m_app->layout()->layout(), static_cast<int>(LayoutViewModel::Impulse));
+
+    QSignalSpy ui(m_app.get(), &AppViewModel::uiAction);
+    QVERIFY(commands.trigger("app.palette"));
+    QCOMPARE(ui.count(), 1);
+    QCOMPARE(ui.first().first().toString(), QString("app.palette"));
+
+    // the palette: initials, and the recent command first
+    QVERIFY(containsCommand(commands.search("ss"), "measure.store"));
+    QVERIFY(containsCommand(commands.search("go to measurement 2"), "trace." + traces.source(1)->uuid().toString(QUuid::WithoutBraces)));
+    QCOMPARE(commands.recent().value(0), QString("app.palette"));
+    const auto empty = commands.search({});
+    QVERIFY(!empty.isEmpty());
+    QCOMPARE(empty.first().toMap().value("commandId").toString(), QString("app.palette"));
+    QVERIFY(empty.first().toMap().value("recent").toBool());
+
+    // the sheet: every row has keys, in group order
+    const auto sheet = commands.sheet();
+    QVERIFY(sheet.size() > 20);
+    QStringList groups;
+    for (const auto &row : sheet) {
+        const auto map = row.toMap();
+        QVERIFY2(!map.value("keys").toString().isEmpty(), qPrintable(map.value("action").toString()));
+        const auto group = map.value("group").toString();
+        if (groups.isEmpty() || groups.last() != group) {
+            QVERIFY2(!groups.contains(group), qPrintable(group));
+            groups << group;
+        }
+    }
+    QCOMPARE(groups, commands.groups());
+
+    // Space and S are single keys: off while a text field has focus.
+    const int start = [&commands]() {
+        for (int row = 0; row < commands.rowCount(); ++row) {
+            if (commands.data(commands.index(row), CommandRegistry::IdRole).toString() == "measure.startStop") {
+                return row;
+            }
+        }
+        return -1;
+    }();
+    QVERIFY(start >= 0);
+    QVERIFY(commands.data(commands.index(start), CommandRegistry::SingleKeyRole).toBool());
+}
+
+// §5.8, D47: the meters show the inputs the live measurements use, the
+// format is the device's, the signal text follows the generator.
+//
+// The reference meter with the signal on: the level is a peak ceiling
+// (D43), so at level -20 the peak is at most -20 dBFS, and at least the
+// slow level, -35.8. Bounds -60 and -3 (the meter's range and the "hot"
+// line) only check that it shows the signal; tst_inputmonitor checks the
+// levels themselves. With the signal off, the loopback carries exact
+// zeros, and once the peak's one-second window has passed the meter reads
+// minus infinity.
+void TestViewModels::statusBar()
+{
+    auto &status = *m_app->status();
+    auto &meters = *status.meters();
+    QCOMPARE(meters.rowCount(), 0);
+    QCOMPARE(status.signalText(), QString("Test signal off"));
+
+    m_app->traces()->addMeasurement(config(1, 0));
+    QTRY_COMPARE_WITH_TIMEOUT(meters.rowCount(), 2, 2000);
+    QCOMPARE(meters.channelAt(0), 0);
+    QCOMPARE(meters.channelAt(1), 1);
+    QCOMPARE(meters.data(meters.index(1), MeterListModel::LabelRole).toString(), QString("In 2"));
+    QVERIFY(m_app->context().inputMonitor().isOpen());
+    QCOMPARE(status.formatText(), QString("48 kHz · %1 samples").arg(SimulatedPlugin::BLOCK));
+
+    m_app->generator()->setDeviceId(DEVICE);
+    m_app->generator()->setOutputChannels({0});
+    m_app->generator()->setLevel(-20);
+    m_app->generator()->play();
+    QCOMPARE(status.signalText(), QString("● Pink noise ") + MINUS + "20 dBFS");
+    QTest::qWait(3000);   // the fade, 2 s, then a part of the peak window
+    const double peak = meters.data(meters.index(0), MeterListModel::PeakRole).toDouble();
+    QVERIFY2(peak > -60 && peak < -3, qPrintable(QString::number(peak)));
+    QVERIFY(!meters.anyClipped());
+    QCOMPARE(meters.data(meters.index(0), MeterListModel::AccessibleRole).toString(),
+             QString("Input 1, %1 dBFS").arg(meters.data(meters.index(0), MeterListModel::LevelTextRole).toString()));
+
+    m_app->generator()->stop();
+    QCOMPARE(status.signalText(), QString("Test signal off"));
+    QTRY_COMPARE_WITH_TIMEOUT(meters.data(meters.index(0), MeterListModel::LevelTextRole).toString(),
+                              MINUS + QString("\u221e"), 2500);
+}
+
+// D45 on the loopback: Mic 1 hears the reference 48 samples (1 ms) late.
+//
+// Tolerance: one sample. The delay finder's estimate is an integer sample
+// position, the peak of the impulse response; Mic 1's +6 dB bump at 1 kHz
+// leaves the peak at the direct sound. PLAN.md's acceptance criterion for
+// Setup is the same one sample.
+//
+// Quality Good: at level -10 the mic hears the signal at about -26 dBFS
+// against its noise at -60 dBFS, 34 dB of SNR; coherence then sits near
+// 1 / (1 + 10^-3.4) = 0.9996, far above Good's 0.9.
+void TestViewModels::findDelayOnTheLoopback()
+{
+    auto &traces = *m_app->traces();
+    const int row = traces.addMeasurement(config(1, 0));
+    m_app->generator()->setDeviceId(DEVICE);
+    m_app->generator()->setOutputChannels({0});
+    m_app->generator()->setLevel(-10);
+    m_app->generator()->play();
+    traces.startAll();
+    // the fade (2.5 s from -60 to -10), then the delay finder's 2 s window
+    QTest::qWait(4500);
+
+    QSignalSpy found(&traces, &TracesViewModel::delayFound);
+    QSignalSpy notFound(&traces, &TracesViewModel::delayNotFound);
+    QCOMPARE(traces.findDelay(row), QString());
+    QVERIFY(found.wait(TracesViewModel::FIND_DELAY_CHECK + 2000));
+    QCOMPARE(notFound.count(), 0);
+    QCOMPARE(found.first().first().toUuid(), traces.source(row)->uuid());
+    const int delay = traces.measurement(row)->delay();
+    qInfo() << "delay" << delay << "samples, coherence" << traces.meanCoherence(row);
+    QVERIFY2(std::abs(delay - 48) <= 1, qPrintable(QString::number(delay)));
+
+    traces.updateQuality();
+    QCOMPARE(role(traces, row, TracesViewModel::QualityRole).toInt(), static_cast<int>(TracesViewModel::Good));
+    QVERIFY(role(traces, row, TracesViewModel::QualityPercentRole).toInt() >= 90);
+
+    // An RTA-only measurement has no reference to find a delay against.
+    traces.setRtaOnly(row, true);
+    QCOMPARE(traces.findDelay(row),
+             QString("Find delay needs a reference input. This measurement has none (RTA only)."));
+}
+
+// D45: without the test signal there is no peak; the old delay stays.
+void TestViewModels::findDelayWithoutSignal()
+{
+    auto &traces = *m_app->traces();
+    const int row = traces.addMeasurement(config(1, 0));
+    traces.measurement(row)->setDelay(7);
+    traces.startAll();
+    QTest::qWait(2500);
+
+    QSignalSpy found(&traces, &TracesViewModel::delayFound);
+    QSignalSpy notFound(&traces, &TracesViewModel::delayNotFound);
+    QCOMPARE(traces.findDelay(row), QString());
+    QVERIFY(notFound.wait(TracesViewModel::FIND_DELAY_CHECK + 2000));
+    QCOMPARE(found.count(), 0);
+    QCOMPARE(notFound.first().at(1).toString(),
+             QString("Couldn't find a clear delay. Make sure the test signal is playing and the mic hears it."));
+    QCOMPARE(traces.measurement(row)->delay(), 7);
+
+    traces.stopAll();
+    QCOMPARE(traces.findDelay(row),
+             QString("Couldn't find a clear delay. Make sure the test signal is playing and the mic hears it."));
+}
+
+// §6, the "Tune a system" path, on the plain mic (no filter): levels then
+// follow from the generator level alone.
+//
+// Room noise: the mic's own pink noise at -60 dBFS RMS. One second of it
+// on the slow meter has a standard deviation of 0.27 dB (tst_inputmonitor,
+// levelsOfThePinkReference); tolerance 1.1 dB, 4 sigma.
+//
+// At the start level, -40: the signal reads about -55.8 dBFS slow, the
+// total -54.4, 5.6 dB above the room: "Too quiet" (3 to 10 dB). Seven
+// presses of Louder (+21 dB, level -19): the signal -34.8, 25.2 dB above
+// the room, peak near -23: "Good" (20 dB or more, peak under -3). Each
+// margin to a threshold is at least 2.6 dB; the difference of two 1 s
+// readings has a standard deviation of 0.4 dB, so 6.5 sigma.
+//
+// The delay: 48 samples, within one sample (PLAN.md's criterion; see
+// findDelayOnTheLoopback).
+void TestViewModels::setupTuneSystem()
+{
+    m_app.reset();
+    m_app = makeApp(m_dir->path(), plainMic());
+    auto &setup = *m_app->setup();
+    QSignalSpy finished(&setup, &SetupViewModel::finished);
+
+    m_app->startUp();   // first launch
+    QVERIFY(setup.isOpen());
+    QVERIFY(setup.firstRun());
+    QCOMPARE(setup.step(), 0);
+    QCOMPARE(setup.mode(), static_cast<int>(SetupViewModel::TuneSystem));
+    QCOMPARE(setup.stepNumbers(), (QList<int>{1, 2, 3, 4, 5}));
+    setup.next();
+
+    // ① interface
+    QCOMPARE(setup.step(), 1);
+    QVERIFY(!setup.canSkip());
+    setup.setDeviceId(DEVICE);
+    QVERIFY(setup.canGoNext());
+    QVERIFY(setup.sampleRates().size() >= 3);
+    QCOMPARE(setup.sampleRate(), 48000);
+    setup.next();
+
+    // ② channels: Mic on In 2, the loopback on In 1, the signal on Out 1
+    QCOMPARE(setup.step(), 2);
+    QCOMPARE(setup.inputNames().size(), 2);
+    setup.setMicChannel(1);
+    setup.setReferenceChannel(0);
+    setup.setOutputs({true, false});
+    QCOMPARE(setup.channelsError(), QString());
+    setup.setReferenceChannel(1);   // the same input twice
+    QVERIFY(!setup.channelsError().isEmpty());
+    QVERIFY(!setup.canGoNext());
+    setup.setReferenceChannel(0);
+    QVERIFY(setup.canGoNext());
+    setup.next();
+    QCOMPARE(m_app->traces()->liveCount(), 1);
+    QCOMPARE(m_app->traces()->measurement(0)->dataChanel(), 1u);
+    QCOMPARE(m_app->traces()->measurement(0)->referenceChanel(), 0u);
+    QCOMPARE(m_app->generator()->outputChannels(), QList<int>{0});
+
+    // ③ level: two quiet seconds for the room noise, then the signal
+    QCOMPARE(setup.step(), 3);
+    QVERIFY(setup.listening());
+    QVERIFY(!m_app->generator()->playing());
+    QTRY_VERIFY_WITH_TIMEOUT(!setup.listening(), 4000);
+    qInfo().noquote() << "room noise" << setup.roomNoise() << "dBFS";
+    QVERIFY2(std::abs(setup.roomNoise() - -60.0) <= 1.1, qPrintable(QString::number(setup.roomNoise())));
+    QVERIFY(m_app->generator()->playing());
+    QCOMPARE(m_app->generator()->level(), SetupViewModel::START_LEVEL);
+    // the fade (1 s), then a full slow window
+    QTest::qWait(2500);
+    // for the log: how far each reading is from its threshold
+    auto levels = [&setup, this]() {
+        const auto mic = m_app->context().inputMonitor().level(1);
+        return QStringLiteral("mic slow %1 peak %2 dBFS, %3 dB above the room; reference peak %4 dBFS")
+            .arg(mic.slow, 0, 'f', 2)
+            .arg(mic.peak, 0, 'f', 2)
+            .arg(SetupThresholds::aboveRoomNoise(mic.slow, setup.roomNoise()), 0, 'f', 2)
+            .arg(setup.referencePeak(), 0, 'f', 2);
+    };
+    qInfo().noquote() << "level -40:" << levels();
+    QCOMPARE(setup.micStatus(), static_cast<int>(SetupViewModel::Warning));
+    QCOMPARE(setup.micMessage(), QString("Too quiet. Turn up the test signal or the amp, or move the mic closer."));
+    QCOMPARE(setup.referenceStatus(), static_cast<int>(SetupViewModel::Good));
+
+    for (int i = 0; i < 7; ++i) {
+        m_app->generator()->louder();
+    }
+    QCOMPARE(m_app->generator()->level(), -19.0);
+    QTest::qWait(2500);
+    qInfo().noquote() << "level -19:" << levels();
+    QVERIFY2(setup.micStatus() == SetupViewModel::Good, qPrintable(setup.micMessage()));
+    QVERIFY(setup.micMessage().startsWith("Good — "));
+    QCOMPARE(setup.referenceStatus(), static_cast<int>(SetupViewModel::Good));
+    setup.next();
+
+    // ④ delay
+    QCOMPARE(setup.step(), 4);
+    QVERIFY(setup.finding());
+    QVERIFY(!setup.canGoNext());
+    QVERIFY(m_app->generator()->playing());
+    QTRY_VERIFY_WITH_TIMEOUT(!setup.finding(), SetupViewModel::DELAY_START + TracesViewModel::FIND_DELAY_CHECK + 3000);
+    QVERIFY2(setup.clearPeak(), qPrintable(setup.delayMessage()));
+    QVERIFY2(std::abs(setup.delaySamples() - 48) <= 1, qPrintable(QString::number(setup.delaySamples())));
+    QVERIFY(setup.distanceText().startsWith(QString("≈ ")));
+    setup.next();
+
+    // ⑤ save; the signal stops outside steps 3 and 4
+    QCOMPARE(setup.step(), 5);
+    QVERIFY(!m_app->generator()->playing());
+    QCOMPARE(setup.nextText(), QString("Finish"));
+    QCOMPARE(setup.presetName(), m_app->inputs()->nameOf(DEVICE));
+    setup.setPresetName("Test rig");
+    setup.next();
+
+    QCOMPARE(finished.count(), 1);
+    QVERIFY(!setup.isOpen());
+    QVERIFY(m_app->settings().setupDone());
+    QCOMPARE(m_app->settings().startupPreset(), QString("Test rig"));
+    QVERIFY(m_app->presets().contains(PresetStore::IO, "Test rig"));
+    const auto preset = m_app->presets().load(PresetStore::IO, "Test rig");
+    QCOMPARE(preset.value("deviceId").toString(), DEVICE);
+    QCOMPARE(preset.value("micChannel").toInt(), 1);
+    QCOMPARE(preset.value("referenceChannel").toInt(), 0);
+    QCOMPARE(preset.value("measureOnly").toBool(), false);
+    QCOMPARE(preset.value("outputs").toArray(), QJsonArray{0});
+    QVERIFY(std::abs(preset.value("delay").toInt() - 48) <= 1);
+    QCOMPARE(m_app->layout()->layout(), static_cast<int>(LayoutViewModel::TransferFunction));
+    QVERIFY(m_app->traces()->measuring());
+    // It was playing in step 4, so it plays again (§6.5, D49).
+    QVERIFY(m_app->generator()->playing());
+    QCOMPARE(m_app->generator()->level(), -19.0);
+
+    // The preset applies at the next start, onto a fresh session.
+    m_app->traces()->clear();
+    QVERIFY(m_app->applyIoPreset("Test rig"));
+    QCOMPARE(m_app->traces()->liveCount(), 1);
+    QCOMPARE(m_app->traces()->measurement(0)->dataChanel(), 1u);
+    QVERIFY(std::abs(m_app->traces()->measurement(0)->delay() - 48) <= 1);
+}
+
+// §6, "Just measure": no reference, no test signal, no delay step.
+void TestViewModels::setupMeasureOnly()
+{
+    auto &setup = *m_app->setup();
+    QVERIFY(m_app->presets().save(PresetStore::IO, m_app->inputs()->nameOf(DEVICE), QJsonObject{{"deviceId", DEVICE}}));
+    m_app->startUp();
+    QCOMPARE(setup.step(), 0);
+    setup.setMode(SetupViewModel::MeasureOnly);
+    QCOMPARE(setup.stepNumbers(), (QList<int>{1, 2, 3, 5}));
+    QCOMPARE(setup.stepNames(), (QStringList{"Interface", "Mic", "Level", "Save"}));
+    setup.next();
+    setup.setDeviceId(DEVICE);
+    setup.next();
+    QCOMPARE(setup.step(), 2);
+    setup.setMicChannel(4);
+    QCOMPARE(setup.channelsError(), QString());
+    setup.next();
+
+    QCOMPARE(setup.step(), 3);
+    QTRY_VERIFY_WITH_TIMEOUT(!setup.listening(), 4000);
+    QTest::qWait(300);
+    QVERIFY(!m_app->generator()->playing());
+    QCOMPARE(setup.micStatus(), -1);   // the room level only
+    QVERIFY(std::isfinite(setup.roomNoise()));
+    setup.next();
+
+    QCOMPARE(setup.step(), 5);   // no delay step
+    QCOMPARE(setup.presetName(), m_app->inputs()->nameOf(DEVICE) + " (2)");   // taken, see above
+    setup.next();
+    QVERIFY(!setup.isOpen());
+    QCOMPARE(m_app->traces()->liveCount(), 1);
+    QVERIFY(m_app->traces()->isRtaOnly(0));
+    QCOMPARE(m_app->traces()->measurement(0)->dataChanel(), 4u);
+    QCOMPARE(m_app->layout()->layout(), static_cast<int>(LayoutViewModel::RtaSpl));
+    QVERIFY(!m_app->generator()->playing());
+    const auto preset = m_app->presets().load(PresetStore::IO, m_app->settings().startupPreset());
+    QCOMPARE(preset.value("measureOnly").toBool(), true);
+}
+
+QTEST_MAIN(TestViewModels)
+#include "tst_viewmodels.moc"

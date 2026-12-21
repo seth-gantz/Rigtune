@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "viewmodels/commandregistry.h"
+
+#include <algorithm>
+
+#include <QKeySequence>
+
+#include "persistence/settings.h"
+
+namespace {
+
+constexpr int RECENT = 5;
+
+QStringList words(const QString &text)
+{
+    QString clean;
+    for (const QChar c : text) {
+        clean += c.isLetterOrNumber() ? c.toLower() : QChar(' ');
+    }
+    return clean.split(' ', Qt::SkipEmptyParts);
+}
+
+} // namespace
+
+CommandRegistry::CommandRegistry(Settings &settings, QObject *parent) : QAbstractListModel(parent),
+    m_settings(settings), m_recent(settings.recentCommands())
+{
+}
+
+void CommandRegistry::add(const Command &command)
+{
+    beginInsertRows({}, static_cast<int>(m_commands.size()), static_cast<int>(m_commands.size()));
+    m_commands.push_back(command);
+    endInsertRows();
+}
+
+void CommandRegistry::setDynamicProvider(std::function<QList<Command>()> provider)
+{
+    m_dynamic = std::move(provider);
+}
+
+int CommandRegistry::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(m_commands.size());
+}
+
+bool CommandRegistry::singleKey(const QString &sequence)
+{
+    const QKeySequence keys(sequence);
+    if (keys.isEmpty()) {
+        return false;
+    }
+    const auto combination = keys[0];
+    const auto modifiers = combination.keyboardModifiers() & ~Qt::ShiftModifier & ~Qt::KeypadModifier;
+    const auto key = combination.key();
+    const bool function = key >= Qt::Key_F1 && key <= Qt::Key_F35;
+    return modifiers == Qt::NoModifier && !function && key != Qt::Key_Escape;
+}
+
+QVariant CommandRegistry::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() >= m_commands.size()) {
+        return {};
+    }
+    const auto &command = m_commands.at(index.row());
+    switch (role) {
+    case Qt::DisplayRole:
+    case TextRole:
+        return command.text;
+    case IdRole:
+        return command.id;
+    case MenuRole:
+        return command.menu;
+    case GroupRole:
+        return command.group;
+    case ShortcutRole:
+        return command.shortcuts.isEmpty() ? QString()
+                                           : QKeySequence(command.shortcuts.first()).toString(QKeySequence::NativeText);
+    case SequencesRole:
+        return command.shortcuts;
+    case EnabledRole:
+        return !command.enabled || command.enabled();
+    case ReasonRole:
+        return command.reason ? command.reason() : QString();
+    case CheckableRole:
+        return static_cast<bool>(command.checked);
+    case CheckedRole:
+        return command.checked && command.checked();
+    case SingleKeyRole:
+        return !command.shortcuts.isEmpty() && singleKey(command.shortcuts.first());
+    case RunnableRole:
+        return static_cast<bool>(command.run);
+    }
+    return {};
+}
+
+QHash<int, QByteArray> CommandRegistry::roleNames() const
+{
+    return {
+        {IdRole, "commandId"},
+        {TextRole, "text"},
+        {MenuRole, "menu"},
+        {GroupRole, "group"},
+        {ShortcutRole, "shortcut"},
+        {SequencesRole, "sequences"},
+        {EnabledRole, "enabled"},
+        {ReasonRole, "reason"},
+        {CheckableRole, "checkable"},
+        {CheckedRole, "checked"},
+        {SingleKeyRole, "singleKey"},
+        {RunnableRole, "runnable"},
+    };
+}
+
+QStringList CommandRegistry::menus() const
+{
+    return {tr("File"), tr("Edit"), tr("Measure"), tr("Signal"), tr("View"), tr("Help")};
+}
+
+QStringList CommandRegistry::groups() const
+{
+    return {tr("Measuring"), tr("Test signal"), tr("Traces"), tr("Plots"), tr("Session"), tr("App")};
+}
+
+const CommandRegistry::Command *CommandRegistry::find(const QString &id) const
+{
+    for (const auto &command : m_commands) {
+        if (command.id == id) {
+            return &command;
+        }
+    }
+    return nullptr;
+}
+
+QList<CommandRegistry::Command> CommandRegistry::dynamicCommands() const
+{
+    return m_dynamic ? m_dynamic() : QList<Command> {};
+}
+
+bool CommandRegistry::trigger(const QString &id)
+{
+    const Command *command = find(id);
+    Command dynamic;
+    if (!command) {
+        for (const auto &candidate : dynamicCommands()) {
+            if (candidate.id == id) {
+                dynamic = candidate;
+                command = &dynamic;
+                break;
+            }
+        }
+    }
+    if (!command || !command->run || (command->enabled && !command->enabled())) {
+        return false;
+    }
+    const auto run = command->run;   // the command may change the table
+    if (find(id)) {
+        m_recent.removeAll(id);
+        m_recent.prepend(id);
+        while (m_recent.size() > RECENT) {
+            m_recent.removeLast();
+        }
+        m_settings.setRecentCommands(m_recent);
+    }
+    run();
+    refresh();
+    return true;
+}
+
+bool CommandRegistry::isEnabled(const QString &id) const
+{
+    const auto *command = find(id);
+    return command && (!command->enabled || command->enabled());
+}
+
+QString CommandRegistry::shortcutText(const QString &id) const
+{
+    const auto *command = find(id);
+    return command && !command->shortcuts.isEmpty()
+           ? QKeySequence(command->shortcuts.first()).toString(QKeySequence::NativeText) : QString();
+}
+
+QString CommandRegistry::text(const QString &id) const
+{
+    const auto *command = find(id);
+    return command ? command->text : QString();
+}
+
+void CommandRegistry::refresh()
+{
+    if (!m_commands.isEmpty()) {
+        emit dataChanged(index(0), index(static_cast<int>(m_commands.size()) - 1),
+                         {EnabledRole, ReasonRole, CheckedRole, TextRole});
+    }
+}
+
+// 3: the query is the initials of the text's words ("ss", Store snapshot);
+// 2: every query word starts a word of the text (in any order);
+// 1: every query word is somewhere in the text or its keywords;
+// 0: no match.
+int CommandRegistry::matchScore(const QString &query, const QString &text, const QString &keywords)
+{
+    const auto queryWords = words(query);
+    if (queryWords.isEmpty()) {
+        return 1;
+    }
+    const auto textWords = words(text);
+    QString initials;
+    for (const auto &word : textWords) {
+        initials += word.front();
+    }
+    if (queryWords.size() == 1 && queryWords.first().size() >= 2 && initials.startsWith(queryWords.first())) {
+        return 3;
+    }
+    const auto all = textWords + words(keywords);
+    auto startsAWord = [&all](const QString &q) {
+        return std::any_of(all.cbegin(), all.cend(), [&q](const QString &w) { return w.startsWith(q); });
+    };
+    if (std::all_of(queryWords.cbegin(), queryWords.cend(), startsAWord)) {
+        return 2;
+    }
+    const auto haystack = (text + ' ' + keywords).toLower();
+    if (std::all_of(queryWords.cbegin(), queryWords.cend(), [&haystack](const QString &q) {
+        return haystack.contains(q);
+    })) {
+        return 1;
+    }
+    return 0;
+}
+
+QVariantMap CommandRegistry::entry(const Command &command, bool recent) const
+{
+    const bool enabled = !command.enabled || command.enabled();
+    return {
+        {"commandId", command.id},
+        {"text", command.text},
+        {"shortcut", command.shortcuts.isEmpty()
+         ? QString() : QKeySequence(command.shortcuts.first()).toString(QKeySequence::NativeText)},
+        {"enabled", enabled},
+        {"reason", enabled || !command.reason ? QString() : command.reason()},
+        {"menu", command.menu},
+        {"recent", recent},
+    };
+}
+
+QVariantList CommandRegistry::search(const QString &query) const
+{
+    QVariantList list;
+    if (words(query).isEmpty()) {
+        for (const auto &id : m_recent) {
+            if (const auto *command = find(id)) {
+                list << entry(*command, true);
+            }
+        }
+        for (const auto &menu : menus() + QStringList {QString()}) {
+            for (const auto &command : m_commands) {
+                if (command.run && command.menu == menu && !m_recent.contains(command.id)) {
+                    list << entry(command, false);
+                }
+            }
+        }
+        return list;
+    }
+
+    struct Hit {
+        int score;
+        int order;
+        QVariantMap entry;
+    };
+    std::vector<Hit> hits;
+    int order = 0;
+    auto consider = [&](const Command &command) {
+        if (!command.run) {
+            return;
+        }
+        const int score = matchScore(query, command.text, command.keywords);
+        if (score > 0) {
+            hits.push_back({score, order, entry(command, m_recent.contains(command.id))});
+        }
+        ++order;
+    };
+    for (const auto &command : m_commands) {
+        consider(command);
+    }
+    for (const auto &command : dynamicCommands()) {
+        consider(command);
+    }
+    std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
+        return a.score > b.score;
+    });
+    for (const auto &hit : hits) {
+        list << hit.entry;
+    }
+    return list;
+}
+
+QStringList CommandRegistry::recent() const
+{
+    return m_recent;
+}
+
+QVariantList CommandRegistry::sheet(const QString &filter) const
+{
+    QVariantList list;
+    for (const auto &group : groups()) {
+        for (const auto &command : m_commands) {
+            if (command.group != group || command.shortcuts.isEmpty()) {
+                continue;
+            }
+            QStringList keys;
+            for (const auto &shortcut : command.shortcuts) {
+                keys << QKeySequence(shortcut).toString(QKeySequence::NativeText);
+            }
+            const auto action = command.sheetText.isEmpty() ? command.text : command.sheetText;
+            const auto keyText = keys.join(QStringLiteral(", "));
+            if (!filter.trimmed().isEmpty() && matchScore(filter, action + ' ' + keyText, command.keywords) == 0) {
+                continue;
+            }
+            list << QVariantMap {{"group", group}, {"keys", keyText}, {"action", action}};
+        }
+    }
+    return list;
+}
+
+bool CommandRegistry::isTextInput(QObject *item)
+{
+    return item && (item->inherits("QQuickTextInput") || item->inherits("QQuickTextEdit"));
+}

@@ -471,10 +471,21 @@ bool SourceList::import(const QUrl &fileName, int type)
 
 bool SourceList::importFile(const QUrl &fileName, QString separator)
 {
+    auto s = readTransfer(fileName, separator);
+    if (!s) {
+        return false;
+    }
+    Shared::Source shared{ s };
+    appendItem(shared, true);
+    return true;
+}
+
+std::shared_ptr<Stored> SourceList::readTransfer(const QUrl &fileName, QString separator)
+{
     QFile file(fileName.toLocalFile());
     if (!file.open(QIODevice::ReadOnly)) {
         qWarning("Couldn't open file");
-        return false;
+        return {};
     }
 
     QString notes = "Imported from " + fileName.toDisplayString(QUrl::PreferLocalFile);
@@ -530,9 +541,7 @@ bool SourceList::importFile(const QUrl &fileName, QString separator)
     s->setName(fileName.fileName());
     s->setNotes(notes);
     s->setActive(true);
-    Shared::Source shared{ s };
-    appendItem(shared, true);
-    return true;
+    return s;
 }
 
 QList<QUuid> SourceList::checked() const
@@ -551,10 +560,20 @@ void SourceList::setChecked(const QList<QUuid> &checked)
 }
 bool SourceList::importImpulse(const QUrl &fileName, QString separator)
 {
+    auto s = readImpulse(fileName, separator);
+    if (!s) {
+        return false;
+    }
+    appendItem(Shared::Source{ s }, true);
+    return true;
+}
+
+std::shared_ptr<Stored> SourceList::readImpulse(const QUrl &fileName, QString separator)
+{
     QFile file(fileName.toLocalFile());
     if (!file.open(QIODevice::ReadOnly)) {
         qWarning("Couldn't open file");
-        return false;
+        return {};
     }
 
     QString notes = "Imported from " + fileName.toDisplayString(QUrl::PreferLocalFile);
@@ -585,15 +604,25 @@ bool SourceList::importImpulse(const QUrl &fileName, QString separator)
     s->setName(fileName.fileName());
     s->setNotes(notes);
     s->setActive(true);
-    appendItem(Shared::Source{ s }, true);
-    return true;
+    return s;
 }
 bool SourceList::importWav(const QUrl &fileName)
+{
+    auto s = readWav(fileName);
+    if (!s) {
+        return false;
+    }
+    Shared::Source shared{ s };
+    appendItem(shared, true);
+    return true;
+}
+
+std::shared_ptr<Stored> SourceList::readWav(const QUrl &fileName)
 {
     WavFile wav;
     if (!wav.load(fileName.toLocalFile())) {
         qWarning("Couldn't open file");
-        return false;
+        return {};
     }
 
     //TODO: load meta from file
@@ -630,9 +659,7 @@ bool SourceList::importWav(const QUrl &fileName)
     s->setName(fileName.fileName());
     s->setNotes(notes);
     s->setActive(true);
-    Shared::Source shared{ s };
-    appendItem(shared, true);
-    return true;
+    return s;
 }
 int SourceList::selectedIndex() const
 {

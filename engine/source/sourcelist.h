@@ -85,6 +85,11 @@ public:
     Q_INVOKABLE bool import(const QUrl &fileName, int type);
     Q_INVOKABLE bool importImpulse(const QUrl &fileName, QString separator);
     Q_INVOKABLE bool importWav(const QUrl &fileName) ;
+    // What import(), importImpulse() and importWav() add, without adding
+    // it: the app checks it first. Null if the file can't be opened.
+    static std::shared_ptr<Stored> readTransfer(const QUrl &fileName, QString separator);
+    static std::shared_ptr<Stored> readImpulse(const QUrl &fileName, QString separator);
+    static std::shared_ptr<Stored> readWav(const QUrl &fileName);
     Q_INVOKABLE bool move(int from, int to) noexcept;
     Q_INVOKABLE void moveToGroup(QUuid targetId, QUuid groupId) noexcept;
     Q_INVOKABLE int indexOf(const Shared::Source &item) const noexcept;

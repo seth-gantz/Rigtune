@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "stored.h"
+#include <QCoreApplication>
 #include <QUrl>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -249,7 +250,8 @@ bool Stored::saveTXT(const QUrl &fileName) const noexcept
         return false;
     }
     QTextStream out(&saveFile);
-    out << "Created with Open Sound Meter\n\n";
+    // the application's name (the app sets it), not OSM's
+    out << "Created with " << QCoreApplication::applicationName() << "\n\n";
 
     for (unsigned int i = 0; i < frequencyDomainSize(); ++i) {
         auto m = magnitude(i);

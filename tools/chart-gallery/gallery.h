@@ -53,9 +53,8 @@ public:
     {
         return *m_plugin;
     }
-    // transforms of all live measurements since the last reset
+    // transforms of all live measurements so far
     quint64 transforms() const;
-    void resetTransforms();
 
 signals:
     void measuringChanged();

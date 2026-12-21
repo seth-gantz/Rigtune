@@ -162,8 +162,3 @@ quint64 Gallery::transforms() const
 {
     return *m_transforms;
 }
-
-void Gallery::resetTransforms()
-{
-    *m_transforms = 0;
-}

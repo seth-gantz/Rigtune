@@ -4,6 +4,7 @@
 #   charts/      chart items in C++ (App.Charts)
 #   persistence/ and platform/: settings, session files, presets, CPU use
 #                (app_services, no QML)
+#   benchmark/   the --benchmark probe (app_benchmark)
 #   viewmodels/  everything QML talks to (App.ViewModels)
 #   ui/          the QML (App.Ui)
 #   main.cpp     the executable
@@ -26,3 +27,11 @@ app_warnings(app_services)
 
 add_subdirectory(viewmodels)
 add_subdirectory(ui)
+
+# --benchmark (PLAN.md §2.4, §3.3), for the app and chart-gallery
+add_library(app_benchmark STATIC benchmark/benchmark.cpp benchmark/benchmark.h)
+target_include_directories(app_benchmark PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/benchmark)
+target_link_libraries(app_benchmark PUBLIC app_charts Qt6::Quick
+    PRIVATE Qt6::GuiPrivate)    # QRhi, for the adapter name
+app_warnings(app_benchmark)
+

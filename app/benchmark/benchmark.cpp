@@ -10,9 +10,7 @@
 #include <QSGRendererInterface>
 #include <rhi/qrhi.h>
 
-#include "audio/plugins/simulated.h"
 #include "chartstats.h"
-#include "gallery.h"
 #include "source/measurement.h"
 
 #ifdef Q_OS_WIN
@@ -84,9 +82,9 @@ QString graphicsApiName(QSGRendererInterface::GraphicsApi api)
 
 } // namespace
 
-Benchmark::Benchmark(QQuickWindow *window, Gallery *gallery, std::chrono::seconds duration,
+Benchmark::Benchmark(QQuickWindow *window, Scenario scenario, std::chrono::seconds duration,
                      std::chrono::seconds warmUp, QObject *parent)
-    : QObject(parent), m_window(window), m_gallery(gallery), m_duration(duration), m_warmUp(warmUp)
+    : QObject(parent), m_window(window), m_scenario(std::move(scenario)), m_duration(duration), m_warmUp(warmUp)
 {
     m_probe.setTimerType(Qt::PreciseTimer);
     m_probe.setInterval(1);
@@ -104,11 +102,17 @@ Benchmark::Benchmark(QQuickWindow *window, Gallery *gallery, std::chrono::second
             m_frames.push_back(now);
         }
     }, Qt::DirectConnection);
+    if (m_scenario.requestFrames) {
+        // queued to the GUI thread: the next frame is asked for once this
+        // one is on screen, so frames follow each other as with an animation
+        connect(m_window, &QQuickWindow::frameSwapped, m_window, &QQuickWindow::update, Qt::QueuedConnection);
+    }
 }
 
 void Benchmark::start()
 {
-    m_gallery->setMeasuring(true);
+    m_scenario.start();
+    m_window->update();
     QTimer::singleShot(m_warmUp, this, &Benchmark::begin);
 }
 
@@ -125,8 +129,8 @@ void Benchmark::begin()
         m_recordFrames = true;
     }
     Charts::ChartStats::instance().start(seconds * 200 + 1000);
-    m_gallery->resetTransforms();
-    m_stallsStart = m_gallery->plugin().stalls();
+    m_transformsStart = m_scenario.transforms();
+    m_stallsStart = m_scenario.stalls();
     m_cpuStart = cpuSeconds();
     m_start = std::chrono::steady_clock::now();
     m_lastTick = m_start;
@@ -139,11 +143,13 @@ void Benchmark::end()
     m_probe.stop();
     const auto stop = std::chrono::steady_clock::now();
     Result r;
+    r.scenario = m_scenario.name;
     r.seconds = std::chrono::duration<double>(stop - m_start).count();
     r.cpuPercent = 100 * (cpuSeconds() - m_cpuStart) / r.seconds;
-    r.transforms = m_gallery->transforms();
-    r.transformsExpected = static_cast<quint64>(r.seconds * 1000 / Measurement::TIMER_INTERVAL) * 4;
-    r.simulatedStalls = m_gallery->plugin().stalls() - m_stallsStart;
+    r.transforms = m_scenario.transforms() - m_transformsStart;
+    r.transformsExpected = static_cast<quint64>(r.seconds * 1000 / Measurement::TIMER_INTERVAL)
+                           * static_cast<quint64>(m_scenario.measurements);
+    r.simulatedStalls = m_scenario.stalls() - m_stallsStart;
 
     r.guiStallMaxMs = maxMs(m_gaps);
     r.guiStallP99Ms = percentileMs(m_gaps, 0.99);
@@ -184,13 +190,17 @@ void Benchmark::end()
 
 bool Benchmark::Result::meetsTargets() const
 {
-    // PLAN.md §2.4
-    return guiStallMaxMs <= 100 && guiStallP99Ms <= 20 && frameIntervalP99Ms <= 33;
+    // PLAN.md §2.4, and §3.3 when the start was timed
+    return guiStallMaxMs <= 100 && guiStallP99Ms <= 20 && frameIntervalP99Ms <= 33 && startupMs < 3000;
 }
 
 QString Benchmark::Result::json() const
 {
     QJsonObject o;
+    o["scenario"] = scenario;
+    if (startupMs >= 0) {
+        o["startup_ms"] = startupMs;
+    }
     o["seconds"] = seconds;
     o["gui_stall_max_ms"] = guiStallMaxMs;
     o["gui_stall_p99_ms"] = guiStallP99Ms;
@@ -222,7 +232,12 @@ QString Benchmark::Result::table() const
         return QString::number(v, 'f', 2) + QStringLiteral(" ms");
     };
     QString t;
+    t += scenario + QStringLiteral("\n\n");
     t += row(QStringLiteral("Metric"), QStringLiteral("Value"), QStringLiteral("Target"));
+    if (startupMs >= 0) {
+        t += row(QStringLiteral("Time to a ready window"), QString::number(startupMs) + QStringLiteral(" ms"),
+                 QStringLiteral("< 3000 ms"));
+    }
     t += row(QStringLiteral("GUI-thread stall, max"), ms(guiStallMaxMs), QStringLiteral("<= 100 ms"));
     t += row(QStringLiteral("GUI-thread stall, 99th percentile"), ms(guiStallP99Ms), QStringLiteral("<= 20 ms"));
     t += row(QStringLiteral("Frame interval, median"), ms(frameIntervalP50Ms), QString());

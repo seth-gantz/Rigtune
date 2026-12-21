@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#ifndef CHARTGALLERY_BENCHMARK_H
-#define CHARTGALLERY_BENCHMARK_H
+#ifndef APP_BENCHMARK_H
+#define APP_BENCHMARK_H
 
 #include <chrono>
+#include <functional>
 #include <mutex>
 #include <vector>
 
@@ -10,14 +11,14 @@
 #include <QTimer>
 
 class QQuickWindow;
-class Gallery;
 
-// "Does not freeze the interface" (PLAN.md §2.4), measured on the stress
-// page for `duration`:
+// "Does not freeze the interface" (PLAN.md §2.4, §3.3), measured for
+// `duration` in chart-gallery's stress page and in the app:
 // * GUI-thread stall: a 1 ms timer on the GUI thread; the gaps between its
 //   ticks;
 // * frame interval: the time between QQuickWindow::frameSwapped signals,
-//   with the page animating so that every frame has something to draw;
+//   with something to draw in every frame (the stress page animates; the
+//   app asks for the next frame after each one);
 // * lock hold time: how long the plots hold each source's data lock on the
 //   render thread (Charts::ChartStats);
 // * CPU use: process CPU time over wall time, in percent of one core;
@@ -30,12 +31,24 @@ class Benchmark : public QObject
     Q_OBJECT
 
 public:
-    Benchmark(QQuickWindow *window, Gallery *gallery, std::chrono::seconds duration,
+    // what runs while the benchmark measures
+    struct Scenario {
+        QString name;                          // in the results
+        int measurements = 4;                  // live transfer functions
+        std::function<void()> start;           // starts them; the warm-up follows
+        std::function<quint64()> transforms;   // transforms they made so far
+        std::function<quint64()> stalls;       // the simulated interface's stalls so far
+        bool requestFrames = false;            // ask for a frame after every frame
+    };
+
+    Benchmark(QQuickWindow *window, Scenario scenario, std::chrono::seconds duration,
               std::chrono::seconds warmUp, QObject *parent = nullptr);
 
     void start();
 
     struct Result {
+        QString scenario;
+        qint64 startupMs = -1;     // the app's time to a ready window; -1: not measured
         double seconds = 0;
         double guiStallMaxMs = 0;
         double guiStallP99Ms = 0;
@@ -70,7 +83,7 @@ private:
     void end();
 
     QQuickWindow *m_window;
-    Gallery *m_gallery;
+    Scenario m_scenario;
     std::chrono::seconds m_duration;
     std::chrono::seconds m_warmUp;
 
@@ -85,6 +98,7 @@ private:
     std::chrono::steady_clock::time_point m_start;
     double m_cpuStart = 0;
     quint64 m_stallsStart = 0;
+    quint64 m_transformsStart = 0;
 };
 
-#endif // CHARTGALLERY_BENCHMARK_H
+#endif // APP_BENCHMARK_H

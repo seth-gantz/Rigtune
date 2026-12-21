@@ -20,6 +20,7 @@
 #include <QTimer>
 #include <QtQml/qqmlextensionplugin.h>
 
+#include "audio/plugins/simulated.h"
 #include "benchmark.h"
 #include "gallery.h"
 
@@ -95,7 +96,18 @@ int main(int argc, char *argv[])
 
     if (benchmark) {
         const bool check = parser.isSet(checkOption);
-        auto *run = new Benchmark(window, &gallery, std::chrono::seconds(parser.value(durationOption).toInt()),
+        Benchmark::Scenario scenario;
+        scenario.name = QStringLiteral("chart-gallery stress page: 4 transfer functions, FFT 16384, 48 kHz");
+        scenario.start = [&gallery]() {
+            gallery.setMeasuring(true);
+        };
+        scenario.transforms = [&gallery]() {
+            return gallery.transforms();
+        };
+        scenario.stalls = [&gallery]() {
+            return gallery.plugin().stalls();
+        };
+        auto *run = new Benchmark(window, scenario, std::chrono::seconds(parser.value(durationOption).toInt()),
                                   std::chrono::seconds(parser.value(warmUpOption).toInt()), &app);
         QObject::connect(run, &Benchmark::finished, &app, [check](const Benchmark::Result &result) {
             std::printf("%s\n\n%s", qPrintable(result.json()), qPrintable(result.table()));

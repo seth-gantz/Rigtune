@@ -18,6 +18,8 @@ class TargetTrace;
 
 namespace engine {
 
+class InputMonitor;
+
 // One measurement engine: the audio client, the generator, the source list
 // and the target trace, which OSM kept in singletons (ARCHITECTURE §4,
 // T6, T22-T24). The app creates one; tests can create their own.
@@ -37,6 +39,8 @@ public:
     std::shared_ptr<Generator> sharedGenerator() const;   // remote::Server takes a shared one
     std::shared_ptr<SourceList> sources() const;
     TargetTrace &targetTrace();
+    // Input levels without a Measurement, for Setup and the clip light.
+    InputMonitor &inputMonitor();
 
     // A Measurement wired to this context's client and generator. The
     // source list makes its Measurements with this.
@@ -52,6 +56,7 @@ private:
     std::shared_ptr<Generator> m_generator;
     std::unique_ptr<TargetTrace> m_targetTrace;
     std::shared_ptr<SourceList> m_sources;
+    std::unique_ptr<InputMonitor> m_inputMonitor;
 };
 
 } // namespace engine

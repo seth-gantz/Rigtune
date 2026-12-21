@@ -50,6 +50,13 @@ public:
     Format deviceInputFormat(const DeviceInfo::Id &id) const;
     Stream *openInput(const DeviceInfo::Id &id, QIODevice *source, const Format &format);
 
+    // The rates the device offers, ascending: DeviceInfo::sampleRates(),
+    // or only its current rate where the backend cannot list them (T25).
+    QList<unsigned int> sampleRates(const DeviceInfo::Id &id) const;
+    bool canSetSampleRate(const DeviceInfo::Id &id) const;
+    // For streams opened from now on (Plugin::setSampleRate()).
+    bool setSampleRate(const DeviceInfo::Id &id, unsigned int rate);
+
     // Adds a backend after the platform ones; its devices join the list.
     // For the tests, the chart gallery and --benchmark, which add
     // audio::SimulatedPlugin; the app adds none (PLAN §2.2).

@@ -4,6 +4,7 @@
 #include "audio/client.h"
 #include "generator/generator.h"
 #include "generator/generatorthread.h"
+#include "monitor/inputmonitor.h"
 #include "source/measurement.h"
 #include "source/sourcelist.h"
 #include "source/targettrace.h"
@@ -14,7 +15,8 @@ Context::Context(QObject *parent) : QObject(parent),
     m_audio(std::make_unique<audio::Client>()),
     m_generator(std::make_shared<Generator>(*m_audio)),
     m_targetTrace(std::make_unique<TargetTrace>()),
-    m_sources(std::make_shared<SourceList>())
+    m_sources(std::make_shared<SourceList>()),
+    m_inputMonitor(std::make_unique<InputMonitor>(*m_audio))
 {
     m_sources->setMeasurementFactory([this]() {
         return createMeasurement();
@@ -57,6 +59,11 @@ std::shared_ptr<SourceList> Context::sources() const
 TargetTrace &Context::targetTrace()
 {
     return *m_targetTrace;
+}
+
+InputMonitor &Context::inputMonitor()
+{
+    return *m_inputMonitor;
 }
 
 std::shared_ptr<Measurement> Context::createMeasurement()

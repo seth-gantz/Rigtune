@@ -219,4 +219,34 @@ Stream *Client::openInput(const DeviceInfo::Id &id, QIODevice *source, const For
     return targetPlugin->open(id, Plugin::Direction::Input, format, source);
 }
 
+QList<unsigned int> Client::sampleRates(const DeviceInfo::Id &id) const
+{
+    auto it = std::find_if(m_deviceList.begin(), m_deviceList.end(), [&id](const auto & e) {
+        return e.id() == id;
+    });
+    if (it == m_deviceList.end()) {
+        return {};
+    }
+    if (!it->sampleRates().isEmpty()) {
+        return it->sampleRates();
+    }
+    auto format = it->inputChannels().isEmpty() ? deviceOutputFormat(id) : deviceInputFormat(id);
+    if (!format.sampleRate) {
+        return {};
+    }
+    return {format.sampleRate};
+}
+
+bool Client::canSetSampleRate(const DeviceInfo::Id &id) const
+{
+    auto targetPlugin = pluginForDevice(id);
+    return targetPlugin && targetPlugin->canSetSampleRate(id);
+}
+
+bool Client::setSampleRate(const DeviceInfo::Id &id, unsigned int rate)
+{
+    auto targetPlugin = pluginForDevice(id);
+    return targetPlugin && targetPlugin->setSampleRate(id, rate);
+}
+
 } // namespace audio

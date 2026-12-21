@@ -62,8 +62,10 @@ public:
     unsigned int channelCount() const;
     const std::vector<Mic> &mics() const;
 
-    // Writes `frames` interleaved frames of channelCount() samples.
-    void generate(float *interleaved, std::size_t frames);
+    // Writes `frames` interleaved frames of channelCount() samples. With
+    // `reference`, its `frames` samples are the reference instead of the
+    // signal's own pink noise (the loopback, SimulatedPlugin).
+    void generate(float *interleaved, std::size_t frames, const float *reference = nullptr);
 
 private:
     // Paul Kellet's "refined" pink-noise filter (within 0.05 dB of
@@ -115,10 +117,21 @@ public:
     static constexpr const char *DEVICE_ID = "simulated";
     static constexpr unsigned int BLOCK = 256;      // frames per write
     static constexpr unsigned int STALL_MS = 500;   // see stalls()
+    static constexpr unsigned int OUTPUTS = 2;      // with loopback
 
     // No mics: SimulatedSignal::defaultMics(sampleRate).
+    //
+    // Without loopback the device has inputs only, and the reference is
+    // the signal's own pink noise at -20 dBFS RMS, always playing. With
+    // loopback it also has OUTPUTS outputs, and the reference input is
+    // what an output stream plays on its first channel (silence while
+    // none plays), as a loopback cable from Out 1 to the reference input
+    // would carry it: each mic then hears the test signal through its
+    // delay and filter, plus its own noise, whose RMS level is then the
+    // room noise. The Setup assistant's tests use this.
     explicit SimulatedPlugin(std::vector<SimulatedSignal::Mic> mics = {},
-                             unsigned int sampleRate = 48000, std::uint32_t seed = 1);
+                             unsigned int sampleRate = 48000, std::uint32_t seed = 1,
+                             bool loopback = false);
     ~SimulatedPlugin() override;
 
     QString name() const override;
@@ -129,6 +142,12 @@ public:
     Stream *open(const DeviceInfo::Id &id, const Direction &mode, const Format &format,
                  QIODevice *endpoint) override;
 
+    // Any of SAMPLE_RATES, for streams opened afterwards. The mics keep
+    // their delays in samples and their filter coefficients.
+    static constexpr unsigned int SAMPLE_RATES[] = {44100, 48000, 96000};
+    bool canSetSampleRate(const DeviceInfo::Id &id) const override;
+    bool setSampleRate(const DeviceInfo::Id &id, unsigned int rate) override;
+
     const std::vector<SimulatedSignal::Mic> &mics() const;
 
     // How often a stream fell more than STALL_MS behind the clock (a slow
@@ -137,15 +156,21 @@ public:
     std::uint64_t stalls() const;
 
 private:
-    class Writer;
+    class Worker;
+    class Loopback;
+
+    Stream *openInput(QIODevice *endpoint);
+    Stream *openOutput(QIODevice *endpoint);
+    void closeStream(Stream *stream, QIODevice *endpoint);
 
     std::vector<SimulatedSignal::Mic> m_mics;
-    unsigned int m_sampleRate;
+    std::atomic<unsigned int> m_sampleRate;
     std::uint32_t m_seed;
+    std::unique_ptr<Loopback> m_loopback;              // with loopback only
 
-    std::mutex m_writersMutex;
-    std::map<Stream *, std::unique_ptr<Writer>> m_writers;
-    std::vector<std::unique_ptr<Writer>> m_stopping;   // see open()
+    std::mutex m_workersMutex;
+    std::map<Stream *, std::unique_ptr<Worker>> m_workers;
+    std::vector<std::unique_ptr<Worker>> m_stopping;   // see closeStream()
     std::atomic<std::uint64_t> m_stalls = 0;
 };
 

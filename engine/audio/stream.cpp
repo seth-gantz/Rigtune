@@ -19,7 +19,7 @@
 
 namespace audio {
 
-Stream::Stream(const Format &format) : QObject(), m_active(true), m_depth(2)
+Stream::Stream(const Format &format) : QObject(), m_active(true), m_depth(2), m_bufferSize(0)
 {
     m_format = format;
 }
@@ -54,6 +54,16 @@ size_t Stream::depth() const
 void Stream::setDepth(const size_t &depth)
 {
     m_depth = depth;
+}
+
+unsigned int Stream::bufferSize() const
+{
+    return m_bufferSize;
+}
+
+void Stream::setBufferSize(unsigned int frames)
+{
+    m_bufferSize = frames;
 }
 
 } // namespace audio

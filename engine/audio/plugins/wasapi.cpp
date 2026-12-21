@@ -295,6 +295,8 @@ Stream *WasapiPlugin::open(const DeviceInfo::Id &id, const Plugin::Direction &mo
         endpoint->open(QIODevice::ReadOnly);
 
         stream = new Stream(streamFormat);
+        // shared mode: the engine's period, in frames
+        stream->setBufferSize(static_cast<unsigned int>(defaultPeriod * streamFormat.sampleRate / 10'000'000));
         QThread *audioEndpointThread = QThread::create(
         [renderClient, endpoint, streamReadyEvent, client, bufferSizeInFrames, bytesPerFrame]() {
             BYTE *data;
@@ -335,6 +337,8 @@ Stream *WasapiPlugin::open(const DeviceInfo::Id &id, const Plugin::Direction &mo
 
         endpoint->open(QIODevice::WriteOnly);
         stream = new Stream(streamFormat);
+        // shared mode: the engine's period, in frames
+        stream->setBufferSize(static_cast<unsigned int>(defaultPeriod * streamFormat.sampleRate / 10'000'000));
 
         QThread *audioEndpointThread = QThread::create(
         [stream, captureClient, endpoint, streamReadyEvent, client, bytesPerFrame]() {

@@ -42,8 +42,15 @@ public:
     Format deviceFormat(const DeviceInfo::Id &id, const Direction &mode) const override;
     Stream *open(const DeviceInfo::Id &id, const Direction &mode, const Format &format, QIODevice *endpoint) override;
 
+    // A device opened by several streams runs at the rate of the first;
+    // a new rate applies once they have all closed.
+    bool canSetSampleRate(const DeviceInfo::Id &id) const override;
+    bool setSampleRate(const DeviceInfo::Id &id, unsigned int rate) override;
+
 private:
     mutable DeviceInfo::List m_list;
+    mutable std::mutex m_ratesMutex;
+    QMap<DeviceInfo::Id, unsigned int> m_rates;     // set with setSampleRate()
     mutable QMap<Direction, DeviceInfo::Id> m_default;
     QHash<std::pair<Direction, DeviceInfo::Id>, AlsaPCMDevice *> m_devices;
     std::mutex m_deviceListMutex;
@@ -63,6 +70,7 @@ public:
 
     Format format() const;
     bool active() const;
+    unsigned int periodSize() const;
 
     void setKeepAlive();
 
@@ -81,6 +89,7 @@ private:
     Plugin::Direction m_mode;
     Format m_format;
     snd_pcm_t *m_handle = nullptr;
+    std::atomic<unsigned int> m_periodSize = 0;
     std::mutex &m_mutex;
     std::atomic<bool> m_keepAlive, m_threadActive;
 };

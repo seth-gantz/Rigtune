@@ -44,6 +44,15 @@ public:
     virtual Format deviceFormat(const DeviceInfo::Id &id, const Direction &mode) const = 0;
     virtual Stream *open(const DeviceInfo::Id &id, const Direction &mode, const Format &format, QIODevice *endpoint) = 0;
 
+    // Choosing the sample rate (ARCHITECTURE T25). The rates a device
+    // offers are in DeviceInfo::sampleRates(). setSampleRate() makes
+    // deviceFormat() report `rate`, so streams opened afterwards run at
+    // it; a stream already open keeps its rate unless the backend reports
+    // the change through Stream::setSampleRate(). The defaults are for a
+    // backend that cannot set the rate (WASAPI in shared mode).
+    virtual bool canSetSampleRate(const DeviceInfo::Id &id) const;
+    virtual bool setSampleRate(const DeviceInfo::Id &id, unsigned int rate);
+
 signals:
     void deviceListChanged();
 

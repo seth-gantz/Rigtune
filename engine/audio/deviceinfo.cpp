@@ -84,6 +84,16 @@ void DeviceInfo::setDefaultSampleRate(unsigned int defaultSampleRate)
     m_defaultSampleRate = defaultSampleRate;
 }
 
+QList<unsigned int> DeviceInfo::sampleRates() const
+{
+    return m_sampleRates;
+}
+
+void DeviceInfo::setSampleRates(const QList<unsigned int> &sampleRates)
+{
+    m_sampleRates = sampleRates;
+}
+
 DeviceInfo::Id DeviceInfo::id() const
 {
     return m_id;

@@ -52,6 +52,9 @@ public:
     Format deviceFormat(const DeviceInfo::Id &id, const Direction &mode) const override;
     Stream *open(const DeviceInfo::Id &id, const Direction &mode, const Format &, QIODevice *endpoint) override;
 
+    bool canSetSampleRate(const DeviceInfo::Id &id) const override;
+    bool setSampleRate(const DeviceInfo::Id &id, unsigned int rate) override;
+
 signals:
     void runInputProcessing(const QVector<float> &buffer, QPrivateSignal);
 

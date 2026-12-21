@@ -109,6 +109,13 @@ void ASIOPlugin::loadDeviceList()
             continue;
         }
         info.setDefaultSampleRate(sr);
+        QList<unsigned int> rates;
+        for (unsigned int rate : {44100u, 48000u, 88200u, 96000u, 176400u, 192000u}) {
+            if (ASIOCanSampleRate(rate) == ASE_OK) {
+                rates << rate;
+            }
+        }
+        info.setSampleRates(rates);
 
         long inputCount = 0, outputCount = 0;
         auto hr = ASIOGetChannels(&inputCount, &outputCount);
@@ -190,6 +197,31 @@ Format ASIOPlugin::deviceFormat(const DeviceInfo::Id &id, const Plugin::Directio
     };
 }
 
+bool ASIOPlugin::canSetSampleRate(const DeviceInfo::Id &id) const
+{
+    return !deviceInfo(id).id().isNull();
+}
+
+bool ASIOPlugin::setSampleRate(const DeviceInfo::Id &id, unsigned int rate)
+{
+    for (auto &device : m_deviceList) {
+        if (device.id() != id) {
+            continue;
+        }
+        if (!device.sampleRates().contains(rate)) {
+            return false;
+        }
+        // The next startDevice() sets it; a running driver changes now and
+        // reports it through sampleRateDidChange().
+        device.setDefaultSampleRate(rate);
+        if (m_currentDevice == id) {
+            checkASIOCall(ASIOSetSampleRate(rate), false, "ASIOSetSampleRate");
+        }
+        return true;
+    }
+    return false;
+}
+
 Stream *ASIOPlugin::open(const DeviceInfo::Id &id, const Plugin::Direction &mode, const Format &, QIODevice *endpoint)
 {
     if (!startDevice(id)) {
@@ -199,6 +231,7 @@ Stream *ASIOPlugin::open(const DeviceInfo::Id &id, const Plugin::Direction &mode
 
     Format streamFormat = deviceFormat(id, mode);
     auto *stream  = new Stream(streamFormat);
+    stream->setBufferSize(m_bufferSize);
     stream->moveToThread(&m_workingThread);
 
     connect(stream, &Stream::closeMe, this, [endpoint]() {

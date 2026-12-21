@@ -49,11 +49,17 @@ public:
     unsigned int defaultSampleRate() const;
     void setDefaultSampleRate(unsigned int defaultSampleRate);
 
+    // The rates the device can run at, ascending, where the backend can
+    // tell; empty if it cannot (then only defaultSampleRate() is known).
+    QList<unsigned int> sampleRates() const;
+    void setSampleRates(const QList<unsigned int> &sampleRates);
+
 private:
     Id m_id;
     QString m_name;
     unsigned int m_defaultSampleRate;
     QString m_pluginName;
+    QList<unsigned int> m_sampleRates;
     QStringList m_inputChannels;
     QStringList m_outputChannels;
 };

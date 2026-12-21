@@ -931,6 +931,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D39 | The values table reads each trace at the 31 IEC 1/3-octave centres from 20 Hz to 20 kHz by interpolating the band values linearly in log frequency (phase as a complex value), at the plot's smoothing | Banding the data again at 1/3 octave for the table |
 | D40 | The charts need one of Qt Quick's GPU backends (OpenGL, Metal, Direct3D, Vulkan). Its software backend, which `QT_QPA_PLATFORM=offscreen` and `QT_QUICK_BACKEND=software` select, draws no geometry nodes, so the plots are empty there; Phase 3 shows a message when the window runs on it | A QPainter fallback (CLAUDE.md rule 6 rules out QPainter for live charts) |
 | D41 | Numbers in labels and tables write negatives with the minus sign (U+2212), as this document does, and a value that rounds to zero without a sign ("0.0 dB", not "−0.0 dB") | Leaving `QString::number`'s hyphen and signed zero |
+| D42 | The input monitor's peak is the largest sample of the last second (the Slow meter's window), and Setup step ③ compares that peak with its thresholds; levels below −160 dBFS read as no signal (−∞), below a 24-bit converter's −144 dBFS, so the meter's rounding residue after a loud signal never shows as a level | The Fast window's peak (125 ms), which flickers between the thresholds on music or noise; a separate peak-hold timer |
 
 ---
 

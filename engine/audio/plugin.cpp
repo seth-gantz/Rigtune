@@ -22,4 +22,14 @@ namespace audio {
 Plugin::Plugin() = default;
 Plugin::~Plugin() = default;
 
+bool Plugin::canSetSampleRate(const DeviceInfo::Id &) const
+{
+    return false;
+}
+
+bool Plugin::setSampleRate(const DeviceInfo::Id &, unsigned int)
+{
+    return false;
+}
+
 } // namespace audio

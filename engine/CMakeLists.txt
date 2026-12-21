@@ -74,6 +74,8 @@ set(ENGINE_SOURCES
     meta/metastored.cpp
     meta/metawindowing.cpp
 
+    monitor/inputmonitor.cpp
+
     remote/generatorremote.cpp
     remote/item.cpp
     remote/apiproperty.h

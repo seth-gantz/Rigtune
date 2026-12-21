@@ -39,6 +39,13 @@ public:
     size_t depth() const;
     void setDepth(const size_t &depth);
 
+    // Frames per period of the device's own I/O, as the backend reports
+    // it (ALSA's period, CoreAudio's I/O buffer, WASAPI's device period,
+    // ASIO's buffer); 0 where it cannot tell. For display (DESIGN.md
+    // §5.8), not for processing.
+    unsigned int bufferSize() const;
+    void setBufferSize(unsigned int frames);
+
 signals:
     void closeMe();
     void sampleRateChanged();
@@ -47,6 +54,7 @@ private:
     Format m_format;
     std::atomic<bool> m_active;
     size_t m_depth;
+    std::atomic<unsigned int> m_bufferSize;
 };
 
 } // namespace audio

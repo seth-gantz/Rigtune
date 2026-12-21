@@ -16,7 +16,9 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "alsa.h"
+#include <algorithm>
 #include <cstring>
+#include <mutex>
 #include <QCoreApplication>
 #define ALSA_BUFFER_SIZE 1024
 #define ALSA_PERIOD_SIZE 64
@@ -104,6 +106,13 @@ DeviceInfo::List AlsaPlugin::getDeviceInfoList() const
                     snd_pcm_hw_params_get_rate(hw, &sampleRate, 0);
                     deviceInfo.setDefaultSampleRate(sampleRate);
                 }
+                QList<unsigned int> rates;
+                for (unsigned int rate : {44100u, 48000u, 88200u, 96000u, 176400u, 192000u}) {
+                    if (snd_pcm_hw_params_test_rate(pcm, hw, rate, 0) == 0) {
+                        rates << rate;
+                    }
+                }
+                deviceInfo.setSampleRates(rates);
                 snd_pcm_close(pcm);
             }
 
@@ -166,10 +175,35 @@ Format AlsaPlugin::deviceFormat(const DeviceInfo::Id &id, const Plugin::Directio
     }
     auto device = *deviceIt;
     unsigned int count = (mode == Input ? device.inputChannels().count() : device.outputChannels().count());
+    unsigned int rate = device.defaultSampleRate();
+    {
+        std::lock_guard<std::mutex> lock(m_ratesMutex);
+        rate = m_rates.value(id, rate);
+    }
     return {
-        device.defaultSampleRate(),
+        rate,
         count
     };
+}
+
+bool AlsaPlugin::canSetSampleRate(const DeviceInfo::Id &id) const
+{
+    return std::any_of(m_list.cbegin(), m_list.cend(), [&id](const auto &d) {
+        return d.id() == id;
+    });
+}
+
+bool AlsaPlugin::setSampleRate(const DeviceInfo::Id &id, unsigned int rate)
+{
+    auto deviceIt = std::find_if(m_list.cbegin(), m_list.cend(), [&id](const auto &d) {
+        return d.id() == id;
+    });
+    if (deviceIt == m_list.cend() || !deviceIt->sampleRates().contains(rate)) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(m_ratesMutex);
+    m_rates[id] = rate;
+    return true;
 }
 
 Stream *AlsaPlugin::open(const DeviceInfo::Id &id, const Plugin::Direction &mode, const Format &format,
@@ -198,6 +232,7 @@ Stream *AlsaPlugin::open(const DeviceInfo::Id &id, const Plugin::Direction &mode
     device->setKeepAlive();
 
     auto stream = new Stream(device->format());
+    stream->setBufferSize(device->periodSize());
     endpoint->open(mode == Input ? QIODevice::WriteOnly : QIODevice::ReadOnly);
     connect(stream, &Stream::closeMe, device, [endpoint, stream, device]() {
         if (endpoint->isOpen()) {
@@ -292,6 +327,7 @@ bool AlsaPCMDevice::start()
 
     checkCall(snd_pcm_hw_params_get_buffer_size(hw, &bufferSize), false);
     checkCall(snd_pcm_hw_params_get_period_size(hw, &periodSize, 0), false);
+    m_periodSize = static_cast<unsigned int>(periodSize);
 
     checkCall(snd_pcm_hw_params(pcm.handle, hw), false);
 
@@ -375,6 +411,11 @@ void AlsaPCMDevice::stop()
 Format AlsaPCMDevice::format() const
 {
     return m_format;
+}
+
+unsigned int AlsaPCMDevice::periodSize() const
+{
+    return m_periodSize;
 }
 
 bool AlsaPCMDevice::active() const

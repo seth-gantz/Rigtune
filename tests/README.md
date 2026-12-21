@@ -37,9 +37,10 @@ passed, so the pass count did not change). Phase 2 adds `tst_bandlevels`
 (12 pass), and `tst_averaging` gains 3 (1 XFAIL, U16): 519 pass, 6 XFAIL,
 2 skips. The charts add `tst_timecurves` (12 pass), `tst_chartgeometry`
 (39 pass) and `tst_chartrender` (6 pass; it skips itself where Qt Quick has
-no GPU backend, see below): 576 pass, 6 XFAIL, 2 skips. `tst_simulated` runs
-the engine in real time and takes about 10 s; the others take under 2 s
-each.
+no GPU backend, see below): 576 pass, 6 XFAIL, 2 skips. Phase 3 adds
+`tst_inputmonitor` (8 pass): 584 pass, 6 XFAIL, 2 skips. `tst_simulated`
+and `tst_inputmonitor` run the simulated interface in real time and take
+about 10 s each; the others take under 2 s each.
 
 ```sh
 for t in build/tests/tst_*; do "$t"; done | grep -E '^(Totals|XFAIL)'
@@ -90,6 +91,7 @@ is open question 5 in docs/PLAN.md); no test uses it.
 | `tst_context` | `v2` only. `context/`: two engines share nothing, Measurements are made through their context (also when a session with groups is loaded), and messages from sources, groups and the generator reach the context once (ARCHITECTURE T6, T22–T24) |
 | `tst_bandlevels` | `v2` only. `analysis/bandlevels`: the value of each band for every plotted quantity, against the mean of the band's bins (exact), OSM's group-delay expression (exact), a flat spectrum at every smoothing (#134), a constant phase, a pure delay (U14), the first group-delay band (U15), and no allocation once warmed up (ARCHITECTURE T19) |
 | `tst_simulated` | `v2` only. `audio/plugins/simulated`: the test signal is deterministic for a seed in any block size, the reference is pink at its level, each mic is the reference delayed, filtered and scaled plus independent noise at its level; then through `engine::Context` and `Measurement` in real time (about 10 s): each delay found within one sample, each transfer function within 0.1 dB of its filter, and coherence following the noise |
+| `tst_inputmonitor` | `v2` only. The audio additions T25 on the simulated interface (the device lists its rates, a new rate applies to streams opened afterwards, streams report their 256-frame blocks) and `monitor/InputMonitor`: silence when closed, the pink reference's Slow RMS and peak, the clip latch, and, through the loopback, a −20 dB sine from the generator read to 0.01 dB (about 8 s) |
 | `tst_timecurves` | `v2` only. `analysis/timecurves`: the impulse response (linear, log, normalised, with and without its DC offset) and the step response (each zero time) against copies of OSM's `ImpulseSeriesRenderer` and `StepSeriesRenderer` loops, exactly |
 | `tst_chartgeometry` | `v2` only. `app/charts`, without a window: axis mapping, zoom and pan within the limits, ticks, number labels; OSM's spline through the bands (values exactly as OSM's `iterateForSpline`; coherence exactly from the fifth segment, U18) and its ends; strip width, mitre and bevel joins, degenerate joins between runs, decimation keeping each pixel column's envelope, premultiplied colour; phase wrap splitting, RTA bars, the time curves' view window, the spectrogram row; no allocation once the buffers have grown |
 | `tst_chartrender` | `v2` only. The chart items in a window: a magnitude trace drawn where its value is and in its colour, the coherence fade's floor, the spectrogram's texture rows, and the level history (which once drew nothing, ARCHITECTURE.md §5). No golden images |
@@ -314,7 +316,11 @@ make it required (remove `allow_failure` from its matrix entry) once it has
 passed on CI.
 
 `tst_simulated` under TSan reports U17 (5 reports, all in `Measurement`)
-and nothing in the simulated interface. It is not in the CI TSan job until
+and nothing in the simulated interface. `tst_inputmonitor` reports U11
+only (4 reports: `GeneratorThread::setChannels()` compares the channel set
+outside its mutex, and the sine's sample rate and the stream's are written
+by the generator thread while the output reads them) and nothing in
+`InputMonitor` or the loopback; under ASan+UBSan it is clean. It is not in the CI TSan job until
 U17 is fixed. Its two statistical checks skip there, because a Debug TSan
 build cannot run four FFT-16384 measurements in real time (the test says
 why when it skips); under ASan+UBSan they run. Some runs also report

@@ -43,6 +43,7 @@ app_add_test(tst_simulated)
 app_add_test(tst_timecurves)
 app_add_test(tst_levels)
 app_add_test(tst_context)
+app_add_test(tst_inputmonitor)
 
 # The charts (app/charts): their geometry, with no window, and a smoke test
 # that draws them in one. The smoke test needs a GPU backend: Qt Quick's

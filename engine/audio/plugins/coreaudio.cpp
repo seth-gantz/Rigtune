@@ -17,6 +17,7 @@
  */
 #include "coreaudio.h"
 #include <cstdlib>
+#include <vector>
 #include <AudioToolbox/AudioToolbox.h>
 #include <QtCore>
 
@@ -123,6 +124,7 @@ DeviceInfo::List CoreaudioPlugin::getDeviceInfoList() const
         DeviceInfo device(QString::number(deviceID), name());
         device.setName(QString::fromCFString(deviceNameRef));
         device.setDefaultSampleRate(getDeviceDefaultSampleRate(deviceID));
+        device.setSampleRates(getDeviceSampleRates(deviceID));
         device.setInputChannels(getDeviceChannelNames(deviceID, Input));
         device.setOutputChannels(getDeviceChannelNames(deviceID, Output));
         list.push_back(device);
@@ -152,10 +154,93 @@ DeviceInfo::Id CoreaudioPlugin::defaultDeviceId(const Plugin::Direction &mode) c
 
 Format CoreaudioPlugin::deviceFormat(const DeviceInfo::Id &id, const Plugin::Direction &mode) const
 {
+    unsigned int rate = 0;
+    {
+        std::lock_guard<std::mutex> lock(m_ratesMutex);
+        rate = m_rates.value(id, 0);
+    }
     return {
-        getDeviceDefaultSampleRate(id.toInt()),
+        rate ? rate : getDeviceDefaultSampleRate(id.toInt()),
         getDeviceChannelCount(id.toInt(), mode)
     };
+}
+
+bool CoreaudioPlugin::canSetSampleRate(const DeviceInfo::Id &id) const
+{
+    AudioObjectPropertyAddress propertyAddress = {
+        kAudioDevicePropertyNominalSampleRate,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    Boolean settable = false;
+    return AudioObjectIsPropertySettable(id.toInt(), &propertyAddress, &settable) == noErr && settable;
+}
+
+bool CoreaudioPlugin::setSampleRate(const DeviceInfo::Id &id, unsigned int rate)
+{
+    if (!getDeviceSampleRates(id.toInt()).contains(rate)) {
+        return false;
+    }
+    AudioObjectPropertyAddress propertyAddress = {
+        kAudioDevicePropertyNominalSampleRate,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    Float64 sampleRate = rate;
+    if (!checkStatus(AudioObjectSetPropertyData(id.toInt(), &propertyAddress, 0, NULL, sizeof(sampleRate),
+                                                &sampleRate), "kAudioDevicePropertyNominalSampleRate set")) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(m_ratesMutex);
+    m_rates[id] = rate;
+    return true;
+}
+
+QList<unsigned int> CoreaudioPlugin::getDeviceSampleRates(const int &deviceID) const
+{
+    AudioObjectPropertyAddress propertyAddress = {
+        kAudioDevicePropertyAvailableNominalSampleRates,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    UInt32 propertyDataSize = 0;
+    if (!checkStatus(AudioObjectGetPropertyDataSize(deviceID, &propertyAddress, 0, NULL, &propertyDataSize),
+                     "kAudioDevicePropertyAvailableNominalSampleRates Size")) {
+        return {};
+    }
+    std::vector<AudioValueRange> ranges(propertyDataSize / sizeof(AudioValueRange));
+    if (ranges.empty()
+            || !checkStatus(AudioObjectGetPropertyData(deviceID, &propertyAddress, 0, NULL, &propertyDataSize,
+                                                       ranges.data()),
+                            "kAudioDevicePropertyAvailableNominalSampleRates Data")) {
+        return {};
+    }
+    QList<unsigned int> rates;
+    for (unsigned int rate : {44100u, 48000u, 88200u, 96000u, 176400u, 192000u}) {
+        for (const auto &range : ranges) {
+            if (rate >= range.mMinimum && rate <= range.mMaximum) {
+                rates << rate;
+                break;
+            }
+        }
+    }
+    return rates;
+}
+
+unsigned int CoreaudioPlugin::getDeviceBufferSize(const int &deviceID) const
+{
+    AudioObjectPropertyAddress propertyAddress = {
+        kAudioDevicePropertyBufferFrameSize,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    UInt32 frames = 0;
+    UInt32 propertyDataSize = sizeof(frames);
+    if (!checkStatus(AudioObjectGetPropertyData(deviceID, &propertyAddress, 0, NULL, &propertyDataSize, &frames),
+                     "kAudioDevicePropertyBufferFrameSize")) {
+        return 0;
+    }
+    return frames;
 }
 
 unsigned int CoreaudioPlugin::getDeviceDefaultSampleRate(const int &deviceID) const
@@ -337,6 +422,7 @@ Stream *CoreaudioPlugin::open(const DeviceInfo::Id &id, const Plugin::Direction 
 
     auto stream = new Stream(format);
     stream->setDepth(std::size(buffers));
+    stream->setBufferSize(getDeviceBufferSize(id.toInt()));
     connect(stream, &Stream::closeMe, this, [queue, stream, endpoint]() {
         if (endpoint) {
             endpoint->close();

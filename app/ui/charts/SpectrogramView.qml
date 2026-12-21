@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import App.Charts
 import App.Ui
@@ -8,8 +9,8 @@ import App.Ui
 PlotFrame {
     id: view
 
-    property alias trace: spectrogram.trace
-    property alias spectrogram: spectrogram
+    property alias trace: spectrogramItem.trace
+    property alias spectrogram: spectrogramItem
     property FrequencyAxis axis
     property int pointsPerOctave: 12
 
@@ -17,9 +18,9 @@ PlotFrame {
     yAxis: timeAxis
     rightMargin: 64
     title: qsTr("Spectrogram")
-    unit: spectrogram.trace ? spectrogram.trace.name : ""
+    unit: spectrogramItem.trace ? spectrogramItem.trace.name : ""
 
-    readonly property real history: spectrogram.rows * spectrogram.rowInterval
+    readonly property real history: spectrogramItem.rows * spectrogramItem.rowInterval
 
     // seconds before now, newest at the top
     ValueAxis {
@@ -35,21 +36,21 @@ PlotFrame {
         id: levelAxis
         lowerLimit: -200
         upperLimit: 200
-        defaultMin: spectrogram.minDb
-        defaultMax: spectrogram.maxDb
+        defaultMin: spectrogramItem.minDb
+        defaultMax: spectrogramItem.maxDb
         onDefaultMinChanged: reset()
         onDefaultMaxChanged: reset()
         Component.onCompleted: reset()
     }
 
     Spectrogram {
-        id: spectrogram
+        id: spectrogramItem
         anchors.fill: parent
         axis: view.axis
         pointsPerOctave: view.pointsPerOctave
     }
 
-    Grid {
+    PlotGrid {
         anchors.fill: parent
         frequencyAxis: view.axis
         color: Qt.rgba(1, 1, 1, 0.12)

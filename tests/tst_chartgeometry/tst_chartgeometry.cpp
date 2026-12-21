@@ -21,13 +21,17 @@
 #include "abstract/source.h"
 #include "allocationcounter.h"
 #include "analysis/bands.h"
+#include "analysis/levels.h"
 #include "chartgeometry.h"
+#include "charttrace.h"
+#include "crosshairreadout.h"
 #include "frequencyaxis.h"
 #include "frequencyplotitem.h"
 #include "inferno.h"
 #include "spectrogramitem.h"
 #include "timeplotitem.h"
 #include "valueaxis.h"
+#include "valuestablemodel.h"
 
 // QCOMPARE compares floats fuzzily; values that must be OSM's bit for bit
 // are compared with ==.
@@ -185,6 +189,10 @@ private slots:
     void paddingDrawsNothing();
 
     void noAllocationAfterWarmUp();
+
+    void readoutReadsAsTheValuesTable();
+    void readoutInterpolatesBetweenBands();
+    void readoutPeriodAndWavelength();
 };
 
 void TestChartGeometry::mapsRoundTrip()
@@ -711,6 +719,100 @@ void TestChartGeometry::noAllocationAfterWarmUp()
         allocations = counter.count();
     }
     QCOMPARE(allocations, 0L);
+}
+
+// The crosshair readout (DESIGN.md §5.5) and the values table (§5.2) read a
+// trace through the same function (D39), so at a table frequency they show
+// the same number, exactly: same bands, same arithmetic.
+void TestChartGeometry::readoutReadsAsTheValuesTable()
+{
+    ChartTrace trace(makeSource(16384, 48000, 11, 2.5));
+    trace.setName(QStringLiteral("A"));
+    const QList<int> types {FrequencyPlotItem::Magnitude, FrequencyPlotItem::Phase, FrequencyPlotItem::Coherence,
+                            FrequencyPlotItem::GroupDelay};
+    CrosshairReadout readout;
+    readout.setTraces({&trace});
+    readout.setTypes(types);
+    readout.setPointsPerOctave(24);
+    ValuesTableModel table;
+    table.setTraces({&trace});
+    table.setPointsPerOctave(24);
+    const auto &fs = ValuesTableModel::frequencies();
+    for (qsizetype i = 0; i < types.size(); ++i) {
+        table.setType(static_cast<FrequencyPlotItem::Type>(types[i]));
+        for (const int row : {0, 7, 17, 30}) {
+            readout.setFrequency(fs[row]);
+            const float expected = table.value(row, 1);
+            QVERIFY2(!std::isnan(expected), qPrintable(QString::number(fs[row])));
+            COMPARE_EXACTLY(readout.value(0, static_cast<int>(i)), expected);
+        }
+    }
+    // the row shows the table's text
+    readout.setFrequency(1000);
+    table.setType(FrequencyPlotItem::Magnitude);
+    const auto row = readout.rows().value(0).toMap();
+    QCOMPARE(row.value(QStringLiteral("name")).toString(), QStringLiteral("A"));
+    QCOMPARE(row.value(QStringLiteral("values")).toStringList().value(0),
+             table.data(table.index(17, 1)).toString());
+    // hidden traces have no row
+    trace.setVisible(false);
+    QVERIFY(readout.rows().isEmpty());
+}
+
+// Between two bands the value is linear in log frequency (D39); the phase
+// is interpolated as a complex value, so it takes the short way round.
+// Tolerance: 1e-4 of the value, float rounding of log() and the products.
+void TestChartGeometry::readoutInterpolatesBetweenBands()
+{
+    const auto source = makeSource(16384, 48000, 3);
+    FrequencyPlotItem::Settings settings;
+    settings.pointsPerOctave = 12;
+    const auto bands = bandsOf(source, 12, BandQuantity::Magnitude);
+    QVERIFY(bands.size() > 40);
+    const auto &a = bands[30], &b = bands[31];
+    const double mid = std::sqrt(double(a.centre) * double(b.centre));
+    const float expected = (a.value + b.value) / 2;
+    QVERIFY(std::abs(ValuesTableModel::valueAt(bands, mid, settings) - expected) <= 1e-4f * std::abs(expected) + 1e-6f);
+    QVERIFY(std::abs(ValuesTableModel::valueAt(bands, b.centre, settings) - b.value) <= 1e-4f * std::abs(b.value) + 1e-6f);
+    // outside the bands: no value
+    QVERIFY(std::isnan(ValuesTableModel::valueAt(bands, bands.front().centre / 2, settings)));
+    QVERIFY(std::isnan(ValuesTableModel::valueAt(bands, bands.back().centre * 2, settings)));
+
+    // +170° and −170° meet at 180°, not at 0°
+    std::vector<Band> phase(2);
+    phase[0].centre = 1000;
+    phase[1].centre = 2000;
+    phase[0].phase.polar(static_cast<float>(170 * M_PI / 180));
+    phase[1].phase.polar(static_cast<float>(-170 * M_PI / 180));
+    settings.type = FrequencyPlotItem::Phase;
+    const float half = ValuesTableModel::valueAt(phase, std::sqrt(2.0) * 1000, settings);
+    QVERIFY2(std::abs(std::abs(half) - 180.f) < 1e-3f, qPrintable(QString::number(double(half))));
+
+    // RTA in dB SPL is dBFS + 140, as the plot draws it
+    settings.type = FrequencyPlotItem::Rta;
+    const auto levels = bandsOf(source, 12, BandQuantity::Level);
+    const float dbfs = ValuesTableModel::valueAt(levels, mid, settings);
+    settings.rtaSpl = true;
+    QCOMPARE(ValuesTableModel::valueAt(levels, mid, settings), dbfs + Analysis::SPL_OFFSET);
+}
+
+// The readout's header (§5.5): period and wavelength at 343 m/s
+void TestChartGeometry::readoutPeriodAndWavelength()
+{
+    QCOMPARE(CrosshairReadout::period(1000), QStringLiteral("1.00 ms"));
+    QCOMPARE(CrosshairReadout::period(50), QStringLiteral("20.0 ms"));
+    QCOMPARE(CrosshairReadout::period(10000), QStringLiteral("100 µs"));
+    QCOMPARE(CrosshairReadout::wavelength(1000, false), QStringLiteral("34.3 cm"));
+    QCOMPARE(CrosshairReadout::wavelength(100, false), QStringLiteral("3.43 m"));
+    QCOMPARE(CrosshairReadout::wavelength(25, false), QStringLiteral("13.7 m"));
+    QCOMPARE(CrosshairReadout::wavelength(100, true), QStringLiteral("11.3 ft"));
+    QCOMPARE(CrosshairReadout::wavelength(1000, true), QStringLiteral("1.13 ft"));
+    QCOMPARE(CrosshairReadout::wavelength(10000, true), QStringLiteral("1.4 in"));
+    CrosshairReadout readout;
+    readout.setFrequency(1250);
+    QCOMPARE(readout.frequencyText(), QStringLiteral("1.25 kHz"));
+    readout.setFrequency(63);
+    QCOMPARE(readout.frequencyText(), QStringLiteral("63.0 Hz"));
 }
 
 QTEST_GUILESS_MAIN(TestChartGeometry)

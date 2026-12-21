@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+pragma ComponentBehavior: Bound
 import QtQuick
 import App.Charts
 import App.Ui
@@ -18,8 +19,8 @@ Rectangle {
     property string xUnit
     property bool xLabels: true
     property int rightMargin: 12
-    default property alias content: plotArea.data
-    readonly property alias plotArea: plotArea
+    default property alias content: plotAreaItem.data
+    readonly property alias plotArea: plotAreaItem
 
     readonly property int leftMargin: 52
     readonly property int topMargin: 24
@@ -32,13 +33,13 @@ Rectangle {
 
     // positions in pure JavaScript, so that bindings follow the axis ranges
     function yPosition(value) {
-        return (yAxis.max - value) / (yAxis.max - yAxis.min) * plotArea.height
+        return (yAxis.max - value) / (yAxis.max - yAxis.min) * plotAreaItem.height
     }
     function frequencyPosition(frequency) {
-        return Math.log(frequency / frequencyAxis.min) / Math.log(frequencyAxis.max / frequencyAxis.min) * plotArea.width
+        return Math.log(frequency / frequencyAxis.min) / Math.log(frequencyAxis.max / frequencyAxis.min) * plotAreaItem.width
     }
     function xPosition(value) {
-        return (value - xAxis.min) / (xAxis.max - xAxis.min) * plotArea.width
+        return (value - xAxis.min) / (xAxis.max - xAxis.min) * plotAreaItem.width
     }
 
     Text {
@@ -51,7 +52,7 @@ Rectangle {
     }
 
     Item {
-        id: plotArea
+        id: plotAreaItem
         x: frame.leftMargin
         y: frame.topMargin
         width: Math.max(0, frame.width - frame.leftMargin - frame.rightMargin)
@@ -59,21 +60,21 @@ Rectangle {
     }
 
     Rectangle {
-        x: plotArea.x - 1
-        y: plotArea.y - 1
-        width: plotArea.width + 2
-        height: plotArea.height + 2
+        x: plotAreaItem.x - 1
+        y: plotAreaItem.y - 1
+        width: plotAreaItem.width + 2
+        height: plotAreaItem.height + 2
         color: "transparent"
         border.color: Theme.axis
         border.width: 1
     }
 
     Repeater {
-        model: frame.yAxis ? frame.yAxis.labels(frame.yAxis.min, frame.yAxis.max, plotArea.height, frame.ySpacing) : []
+        model: frame.yAxis ? frame.yAxis.labels(frame.yAxis.min, frame.yAxis.max, plotAreaItem.height, frame.ySpacing) : []
         Text {
             required property real modelData
             x: frame.leftMargin - 6 - width
-            y: plotArea.y + frame.yPosition(modelData) - height / 2
+            y: plotAreaItem.y + frame.yPosition(modelData) - height / 2
             text: frame.yAxis.label(modelData)
             color: Theme.textSecondary
             font.pixelSize: Theme.axisLabelSize
@@ -83,12 +84,12 @@ Rectangle {
 
     Repeater {
         model: frame.xLabels && frame.frequencyAxis
-               ? frame.frequencyAxis.labels(frame.frequencyAxis.min, frame.frequencyAxis.max, plotArea.width, frame.frequencySpacing)
+               ? frame.frequencyAxis.labels(frame.frequencyAxis.min, frame.frequencyAxis.max, plotAreaItem.width, frame.frequencySpacing)
                : []
         Text {
             required property real modelData
-            x: plotArea.x + frame.frequencyPosition(modelData) - width / 2
-            y: plotArea.y + plotArea.height + 4
+            x: plotAreaItem.x + frame.frequencyPosition(modelData) - width / 2
+            y: plotAreaItem.y + plotAreaItem.height + 4
             text: frame.frequencyAxis.label(modelData)
             color: Theme.textSecondary
             font.pixelSize: Theme.axisLabelSize
@@ -98,12 +99,12 @@ Rectangle {
 
     Repeater {
         model: frame.xLabels && frame.xAxis
-               ? frame.xAxis.labels(frame.xAxis.min, frame.xAxis.max, plotArea.width, frame.xSpacing)
+               ? frame.xAxis.labels(frame.xAxis.min, frame.xAxis.max, plotAreaItem.width, frame.xSpacing)
                : []
         Text {
             required property real modelData
-            x: plotArea.x + frame.xPosition(modelData) - width / 2
-            y: plotArea.y + plotArea.height + 4
+            x: plotAreaItem.x + frame.xPosition(modelData) - width / 2
+            y: plotAreaItem.y + plotAreaItem.height + 4
             text: frame.xAxis.label(modelData)
             color: Theme.textSecondary
             font.pixelSize: Theme.axisLabelSize
@@ -115,7 +116,7 @@ Rectangle {
     Text {
         visible: frame.xLabels && frame.xUnit.length > 0
         x: 6
-        y: plotArea.y + plotArea.height + 4
+        y: plotAreaItem.y + plotAreaItem.height + 4
         text: frame.xUnit
         color: Theme.textSecondary
         font.pixelSize: Theme.axisLabelSize

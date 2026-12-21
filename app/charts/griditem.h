@@ -20,7 +20,7 @@ namespace Charts {
 class GridItem : public QQuickItem
 {
     Q_OBJECT
-    QML_NAMED_ELEMENT(Grid)
+    QML_NAMED_ELEMENT(PlotGrid)
     Q_PROPERTY(Charts::FrequencyAxis *frequencyAxis READ frequencyAxis WRITE setFrequencyAxis NOTIFY changed)
     Q_PROPERTY(Charts::ValueAxis *xAxis READ xAxis WRITE setXAxis NOTIFY changed)
     Q_PROPERTY(Charts::ValueAxis *yAxis READ yAxis WRITE setYAxis NOTIFY changed)

@@ -13,14 +13,14 @@ PlotFrame {
     property int type: FrequencyPlot.Magnitude
     property alias traces: plot.traces
     property alias plot: plot
-    property alias valueAxis: valueAxis
+    property alias valueAxis: valueAxisItem
     property FrequencyAxis axis
     property int pointsPerOctave: 12
     property int coherenceMode: FrequencyPlot.CoherenceNormal
     property bool rtaSpl: false
 
     frequencyAxis: axis
-    yAxis: valueAxis
+    yAxis: valueAxisItem
 
     title: {
         switch (type) {
@@ -32,7 +32,7 @@ PlotFrame {
         }
         return ""
     }
-    unit: valueAxis.unit
+    unit: valueAxisItem.unit
 
     // [default min, default max, lower limit, upper limit, unit, steps]
     readonly property var range: {
@@ -48,10 +48,10 @@ PlotFrame {
         }
         return [0, 1, 0, 1, "", []]
     }
-    onRangeChanged: valueAxis.reset()
+    onRangeChanged: valueAxisItem.reset()
 
     ValueAxis {
-        id: valueAxis
+        id: valueAxisItem
         defaultMin: view.range[0]
         defaultMax: view.range[1]
         lowerLimit: view.range[2]
@@ -61,10 +61,10 @@ PlotFrame {
         Component.onCompleted: reset()
     }
 
-    Grid {
+    PlotGrid {
         anchors.fill: parent
         frequencyAxis: view.axis
-        yAxis: valueAxis
+        yAxis: valueAxisItem
         ySpacing: view.ySpacing
         color: Theme.grid
         // the coherence threshold (§5.2): 70 %, OSM's
@@ -77,7 +77,7 @@ PlotFrame {
         anchors.fill: parent
         type: view.type
         axis: view.axis
-        valueAxis: valueAxis
+        valueAxis: valueAxisItem
         pointsPerOctave: view.pointsPerOctave
         coherenceMode: view.coherenceMode
         rtaSpl: view.rtaSpl
@@ -90,6 +90,6 @@ PlotFrame {
     PlotPointer {
         anchors.fill: parent
         frequencyAxis: view.axis
-        yAxis: valueAxis
+        yAxis: valueAxisItem
     }
 }

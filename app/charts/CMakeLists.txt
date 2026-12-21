@@ -12,6 +12,7 @@ qt_add_qml_module(app_charts
     SOURCES
         chartgeometry.cpp chartgeometry.h
         chartstats.cpp chartstats.h
+        crosshairreadout.cpp crosshairreadout.h
         charttrace.cpp charttrace.h
         frequencyaxis.cpp frequencyaxis.h
         frequencyplotitem.cpp frequencyplotitem.h

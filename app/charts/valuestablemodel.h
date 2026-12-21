@@ -53,6 +53,15 @@ public:
     // NaN without data
     float value(int row, int column) const;
 
+    // A trace's value at `frequency` from its bands: linear in log
+    // frequency between the two bands around it, phase as a complex value
+    // (D39), dB SPL with settings.rtaSpl. NaN outside the bands. Shared
+    // with CrosshairReadout.
+    static float valueAt(const std::vector<Analysis::Band> &bands, double frequency,
+                         const FrequencyPlotItem::Settings &settings);
+    // "−3.2 dB", "−34°", "97 %", "1.25 ms"; "–" for NaN
+    static QString formatValue(FrequencyPlotItem::Type type, float value);
+
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
@@ -64,8 +73,6 @@ signals:
     void settingsChanged();
 
 private:
-    QString format(float value) const;
-
     QList<QPointer<ChartTrace>> m_traces;
     FrequencyPlotItem::Settings m_settings;
     QTimer m_timer;

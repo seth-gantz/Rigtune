@@ -11,13 +11,16 @@ PlotFrame {
     property int type: TimePlot.Impulse
     property alias traces: plot.traces
     property alias plot: plot
-    property alias timeAxis: timeAxis
-    property alias valueAxis: valueAxis
+    property alias timeAxis: timeAxisItem
+    property alias valueAxis: valueAxisItem
     property bool impulseLog: false
+    // [min, max] in place of the type's default time range; Reset view
+    // returns to it (Setup step ④)
+    property var timeRange: []
 
-    xAxis: timeAxis
-    yAxis: valueAxis
-    xUnit: timeAxis.unit
+    xAxis: timeAxisItem
+    yAxis: valueAxisItem
+    xUnit: timeAxisItem.unit
 
     title: {
         switch (type) {
@@ -27,7 +30,7 @@ PlotFrame {
         }
         return ""
     }
-    unit: valueAxis.unit
+    unit: valueAxisItem.unit
 
     // [time default min, max, lower, upper, unit; value default min, max, lower, upper, unit]
     readonly property var range: {
@@ -41,22 +44,22 @@ PlotFrame {
         return [0, 1, 0, 1, "", 0, 1, 0, 1, ""]
     }
     onRangeChanged: {
-        timeAxis.reset()
-        valueAxis.reset()
+        timeAxisItem.reset()
+        valueAxisItem.reset()
     }
 
     ValueAxis {
-        id: timeAxis
+        id: timeAxisItem
         vertical: false
-        defaultMin: view.range[0]
-        defaultMax: view.range[1]
+        defaultMin: view.timeRange.length === 2 ? view.timeRange[0] : view.range[0]
+        defaultMax: view.timeRange.length === 2 ? view.timeRange[1] : view.range[1]
         lowerLimit: view.range[2]
         upperLimit: view.range[3]
         unit: view.range[4]
         Component.onCompleted: reset()
     }
     ValueAxis {
-        id: valueAxis
+        id: valueAxisItem
         defaultMin: view.range[5]
         defaultMax: view.range[6]
         lowerLimit: view.range[7]
@@ -65,10 +68,10 @@ PlotFrame {
         Component.onCompleted: reset()
     }
 
-    Grid {
+    PlotGrid {
         anchors.fill: parent
-        xAxis: timeAxis
-        yAxis: valueAxis
+        xAxis: timeAxisItem
+        yAxis: valueAxisItem
         xSpacing: view.xSpacing
         ySpacing: view.ySpacing
         color: Theme.grid
@@ -78,14 +81,14 @@ PlotFrame {
         id: plot
         anchors.fill: parent
         type: view.type
-        timeAxis: timeAxis
-        valueAxis: valueAxis
+        timeAxis: timeAxisItem
+        valueAxis: valueAxisItem
         impulseLog: view.impulseLog
     }
 
     PlotPointer {
         anchors.fill: parent
-        xAxis: timeAxis
-        yAxis: valueAxis
+        xAxis: timeAxisItem
+        yAxis: valueAxisItem
     }
 }

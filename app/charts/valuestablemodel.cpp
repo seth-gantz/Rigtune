@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "valuestablemodel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
 #include "abstract/source.h"
+#include "analysis/levels.h"
 
 namespace Charts {
 
@@ -90,7 +92,6 @@ void ValuesTableModel::refresh()
     m_values.assign(static_cast<size_t>(m_traces.size()),
                     std::vector<float>(static_cast<size_t>(fs.size()), std::numeric_limits<float>::quiet_NaN()));
     const auto quantity = FrequencyPlotItem::quantity(m_settings);
-    const float scale = FrequencyPlotItem::displayScale(m_settings);
     for (qsizetype t = 0; t < m_traces.size(); ++t) {
         const auto &trace = m_traces[t];
         if (!trace || !trace->source()) {
@@ -101,28 +102,31 @@ void ValuesTableModel::refresh()
         Analysis::bandLevels(source, static_cast<unsigned int>(m_settings.pointsPerOctave), quantity, m_bands);
         source->unlock();
 
-        size_t k = 0;
         for (qsizetype r = 0; r < fs.size(); ++r) {
-            const double f = fs[r];
-            while (k < m_bands.size() && m_bands[k].centre < f) {
-                ++k;
-            }
-            if (k == 0 || k == m_bands.size()) {
-                continue;
-            }
-            const auto &a = m_bands[k - 1], &b = m_bands[k];
-            const auto u = static_cast<float>((std::log(f) - std::log(a.centre)) / (std::log(b.centre) - std::log(a.centre)));
-            float v = 0;
-            if (m_settings.type == FrequencyPlotItem::Phase) {
-                const Complex z = a.phase + (b.phase - a.phase) * u;
-                v = std::atan2(z.imag, z.real) * static_cast<float>(180 / M_PI);
-            } else {
-                v = (a.value + (b.value - a.value) * u) * scale;
-            }
-            m_values[static_cast<size_t>(t)][static_cast<size_t>(r)] = v;
+            m_values[static_cast<size_t>(t)][static_cast<size_t>(r)] = valueAt(m_bands, fs[r], m_settings);
         }
     }
     endResetModel();
+}
+
+float ValuesTableModel::valueAt(const std::vector<Analysis::Band> &bands, double frequency,
+                                const FrequencyPlotItem::Settings &settings)
+{
+    const auto it = std::find_if(bands.cbegin(), bands.cend(), [frequency](const Analysis::Band &band) {
+        return !(band.centre < frequency);
+    });
+    if (it == bands.cbegin() || it == bands.cend()) {
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+    const auto &a = *(it - 1), &b = *it;
+    const auto u = static_cast<float>((std::log(frequency) - std::log(a.centre))
+                                      / (std::log(b.centre) - std::log(a.centre)));
+    if (settings.type == FrequencyPlotItem::Phase) {
+        const Complex z = a.phase + (b.phase - a.phase) * u;
+        return std::atan2(z.imag, z.real) * static_cast<float>(180 / M_PI);
+    }
+    const float offset = settings.type == FrequencyPlotItem::Rta && settings.rtaSpl ? Analysis::SPL_OFFSET : 0.f;
+    return (a.value + (b.value - a.value) * u) * FrequencyPlotItem::displayScale(settings) + offset;
 }
 
 float ValuesTableModel::value(int row, int column) const
@@ -144,12 +148,12 @@ int ValuesTableModel::columnCount(const QModelIndex &parent) const
     return parent.isValid() ? 0 : 1 + static_cast<int>(m_traces.size());
 }
 
-QString ValuesTableModel::format(float value) const
+QString ValuesTableModel::formatValue(FrequencyPlotItem::Type type, float value)
 {
     if (std::isnan(value)) {
         return QStringLiteral("–");
     }
-    switch (m_settings.type) {
+    switch (type) {
     case FrequencyPlotItem::Magnitude:
     case FrequencyPlotItem::Rta:
         return formatNumber(static_cast<double>(value), 1) + QStringLiteral(" dB");
@@ -172,7 +176,7 @@ QVariant ValuesTableModel::data(const QModelIndex &index, int role) const
         const double f = frequencies().value(index.row());
         return f >= 1000 ? QStringLiteral("%1 kHz").arg(f / 1000) : QStringLiteral("%1 Hz").arg(f);
     }
-    return format(value(index.row(), index.column()));
+    return formatValue(m_settings.type, value(index.row(), index.column()));
 }
 
 QVariant ValuesTableModel::headerData(int section, Qt::Orientation orientation, int role) const

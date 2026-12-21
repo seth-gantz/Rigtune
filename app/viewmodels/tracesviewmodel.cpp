@@ -981,6 +981,48 @@ int TracesViewModel::averageSelected()
     return row;
 }
 
+int TracesViewModel::addDifference(const QUuid &a, const QUuid &b)
+{
+    const auto first = source(rowOf(a)), second = source(rowOf(b));
+    if (!first || !second || a == b) {
+        return -1;
+    }
+    // The operation Compare's plot uses (D66): Subtract in the dB type.
+    auto difference = std::make_shared<Union>();
+    difference->setAutoName(false);
+    difference->setName(uniqueName(tr("Difference 1")));
+    difference->setOperation(Union::Subtract);
+    difference->setType(Union::dB);
+    difference->setCount(2);
+    difference->setSource(0, first);
+    difference->setSource(1, second);
+    difference->setActive(true);
+
+    m_assignSlot = true;
+    m_sources->appendItem(Shared::Source{difference}, false);
+    m_assignSlot = false;
+    const int row = rowOf(difference->uuid());
+    select(row);
+    recordAdded(tr("Add %1").arg(quotedName(difference->uuid())), {difference->uuid()});
+    return row;
+}
+
+void TracesViewModel::setCompare(const QUuid &a, const QUuid &b, const QUuid &hidden)
+{
+    if (a == m_compareA && b == m_compareB && hidden == m_compareHidden) {
+        return;
+    }
+    m_compareA = a;
+    m_compareB = b;
+    m_compareHidden = hidden;
+    syncCharts();
+}
+
+int TracesViewModel::creationOrder(int row) const
+{
+    return valid(row) ? m_sources->indexOf(m_traces.at(row).source) : -1;
+}
+
 QString TracesViewModel::findDelay(int row)
 {
     const QString noPeak =
@@ -2026,12 +2068,14 @@ void TracesViewModel::syncChart(int row)
     const auto &trace = m_traces.at(row);
     auto *chart = trace.chart.data();
     QColor color = trace.source->color();
-    if (m_hovered >= 0 && m_hovered != row) {
+    const QUuid uuid = trace.source->uuid();
+    const bool comparing = !m_compareA.isNull() || !m_compareB.isNull();
+    if ((m_hovered >= 0 && m_hovered != row) || (comparing && uuid != m_compareA && uuid != m_compareB)) {
         color.setAlphaF(static_cast<float>(DIMMED));
     }
     chart->setName(trace.source->name());
     chart->setColor(color);
-    chart->setVisible(trace.visible);
+    chart->setVisible(trace.visible && (m_compareHidden.isNull() || uuid != m_compareHidden));
     chart->setWidth(trace.selected ? SELECTED_WIDTH : WIDTH);
     chart->setHighlighted(trace.selected);
 }

@@ -34,7 +34,8 @@ Item {
 
     readonly property int frequencyType: {
         switch (plotType) {
-        case LayoutViewModel.Magnitude: return FrequencyPlot.Magnitude
+        case LayoutViewModel.Magnitude:
+        case LayoutViewModel.CompareDifference: return FrequencyPlot.Magnitude
         case LayoutViewModel.Phase: return FrequencyPlot.Phase
         case LayoutViewModel.Coherence: return FrequencyPlot.Coherence
         case LayoutViewModel.GroupDelay: return FrequencyPlot.GroupDelay
@@ -52,7 +53,9 @@ Item {
     }
     readonly property bool needsReference: frequencyType >= 0 ? frequencyType !== FrequencyPlot.Rta
                                                               : timeType === TimePlot.Impulse || timeType === TimePlot.Step
-    readonly property var plotTraces: needsReference ? traces.transferTraces : traces.chartTraces
+    readonly property bool difference: plotType === LayoutViewModel.CompareDifference
+    readonly property var plotTraces: difference ? app.compare.differenceTraces
+                                    : needsReference ? traces.transferTraces : traces.chartTraces
 
     function resetView() {
         if (loader.item && loader.item.valueAxis)
@@ -72,6 +75,8 @@ Item {
         id: frequencyComponent
         FrequencyPlotView {
             type: plotSlot.frequencyType
+            customTitle: plotSlot.difference ? plotSlot.app.compare.differenceTitle : ""
+            centredRange: plotSlot.difference
             traces: plotSlot.plotTraces
             axis: plotSlot.axis
             xLabels: plotSlot.xLabels
@@ -140,6 +145,8 @@ Item {
         text: {
             if (plotSlot.plotType === LayoutViewModel.SpectrogramPlot)
                 return plotSlot.traces.spectrogramTrace ? "" : qsTr("Select a live measurement in Traces to see its spectrogram.")
+            if (plotSlot.difference)
+                return ""
             if (plotSlot.needsReference && plotSlot.traces.transferTraces.length === 0 && plotSlot.traces.chartTraces.length > 0) {
                 const name = loader.item ? loader.item.title : ""
                 return qsTr("%1 needs a reference input. Set one in the Inspector.").arg(name)

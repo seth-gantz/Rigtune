@@ -60,12 +60,13 @@ Pane {
         }
         Button {
             text: qsTr("Compare")
-            enabled: inspector.app.commands.isEnabled("measure.compare")
             Layout.fillWidth: true
+            onClicked: inspector.app.commands.trigger("measure.compare")
         }
         Label {
-            text: qsTr("Comes in a later version.")
+            text: qsTr("Shows two traces before and after a change, and their difference.")
             color: Theme.textSecondary
+            wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
         Button {

@@ -515,7 +515,7 @@ The SPL panel appears in the RTA + SPL layout and can be added to Custom.
 Compare is a mode of the workspace, not a separate screen.
 
 * **Entering:** with exactly two traces selected, click Compare (action bar), press C, or choose Measure ▸ Compare selected traces. With fewer than two selected, Compare asks for them in its bar.
-* **Which trace is A.** A is the "after" trace and B the "before" trace. When one of the two is live, it becomes A. When both are snapshots, the newer one becomes A. [⇄ Swap] exchanges them.
+* **Which trace is A.** A is the "after" trace and B the "before" trace. When one of the two is live, it becomes A. When both are snapshots, or both live, the newer one becomes A, by the order they were made (D66). [⇄ Swap] exchanges them, and choosing B's trace as A swaps them too.
 * **The compare bar** sits above the plot stack:
 
 ```
@@ -527,12 +527,14 @@ Compare is a mode of the workspace, not a separate screen.
 
 * **Overlay.** Both traces are drawn as usual. Every other trace is dimmed to 35% (not hidden), so context remains.
 * **Before/after toggle.** "Both | Before | After" is a segmented control; B cycles through it. "Before" shows only B and "After" only A, at full strength, for flicking between the two while listening or adjusting.
-* **Difference trace.** When on, a "Difference A − B" plot is inserted directly below Magnitude. It shows A − B in dB, centred on 0 dB, so a positive value means "A is louder here". If Phase is visible, the phase difference is drawn in a second panel of the same plot. A separate plot keeps one Y axis per plot.
+* **Difference trace.** When on, a "Difference A − B" plot is inserted directly below Magnitude. It shows A − B in dB, centred on 0 dB, so a positive value means "A is louder here". If Phase is visible, the phase difference is drawn in a second panel of the same plot, once open question 20 is answered; until then the plot shows magnitude only (D66). A separate plot keeps one Y axis per plot.
+  * It takes a quarter of the plot stack's height, and the other plots share the rest in their usual proportions. Its range is ±12 dB until zoomed. No layout offers it: it comes and goes with Compare.
+  * The crosshair readout (§5.5) adds a last row for it, magnitude only.
   * The difference trace is drawn in the `textPrimary` colour, so it cannot be mistaken for a measurement.
   * It updates live when A or B is live.
-  * It is the engine's Union trace (Subtract or Diff, in dB mode). Phase 4 picks which operation by test: the difference must equal magnitude A (dB) − magnitude B (dB) at every bin.
+  * It is the engine's Union trace, Subtract in the dB type: `tst_union` shows it equals magnitude A (dB) − magnitude B (dB) at every bin, within 10⁻⁵ dB (Diff gives the absolute value, so it loses which trace is louder).
 * **More than two snapshots** can be overlaid by simply showing them. Compare's difference is always between exactly two.
-* **Leaving:** Done or Esc restores the dimmed traces. "Keep difference as a trace" in the bar's `⋯` keeps it in the Traces panel.
+* **Leaving:** Done or Esc restores the dimmed traces. Esc first closes anything nearer, as §17.1 says: a rename, a pinned crosshair, a popover (D66). "Keep difference as a trace" in the bar's `⋯` keeps it in the Traces panel as "Difference N", an undoable step (§14).
 
 ---
 
@@ -941,7 +943,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D47 | The status bar's meters read the input monitor on the first live measurement's device. Where a backend will not open that device twice, the measurements' own Z Slow peaks stand in, and the app latches CLIP itself | One input monitor per device |
 | D48 | Setup's mic row has one line the §6.3 table leaves out: loud enough (20 dB or more above the room) with the peak at −3 dBFS or above reads ! "The mic is very hot. Turn down its input gain a little." | Falling through to "Good" with the peak near clipping |
 | D49 | Step ⑤ is outside steps ③–④, so the test signal stops there (§6); Finish starts it again, with the usual fade-in, if it was playing as step ④ was left (§6.5's "keeps playing") | An exception to the signal rule for step ⑤ |
-| D50 | Until Phase 4, the commands it brings (Import, the Export items, Undo, Redo, Compare, Calibrate SPL, Save layout as preset, Wavelength calculator) are in the menus and the palette, disabled, with the reason "Comes in a later version." All of them work in v1; §20's no-placeholder rule is about v1.1 features | Menus that change shape between phases |
+| D50 | Until Phase 4, the commands it brings (Import, the Export items, Undo, Redo, Compare, Calibrate SPL, Save layout as preset, Wavelength calculator) are in the menus and the palette, disabled, with the reason "Comes in a later version." All of them work in v1; §20's no-placeholder rule is about v1.1 features. Phase 4 turns each on as it lands: Undo, Redo and Compare so far | Menus that change shape between phases |
 | D51 | The status bar's CPU figure is the process's share of the whole machine (100 % = every core busy) | Per-core percent, which passes 100 % on a multi-core machine |
 | D52 | The Traces panel's order lives in the view model and the session's `app` part; the engine's source list keeps the order items were added in. Phase 4's `.osm` export writes the panel's order | Reordering the engine's list on every move |
 | D53 | §16.4's question comes before New, Open and Open recent whenever the session has unsaved changes. Quit asks for a session with a file, and for an untitled one only when "Restore last session at start" is off: otherwise the untitled session reopens at the next start | Asking at every Quit of an untitled session that would come back anyway |
@@ -957,6 +959,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D63 | When Play's fade-in ends, or a lower level set during the fade cuts it short, the app resets the averages of the measuring transfer functions: live measurements with a reference input or the internal reference, not RTA only, not paused. The app cannot tell which input carries the test signal (D19), so every measurement with a reference counts. A level change while playing takes effect at once and resets nothing, and neither does Stop. Without the reset, the frames from before the signal and from early in the fade stay in the low-pass averages: in `tst_viewmodels`, 4 s after the fade two bins' averages were still below zero, so two bands had no dB value. The averaging itself is unchanged (CLAUDE.md rule 1). PLAN.md open question 19 | Keeping the averages, as OSM does, and pressing R by hand |
 | D64 | The Setup assistant's changes (§3) are not an undo step: it is a guided flow with its own Back and Cancel, and it changes one measurement and the signal over several pages. New measurements, from any command, follow Start and Stop rather than starting at once (a Phase 3 gap) | One step for the whole assistant at Done; recording each page |
 | D65 | An undo step keeps only the values it changed (a trace's settings, colour slot, visibility, RTA only) and puts back only those; a deleted trace stays in its step as the same object, measuring stopped, until history drops the step, then it is destroyed. Merging runs from the last change | Restoring a trace's whole state (it would undo the Setup assistant's later changes too); deleting at once and recreating from JSON |
+| D66 | Compare (§8). Its difference plot shows magnitude only until open question 20 is answered: the engine's phase for Subtract is mirrored in about half the bins (U19), and fixing that changes the measurement math (CLAUDE.md rule 1). A kept "Difference N" trace, and Subtract or Diff traces from files, show the engine's phase as OSM does, U19 included. Of two live traces or two snapshots, the one made later is A. The difference plot takes a quarter of the stack, ±12 dB, and the readout gives it a magnitude-only row. While comparing, Esc first cancels a rename, unpins a pinned crosshair or closes a popover, then leaves Compare; it narrows a multiple selection only once Compare is over, since that selection is what Compare was made from | Showing the engine's phase difference now; hiding the phase of kept Difference traces too (OSM shows it); a window-wide Esc that took Esc from the rename field and the crosshair |
 
 ---
 

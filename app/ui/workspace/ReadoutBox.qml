@@ -9,6 +9,7 @@ import App.Ui
 // The crosshair readout box (DESIGN.md §5.5): the frequency with its period
 // and wavelength, then one row per visible trace with its value in every
 // frequency plot of the stack, in tabular figures so they do not jitter.
+// While Compare shows its difference, a last row gives A − B in dB (D66).
 Rectangle {
     id: box
 
@@ -16,8 +17,10 @@ Rectangle {
     property alias types: readout.types
     property alias pointsPerOctave: readout.pointsPerOctave
     property alias feet: readout.feet
+    property alias differenceTraces: differenceReadout.traces
     property real frequency: NaN
-    readonly property int rowCount: readout.rows.length
+    readonly property var rows: readout.rows.concat(differenceReadout.rows)
+    readonly property int rowCount: rows.length
 
     implicitWidth: column.implicitWidth + 20
     implicitHeight: column.implicitHeight + 14
@@ -28,12 +31,21 @@ Rectangle {
     border.color: Theme.grid
 
     Accessible.role: Accessible.StaticText
-    Accessible.name: readout.frequencyText + ", " + readout.rows.map(r => r.name + " " + r.values.join(" ")).join(", ")
+    Accessible.name: readout.frequencyText + ", " + box.rows.map(r => r.name + " " + r.values.join(" ")).join(", ")
 
     CrosshairReadout {
         id: readout
         frequency: isNaN(box.frequency) ? 1000 : box.frequency
         active: box.visible
+    }
+    // magnitude only: the difference's phase waits for open question 20
+    CrosshairReadout {
+        id: differenceReadout
+        types: [FrequencyPlot.Magnitude]
+        frequency: readout.frequency
+        pointsPerOctave: readout.pointsPerOctave
+        feet: readout.feet
+        active: box.visible && traces.length > 0
     }
 
     ColumnLayout {
@@ -55,7 +67,7 @@ Rectangle {
             font.features: { "tnum": 1 }
         }
         Repeater {
-            model: readout.rows
+            model: box.rows
             RowLayout {
                 id: readoutRow
                 required property var modelData

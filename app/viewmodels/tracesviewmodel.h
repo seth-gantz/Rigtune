@@ -162,6 +162,14 @@ public:
     Q_INVOKABLE int storeSelectedOrAll();   // §5.1: the selected live measurements, or every one
     Q_INVOKABLE int storeAllLive();
     Q_INVOKABLE int averageSelected();
+    // Compare's "Keep difference as a trace" (§8): A − B in dB, an undo step.
+    int addDifference(const QUuid &a, const QUuid &b);
+    // Compare (§8): A and B at full strength and every other trace dimmed
+    // to DIMMED; `hidden` (A or B, for Before or After) is not drawn. Null
+    // uuids end it.
+    void setCompare(const QUuid &a, const QUuid &b, const QUuid &hidden);
+    // The order traces were made in (the source list's): larger is newer.
+    int creationOrder(int row) const;
     // Applies the measurement's estimated delay, then checks the quality
     // badge FIND_DELAY_CHECK ms later; below Fair it puts the old delay
     // back and emits delayNotFound (DESIGN.md §5.7, D45). Returns the
@@ -331,6 +339,9 @@ private:
     int m_recordDepth = 0;     // inside recordEdit()
     bool m_assignSlot = false; // the next appended source takes a free slot
     QUuid m_slotFrom;          // ... or this source's slot (snapshots)
+    QUuid m_compareA;          // Compare's traces (§8)
+    QUuid m_compareB;
+    QUuid m_compareHidden;
 };
 
 #endif // APP_TRACESVIEWMODEL_H

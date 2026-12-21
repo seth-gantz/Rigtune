@@ -123,6 +123,7 @@ ApplicationWindow {
             id: plotStack
             objectName: "plotStack"
             app: window.app
+            modalOpen: window.modalOpen
             SplitView.fillWidth: true
             SplitView.minimumWidth: 320
         }

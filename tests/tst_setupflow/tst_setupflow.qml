@@ -391,6 +391,20 @@ TestCase {
         app.traces.select(2, TracesViewModel.Toggle)
         wait(300)
         snap("workspace-multiselect")
+
+        // Compare (§8): the live trace (A) against the first snapshot (B)
+        app.traces.select(0)
+        app.traces.select(1, TracesViewModel.Toggle)
+        keyClick(Qt.Key_C)
+        verify(app.compare.active && app.compare.ready)
+        wait(1500)
+        snap("compare")
+        keyClick(Qt.Key_B)
+        compare(app.compare.show, CompareViewModel.Before)
+        wait(500)
+        snap("compare-before")
+        keyClick(Qt.Key_Escape)
+        verify(!app.compare.active)
         app.traces.select(0)
 
         app.commands.trigger("app.palette")
@@ -548,5 +562,35 @@ TestCase {
         tryVerify(() => sheet.opened, 2000, "F1 opens the shortcut sheet")
         keyClick(Qt.Key_Escape)
         tryVerify(() => !sheet.opened, 2000, "Esc closes it")
+
+        // Compare (§8, D66): C with two traces selected. While comparing,
+        // Esc first cancels a rename or unpins a pinned crosshair, then
+        // leaves Compare, before it would narrow the selection.
+        app.traces.select(0)
+        app.traces.select(1, TracesViewModel.Toggle)
+        find("tracesPanel").focusFirst()
+        keyClick(Qt.Key_C)
+        verify(app.compare.active && app.compare.ready, "C starts Compare")
+        keyClick(Qt.Key_F2)
+        const editor = window.activeFocusItem
+        verify(app.commands.isTextInput(editor), "F2 renames")
+        keyClick(Qt.Key_Escape)
+        verify(!app.commands.isTextInput(window.activeFocusItem), "Esc cancels the rename")
+        verify(app.compare.active, "and Compare stays")
+        find("plotStack").focusFirst()
+        keyClick(Qt.Key_Right)
+        // the readout's last row is the difference, magnitude only
+        const readout = find("readout")
+        tryVerify(() => readout.visible && readout.rowCount === app.traces.count + 1, 2000,
+                  "a row for each trace, dimmed or not, and the difference")
+        const last = readout.rows[readout.rowCount - 1]
+        compare(last.name, app.compare.differenceTitle)
+        compare(last.values.length, 1)
+        keyClick(Qt.Key_Return)
+        keyClick(Qt.Key_Escape)
+        verify(app.compare.active, "Esc unpins the crosshair, and Compare stays")
+        keyClick(Qt.Key_Escape)
+        verify(!app.compare.active, "the next Esc leaves Compare")
+        compare(app.traces.selectionCount, 2, "the selection is kept")
     }
 }

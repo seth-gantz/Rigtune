@@ -14,8 +14,20 @@ Pane {
     id: stack
 
     required property AppViewModel app
+    property bool modalOpen: false
     readonly property TracesViewModel traces: app.traces
-    readonly property var plots: app.layout.plots
+    // the layout's plots, and while Compare shows the difference, its plot
+    // directly below Magnitude (first without one), taking a quarter (§8)
+    readonly property bool differenceShown: app.compare.differenceTraces.length > 0
+    readonly property var plots: {
+        const list = app.layout.plots
+        if (!differenceShown)
+            return list
+        const scaled = list.map(p => ({type: p.type, share: p.share * 0.75}))
+        const magnitude = scaled.findIndex(p => p.type === LayoutViewModel.Magnitude)
+        scaled.splice(magnitude + 1, 0, {type: LayoutViewModel.CompareDifference, share: 0.25})
+        return scaled
+    }
     // the plots' heights, from the layout until a divider is dragged
     property var shares: []
     readonly property int dividerSize: 6
@@ -120,6 +132,15 @@ Pane {
             }
         }
 
+        CompareBar {
+            app: stack.app
+            modalOpen: stack.modalOpen
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.bottomMargin: visible ? 6 : 0
+        }
+
         BannerBar {
             banners: stack.app.banners
             Layout.fillWidth: true
@@ -144,6 +165,8 @@ Pane {
 
                 // keyboard (§5.5): ←/→ 1/48 octave (Shift: 1/6), Enter pins,
                 // Esc unpins, + and − zoom around the crosshair
+                // A pinned crosshair takes Esc before the compare bar (D66).
+                Keys.onShortcutOverride: (event) => event.accepted = event.key === Qt.Key_Escape && sharedAxis.crosshairPinned
                 Keys.onPressed: (event) => {
                     const big = event.modifiers & Qt.ShiftModifier
                     if (isNaN(sharedAxis.crosshair) && (event.key === Qt.Key_Left || event.key === Qt.Key_Right))
@@ -253,8 +276,10 @@ Pane {
             // pointer is in the right third
             ReadoutBox {
                 id: readoutBox
+                objectName: "readout"
                 traces: stack.traces.chartTraces
                 types: stack.readoutTypes
+                differenceTraces: stack.app.compare.differenceTraces
                 frequency: sharedAxis.crosshair
                 pointsPerOctave: stack.app.layout.pointsPerOctave
                 feet: !stack.app.appearance.metricUnits

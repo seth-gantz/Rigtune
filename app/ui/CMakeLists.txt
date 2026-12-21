@@ -42,6 +42,7 @@ qt_add_qml_module(app_ui
         workspace/AppMenuBar.qml
         workspace/BannerBar.qml
         workspace/ColourPopover.qml
+        workspace/CompareBar.qml
         workspace/DecibelBox.qml
         workspace/EmptyState.qml
         workspace/FormLabel.qml

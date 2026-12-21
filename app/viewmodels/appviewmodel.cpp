@@ -45,6 +45,7 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     m_traces = new TracesViewModel(m_context->sources(), *m_appearance, *m_inputs, this);
     m_undo = new UndoViewModel(this);
     m_traces->setUndo(m_undo);
+    m_compare = new CompareViewModel(*m_traces, this);
     m_status = new StatusViewModel(m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs, this);
     m_setup = new SetupViewModel(m_context->audio(), m_context->inputMonitor(), *m_traces, *m_generator, *m_inputs,
                                  *m_outputs, *m_layout, *m_appearance, *m_settings, *m_presets, this);
@@ -75,8 +76,9 @@ AppViewModel::~AppViewModel()
     // which, as members, would go before ~QObject deletes its children:
     // delete them first, newest first.
     // The history first: its steps may hold deleted traces.
-    const QList<QObject *> owned{m_undo,   m_session, m_setup,    m_status,  m_traces,    m_layout,
-                                 m_generator, m_outputs, m_inputs, m_commands, m_banners, m_appearance};
+    const QList<QObject *> owned{m_undo,      m_compare, m_session, m_setup,    m_status,  m_traces,
+                                 m_layout,    m_generator, m_outputs, m_inputs, m_commands, m_banners,
+                                 m_appearance};
     qDeleteAll(owned);
 }
 
@@ -153,6 +155,11 @@ TracesViewModel *AppViewModel::traces() const
 UndoViewModel *AppViewModel::undo() const
 {
     return m_undo;
+}
+
+CompareViewModel *AppViewModel::compare() const
+{
+    return m_compare;
 }
 
 QString AppViewModel::appName() const
@@ -521,10 +528,28 @@ void AppViewModel::registerCommands()
             return tr("Select two or more traces.");
         };
         m_commands->add(average);
-        Command compare{"measure.compare", tr("Compare selected traces"), measure, tracesGroup, {"C"},
-                        ui("measure.compare")};
+        // §8: with another number selected, the bar asks for the two.
+        Command compare{"measure.compare", tr("Compare selected traces"), measure, tracesGroup, {"C"}, [this]() {
+                            m_compare->start();
+                        }};
         compare.sheetText = tr("Compare the two selected traces");
-        m_commands->add(notYet(compare));
+        m_commands->add(compare);
+        Command cycle{"compare.show", tr("Compare: both, before, after"), {}, tracesGroup, {"B"}, [this]() {
+                          m_compare->cycleShow();
+                      }};
+        cycle.enabled = [this]() {
+            return m_compare->active() && m_compare->ready();
+        };
+        cycle.reason = []() {
+            return tr("Compare two traces first.");
+        };
+        cycle.sheetText = tr("Compare: show both, before, after");
+        m_commands->add(cycle);
+        // Esc is listed on the sheet only: the compare bar handles it, after
+        // a rename field, a pinned crosshair or a popover has had it (D66).
+        Command leave{"compare.done", tr("Leave Compare"), {}, tracesGroup, {}, {}};
+        leave.sheetKeys = {"Esc"};
+        m_commands->add(leave);
         m_commands->add(notYet({"measure.calibrate", tr("Calibrate SPL…"), measure, {}, {}, ui("measure.calibrate")}));
         m_commands->add({"measure.setup", tr("Setup assistant…"), measure, {}, {}, [this]() {
                              m_setup->start(false);
@@ -737,4 +762,5 @@ void AppViewModel::connectRefresh()
     connect(m_appearance, &AppearanceViewModel::themeChanged, this, refresh);
     connect(m_inputs, &DeviceListViewModel::countChanged, this, refresh);
     connect(m_undo, &UndoViewModel::changed, this, refresh);
+    connect(m_compare, &CompareViewModel::changed, this, refresh);
 }

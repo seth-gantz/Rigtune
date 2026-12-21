@@ -235,12 +235,10 @@ Pane {
                     }
                     Button {
                         text: qsTr("Compare")
-                        // Compare is Phase 4 (D50)
-                        enabled: panel.app.commands.isEnabled("measure.compare")
                         onClicked: panel.app.commands.trigger("measure.compare")
                         ToolTip.visible: hovered
                         ToolTip.delay: 700
-                        ToolTip.text: qsTr("Comes in a later version.")
+                        ToolTip.text: qsTr("Compare two traces: before and after, and their difference (C)")
                     }
                     Button {
                         text: qsTr("Hide")

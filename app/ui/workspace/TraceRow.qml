@@ -174,12 +174,21 @@ Rectangle {
                     forceActiveFocus()
                 }
             }
+            // A hidden item keeps the keyboard focus, and the list's focus
+            // scope would hand it back to the editor: it lets go first, or
+            // the single-key shortcuts stay off after a rename.
+            function finish() {
+                focus = false
+                row.renameFinished()
+            }
             onAccepted: {
                 if (text.trim() !== "")
                     row.traces.rename(row.index, text.trim())
-                row.renameFinished()
+                finish()
             }
-            Keys.onEscapePressed: row.renameFinished()
+            Keys.onEscapePressed: finish()
+            // Esc cancels the rename before the compare bar's Esc (D66)
+            Keys.onShortcutOverride: (event) => event.accepted = event.key === Qt.Key_Escape
             onActiveFocusChanged: {
                 if (!activeFocus && row.renaming)
                     row.renameFinished()

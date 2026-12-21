@@ -34,6 +34,7 @@
 #include "math/bessellpf.h"
 #include "source/measurement.h"
 #include "source/stored.h"
+#include "source/union.h"
 
 #include "persistence/presetstore.h"
 #include "persistence/settings.h"
@@ -41,6 +42,7 @@
 #include "viewmodels/appviewmodel.h"
 #include "viewmodels/bannerviewmodel.h"
 #include "viewmodels/commandregistry.h"
+#include "viewmodels/compareviewmodel.h"
 #include "viewmodels/generatorviewmodel.h"
 #include "viewmodels/layoutviewmodel.h"
 #include "viewmodels/sessionviewmodel.h"
@@ -150,6 +152,11 @@ private slots:
     void measurementSettings();
     void averagingSettleTimes();
     void playResetsWhichAverages();
+
+    // Compare
+    void compareChoosesAAndB();
+    void compareDimsAndHides();
+    void compareDifference();
 
     // sessions
     void sessionRoundTrip();
@@ -920,6 +927,175 @@ void TestViewModels::findDelayWithoutSignal()
     traces.stopAll();
     QCOMPARE(traces.findDelay(row),
              QString("Couldn't find a clear delay. Make sure the test signal is playing and the mic hears it."));
+}
+
+// §8: A is the live trace, or of two snapshots the newer; with another
+// number selected the bar asks for them; the pickers swap rather than
+// choose one trace twice.
+void TestViewModels::compareChoosesAAndB()
+{
+    auto &traces = *m_app->traces();
+    auto &compare = *m_app->compare();
+    auto &commands = *m_app->commands();
+    const int live = traces.addMeasurement(config(1, 0));
+    const QUuid m = traces.uuidAt(live);
+    const QUuid s1 = traces.uuidAt(traces.storeSnapshot(live));
+    const QUuid s2 = traces.uuidAt(traces.storeSnapshot(live));
+    const int rta = traces.addMeasurement(config(2, MeasurementConfig::NO_REFERENCE));
+    QCOMPARE(compare.candidates().size(), 3);   // not the RTA-only one
+    QVERIFY(compare.candidates().first().endsWith(QString::fromUtf8(" \u2014 live")));
+    QVERIFY(!compare.candidates().contains(name(traces, rta)));
+
+    // a live trace and a snapshot, selected snapshot first
+    traces.select(traces.rowOf(s1));
+    traces.select(traces.rowOf(m), TracesViewModel::Toggle);
+    QVERIFY(commands.isEnabled("measure.compare"));
+    QVERIFY(commands.trigger("measure.compare"));
+    QVERIFY(compare.active());
+    QVERIFY(compare.ready());
+    QCOMPARE(compare.aUuid(), m);
+    QCOMPARE(compare.bUuid(), s1);
+    QVERIFY(compare.prompt().isEmpty());
+
+    // two snapshots: the newer is A, whichever row is higher
+    QVERIFY(traces.move(traces.rowOf(s2), traces.rowOf(s1)));
+    traces.select(traces.rowOf(s1));
+    traces.select(traces.rowOf(s2), TracesViewModel::Toggle);
+    compare.start();
+    QCOMPARE(compare.aUuid(), s2);
+    QCOMPARE(compare.bUuid(), s1);
+    compare.swap();
+    QCOMPARE(compare.aUuid(), s1);
+    QCOMPARE(compare.bUuid(), s2);
+    // choosing B's trace for A swaps them
+    compare.setA(compare.b());
+    QCOMPARE(compare.aUuid(), s2);
+    QCOMPARE(compare.bUuid(), s1);
+
+    // one selected: Compare opens and asks
+    traces.select(traces.rowOf(s1));
+    compare.start();
+    QVERIFY(compare.active());
+    QVERIFY(!compare.ready());
+    QCOMPARE(compare.a(), -1);
+    QCOMPARE(compare.prompt(),
+             QString("Choose the two traces to compare: A, the one after a change, and B, the one before."));
+    compare.setA(0);
+    compare.setB(1);
+    QVERIFY(compare.ready());
+
+    // a trace that goes leaves its place empty
+    traces.remove({traces.rowOf(compare.bUuid())});
+    QVERIFY(!compare.ready());
+    QVERIFY(compare.bUuid().isNull());
+    compare.done();
+    QVERIFY(!compare.active());
+}
+
+// §8: every other trace dimmed to 35 %, not hidden; Before shows B only
+// and After A only, of the two; Done puts everything back.
+void TestViewModels::compareDimsAndHides()
+{
+    auto &traces = *m_app->traces();
+    auto &compare = *m_app->compare();
+    const int live = traces.addMeasurement(config(1, 0));
+    traces.addMeasurement(config(2, 0));
+    const int s1 = traces.storeSnapshot(live);
+    const QUuid a = traces.uuidAt(live), b = traces.uuidAt(s1), other = traces.uuidAt(1);
+    auto chart = [&traces](const QUuid &uuid) {
+        for (auto *chart : traces.chartTraces()) {
+            if (chart->source()->uuid() == uuid) {
+                return chart;
+            }
+        }
+        return static_cast<Charts::ChartTrace *>(nullptr);
+    };
+    traces.select(traces.rowOf(a));
+    traces.select(traces.rowOf(b), TracesViewModel::Toggle);
+    compare.start();
+    QCOMPARE(chart(a)->color().alphaF(), 1.f);
+    QCOMPARE(chart(b)->color().alphaF(), 1.f);
+    // Within one step of QColor's 16-bit alpha (1/65535): 0.35 is kept as
+    // 22937/65535, which reads 0.3499962.
+    QVERIFY(std::abs(chart(other)->color().alphaF() - TracesViewModel::DIMMED) <= 1.0 / 65535);
+    QVERIFY(chart(other)->visible());
+
+    QVERIFY(m_app->commands()->trigger("compare.show"));   // B: Before
+    QCOMPARE(compare.show(), static_cast<int>(CompareViewModel::Before));
+    QVERIFY(!chart(a)->visible());
+    QVERIFY(chart(b)->visible());
+    compare.cycleShow();                                   // After
+    QVERIFY(chart(a)->visible());
+    QVERIFY(!chart(b)->visible());
+    compare.cycleShow();                                   // Both
+    QVERIFY(chart(a)->visible() && chart(b)->visible());
+
+    compare.setShow(CompareViewModel::After);
+    compare.done();
+    for (const auto &uuid : {a, b, other}) {
+        QVERIFY(chart(uuid)->visible());
+        QCOMPARE(chart(uuid)->color().alphaF(), 1.f);
+    }
+    QVERIFY(!m_app->commands()->isEnabled("compare.show"));
+}
+
+// §8: the difference is the engine's Union, Subtract in the dB type (the
+// operation tst_union checks), A first; its plot has one trace while it is
+// shown. "Keep difference as a trace" adds it to the panel as an undo step.
+void TestViewModels::compareDifference()
+{
+    auto &traces = *m_app->traces();
+    auto &compare = *m_app->compare();
+    const int live = traces.addMeasurement(config(1, 0));
+    const int s1 = traces.storeSnapshot(live);
+    const QUuid a = traces.uuidAt(live), b = traces.uuidAt(s1);
+    QVERIFY(compare.differenceTraces().isEmpty());
+    traces.select(traces.rowOf(a));
+    traces.select(traces.rowOf(b), TracesViewModel::Toggle);
+    compare.start();
+
+    const Union *difference = compare.difference();
+    QCOMPARE(difference->operation(), Union::Subtract);
+    QCOMPARE(difference->type(), Union::dB);
+    QCOMPARE(difference->getSource(0)->uuid(), a);
+    QCOMPARE(difference->getSource(1)->uuid(), b);
+    QVERIFY(difference->active());
+    QCOMPARE(compare.differenceTraces().size(), 1);
+    QCOMPARE(compare.differenceTraces().first()->name(), QString("Difference A \u2212 B"));
+    compare.setDifferenceColor(QColor("#efefef"));
+    QCOMPARE(compare.differenceTraces().first()->color(), QColor("#efefef"));
+    QVERIFY(!traces.chartTraces().contains(compare.differenceTraces().first()));   // not a panel trace
+
+    compare.swap();
+    QCOMPARE(difference->getSource(0)->uuid(), b);
+    compare.swap();
+    compare.setShowDifference(false);
+    QVERIFY(compare.differenceTraces().isEmpty());
+    QVERIFY(!difference->active());
+    compare.setShowDifference(true);
+
+    m_app->undo()->clear();
+    const int kept = compare.keepDifference();
+    QVERIFY(kept >= 0);
+    QCOMPARE(traces.kind(kept), TracesViewModel::Difference);
+    QCOMPARE(name(traces, kept), QString("Difference 1"));
+    const auto *keptUnion = qobject_cast<Union *>(traces.source(kept).get());
+    QVERIFY(keptUnion);
+    QVERIFY(keptUnion != difference);
+    QCOMPARE(keptUnion->operation(), Union::Subtract);
+    QCOMPARE(keptUnion->type(), Union::dB);
+    QCOMPARE(keptUnion->getSource(0)->uuid(), a);
+    QCOMPARE(keptUnion->getSource(1)->uuid(), b);
+    QCOMPARE(m_app->undo()->undoText(), QString("Undo Add 'Difference 1'"));
+    // the kept trace is a candidate too, and Compare carries on
+    QVERIFY(compare.candidates().contains("Difference 1"));
+    QVERIFY(compare.active() && compare.ready());
+    m_app->undo()->undo();
+    QCOMPARE(traces.rowOf(keptUnion->uuid()), -1);
+
+    compare.done();
+    QVERIFY(compare.differenceTraces().isEmpty());
+    QVERIFY(!difference->active());
 }
 
 // D63, the effect, in real time on the plain mic: flat at 0 dB, its 48

@@ -14,6 +14,7 @@ qt_add_qml_module(app_viewmodels
         appviewmodel.cpp appviewmodel.h
         bannerviewmodel.cpp bannerviewmodel.h
         commandregistry.cpp commandregistry.h
+        compareviewmodel.cpp compareviewmodel.h
         devicelistviewmodel.cpp devicelistviewmodel.h
         format.cpp format.h
         generatorviewmodel.cpp generatorviewmodel.h

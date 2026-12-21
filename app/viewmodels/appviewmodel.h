@@ -11,6 +11,7 @@
 #include "appearanceviewmodel.h"
 #include "bannerviewmodel.h"
 #include "commandregistry.h"
+#include "compareviewmodel.h"
 #include "devicelistviewmodel.h"
 #include "generatorviewmodel.h"
 #include "layoutviewmodel.h"
@@ -39,6 +40,7 @@ class AppViewModel : public QObject
     Q_PROPERTY(AppearanceViewModel *appearance READ appearance CONSTANT)
     Q_PROPERTY(BannerViewModel *banners READ banners CONSTANT)
     Q_PROPERTY(CommandRegistry *commands READ commands CONSTANT)
+    Q_PROPERTY(CompareViewModel *compare READ compare CONSTANT)
     Q_PROPERTY(DeviceListViewModel *inputs READ inputs CONSTANT)
     Q_PROPERTY(DeviceListViewModel *outputs READ outputs CONSTANT)
     Q_PROPERTY(GeneratorViewModel *generator READ generator CONSTANT)
@@ -73,6 +75,7 @@ public:
     AppearanceViewModel *appearance() const;
     BannerViewModel *banners() const;
     CommandRegistry *commands() const;
+    CompareViewModel *compare() const;
     DeviceListViewModel *inputs() const;
     DeviceListViewModel *outputs() const;
     GeneratorViewModel *generator() const;
@@ -133,6 +136,7 @@ private:
     LayoutViewModel *m_layout;
     TracesViewModel *m_traces;
     UndoViewModel *m_undo;
+    CompareViewModel *m_compare;
     StatusViewModel *m_status;
     SetupViewModel *m_setup;
     SessionViewModel *m_session;

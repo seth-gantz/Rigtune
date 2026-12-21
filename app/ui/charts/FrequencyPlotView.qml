@@ -18,11 +18,17 @@ PlotFrame {
     property int pointsPerOctave: 12
     property int coherenceMode: FrequencyPlot.CoherenceNormal
     property bool rtaSpl: false
+    // Compare's difference plot (DESIGN.md §8): its own title, and a
+    // magnitude range centred on 0 dB, closer in
+    property string customTitle: ""
+    property bool centredRange: false
 
     frequencyAxis: axis
     yAxis: valueAxisItem
 
     title: {
+        if (customTitle !== "")
+            return customTitle
         switch (type) {
         case FrequencyPlot.Magnitude: return qsTr("Magnitude")
         case FrequencyPlot.Phase: return qsTr("Phase")
@@ -37,7 +43,7 @@ PlotFrame {
     // [default min, default max, lower limit, upper limit, unit, steps]
     readonly property var range: {
         switch (type) {
-        case FrequencyPlot.Magnitude: return [-18, 18, -36, 36, "dB", []]
+        case FrequencyPlot.Magnitude: return centredRange ? [-12, 12, -36, 36, "dB", []] : [-18, 18, -36, 36, "dB", []]
         case FrequencyPlot.Phase: return [-180, 180, -180, 180, "°", [15, 30, 45, 90, 180]]
         case FrequencyPlot.Coherence:
             return coherenceMode === FrequencyPlot.CoherenceSnr

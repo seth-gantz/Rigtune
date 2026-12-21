@@ -109,7 +109,7 @@ ApplicationWindow {
             objectName: "tracesPanel"
             app: window.app
             visible: window.tracesDocked && window.app.tracesPanelVisible
-            SplitView.preferredWidth: 300   // D59
+            SplitView.preferredWidth: 330   // D59
             SplitView.minimumWidth: 240
             SplitView.maximumWidth: 420
             onRequestDelete: (rows) => dialogs.confirmDelete(rows)
@@ -140,7 +140,7 @@ ApplicationWindow {
         parent: split
         x: 0
         y: 0
-        width: 300
+        width: 330   // D59
         height: split.height
         padding: 0
         visible: !window.tracesDocked && window.tracesOverlayOpen

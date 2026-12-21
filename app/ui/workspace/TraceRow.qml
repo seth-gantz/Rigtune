@@ -152,6 +152,7 @@ Rectangle {
 
         // name, or the in-place editor
         Label {
+            objectName: "traceName"
             visible: !row.renaming
             text: row.name + (row.shown ? "" : "  " + qsTr("(hidden)"))
             elide: Text.ElideRight

@@ -126,6 +126,14 @@ TestCase {
             root = root.parent
         return findChild(root, name) || findChild(window, name)
     }
+    // every item called `name` under `item`, such as the rows' labels
+    function findAll(item, name, found) {
+        if (item.objectName === name)
+            found.push(item)
+        for (const child of item.children)
+            findAll(child, name, found)
+        return found
+    }
     function shown(name) {
         const item = find(name)
         verify(item, name + " exists")
@@ -524,6 +532,14 @@ TestCase {
         keyClick(Qt.Key_Return)
         tryVerify(() => !palette.opened, 2000, "Return runs the command and closes")
         tryCompare(app.traces, "snapshotCount", 2, 2000, "\"store\" ran Store snapshot")
+
+        // D59: at the panel's default width the default names fit, also on
+        // the selected row, which shows the delete button too
+        app.traces.select(0)
+        const names = findAll(find("tracesPanel"), "traceName", [])
+        compare(names.length, 3, "a name for each row")
+        for (const label of names)
+            tryVerify(() => !label.truncated, 1000, "\"" + label.text + "\" is not cut short")
 
         // F1: the shortcut sheet; Esc closes it
         keyClick(Qt.Key_F1)

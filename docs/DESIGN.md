@@ -32,7 +32,7 @@ Where the brief leaves a choice open, this document takes the simpler option and
 │ Toolbar (48 px): measuring · test signal · layout · store snapshot · setup · search         │
 ├───────────────┬─────────────────────────────────────────────────────────────┬───────────────┤
 │ Traces panel  │ Plot stack                                                  │ Inspector     │
-│ (300 px, D59, │ (fills the rest; plots share one frequency axis)            │ (300 px,      │
+│ (330 px, D59, │ (fills the rest; plots share one frequency axis)            │ (300 px,      │
 │ collapsible)  │                                                             │ collapsible)  │
 │               │                                                             │               │
 ├───────────────┴─────────────────────────────────────────────────────────────┴───────────────┤
@@ -949,7 +949,7 @@ Each one is the simpler option, where the brief left the choice open.
 | D56 | Lucide icons are tinted with Qt's `IconImage`, in one component (`Icon`); a plain `Image` draws `currentColor` as black | A recoloured copy of each SVG per theme |
 | D57 | A plot's ⋯ settings (§5.2) last while the layout stays and are not saved in the session until layout presets arrive in Phase 4 | Saving them now in a format Phase 4 may change |
 | D58 | The engine's magnitude is a low-pass average of each frame's \|D\|/\|R\|, so step ③'s seconds of room noise and each fade-in stay in it for tens of seconds (+4.7 dB at 3.6 kHz in the Quick Test). Setup resets the measurement's averages once the signal is steady: as step ④ starts, and after Finish. The averaging itself is unchanged (CLAUDE.md rule 1) | Leaving a biased transfer function after Setup; changing the engine's averaging |
-| D59 | The Traces panel is 300 px wide by default (240–420 px), with 24 px row buttons, so a snapshot name such as "Measure @ 10:15" fits beside the badge, the eye and ⋯; at the layout's first 260 px it was cut to "Me…" | 260 px with names cut short |
+| D59 | The Traces panel is 330 px wide by default (240–420 px), with 24 px row buttons, so the default names fit beside the badge, the eye and ⋯: "Measurement 1" on the selected row, which also shows the delete button, and a snapshot's "Measure @ 20:08". Measured at 14 px, "Measurement 1" is 100 px in Inter and 109 px in DejaVu Sans, the widest of the fonts tried; the selected row leaves it 117 px, and a snapshot's row 144 px. `tst_setupflow` fails when a default name is cut. At 300 px the selected "Measurement 1" was cut, as was a snapshot stored at 14:22 though not one stored at 10:31 (the figures are proportional); at 260 px names were cut to "Me…" | 300 px, with default names cut short |
 | D60 | Text fields, menus, and check and radio boxes use a `field` token (§9.1) rather than the chart surface: Fusion fills the boxes with it, lightened. Their outlines are 1.6:1 (dark) and 1.7:1 (light) on the panel, under WCAG 1.4.11's 3:1; the check mark is 5.9:1. Phase 4's accessibility pass gives them a 3:1 outline | A custom style for every control in Phase 3 |
 | D61 | With a query, the command palette lists matches best first, without group headings; the empty query is grouped (Recent, then the menus) as §11 says. The shortcut sheet shows a key pair as "↑ / ↓" and wraps long actions | Headings that repeat as the menus interleave |
 | D62 | The toolbar's text buttons become icons below 1180 px, or 1340 px while the signal plays, since the signal group grows by about 160 px (§5.4) | One threshold, with the toggles cut off while playing |

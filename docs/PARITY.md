@@ -180,7 +180,7 @@ PLAN.md §4.1 step 8. Each v1 row above was looked up in the app and its code, a
 | 1 | Save project | `tst_viewmodels::sessionRoundTrip`; `tst_osmfiles::ownFormatKeepsEveryType`, `saveNeverWritesTheOsmFile` |
 | 1 | Recent projects, clear list | `tst_viewmodels::sessionRoundTrip`, `commands` |
 | 1 | Import transfer function | `tst_import::readersMatchImport`, `guess`, `unclearAsks`; `tst_setupflow::test_importExport` |
-| 1 | Import impulse | `tst_import::readersMatchImport`, `wav`, `wavValues` (U22 an expected failure) |
+| 1 | Import impulse | `tst_import::readersMatchImport`, `wav`, `wavValues`, `impulseHeaderIsNotASample` (U22, fixed by fix 22) |
 | 1 | Export snapshot | `tst_import::exportFormats`, `roundTrip`, `wavRoundTrip`; `tst_osmfiles` (a snapshot file) |
 | 1 | Autosave, reopen after a crash | `tst_viewmodels::restoreLastSession`, `recoveryAfterACrash` |
 | 1 | Ask before quitting | `tst_setupflow::test_osmSession` (Unsaved changes on close, Cancel) |

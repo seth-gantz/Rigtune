@@ -589,14 +589,18 @@ std::shared_ptr<Stored> SourceList::readImpulse(const QUrl &fileName, QString se
         auto list = qLine.split(separator);
 
         if (list.size() > 1) {
-            time = list[0].replace(",", ".").toFloat();
-            value = list[1].replace("*", "0").replace(",", ".").toFloat();
+            bool timeOk = false, valueOk = false;
+            time = list[0].replace(",", ".").toFloat(&timeOk);
+            value = list[1].replace("*", "0").replace(",", ".").toFloat(&valueOk);
 
-            d.push_back({
-                time,
-                value
-            });
-
+            // a line whose first two fields are not numbers, such as a
+            // header, is not a sample, as readTransfer() has it (U22, fix 22)
+            if (timeOk && valueOk) {
+                d.push_back({
+                    time,
+                    value
+                });
+            }
         }
     }
 

@@ -573,22 +573,24 @@ void TestImport::refused()
     QVERIFY(!m_app->undo()->canUndo());
 }
 
-// U22: OSM's impulse import keeps every line of two fields, numbers or not,
-// so a header line becomes a first sample of 0 at 0 ms; the transfer
-// import skips it. Fix 22 would skip it too (PLAN.md open question 22).
+// The impulse import skips a line whose first two fields are not numbers,
+// such as a header, as the transfer-function import does. OSM's kept every
+// line of two fields, so a header became a first sample of 0 at 0 ms (U22,
+// fixed by fix 22). Exact comparisons: each value is one decimal number
+// read as a float, as the file has it.
 void TestImport::impulseHeaderIsNotASample()
 {
     const auto file = QUrl::fromLocalFile(write("ir.csv", "Time (ms),Amplitude\n-1,0.1\n-0.5,0.2\n0,1\n0.5,-0.3\n"));
     const int row = io().importFile(file);
     QVERIFY(row >= 0);
     const auto source = traces().source(row);
-    // today: the header's sample, then the file's four
-    QCOMPARE(source->impulseTime(0), 0.f);
-    QCOMPARE(source->impulseValue(0), 0.f);
-    QCOMPARE(source->impulseValue(1), 0.1f);
-    // the last check: nothing after it runs on a wrong size
-    OSM_EXPECT_FAIL_UNTRACKED("", "U22");
     QCOMPARE(source->timeDomainSize(), 4u);
+    const float times[] = {-1.f, -0.5f, 0.f, 0.5f};
+    const float values[] = {0.1f, 0.2f, 1.f, -0.3f};
+    for (unsigned int i = 0; i < 4; ++i) {
+        QCOMPARE(source->impulseTime(i), times[i]);
+        QCOMPARE(source->impulseValue(i), values[i]);
+    }
 }
 
 void TestImport::exportFormats()

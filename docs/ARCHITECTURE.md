@@ -332,5 +332,5 @@ What the SDK 2.3.5 package says, read on 2026-12-20:
 | `audio/Music-Noise_*.wav` | Not stated in the repository | Ask the upstream author, or leave Music-Noise out. |
 | `src/generator/mnoise.*`, `audio/m-noise_eula_b.pdf` | Meyer Sound M-Noise™ EULA. Compiled in OSM, but not offered in its generator list. | Leave out of the build. |
 | ASIO SDK 2.3.5 (Windows builds) | Used under its GPLv3 option; `host/` files under Steinberg's BSD-style licence | Attribution and logo as in "ASIO SDK" above. |
-| `docs/` (Jekyll site for opensoundmeter.com, with `CNAME`) | OSM website | Not part of the app. PLAN.md asks whether to move or remove it. |
+| `docs/` (Jekyll site for opensoundmeter.com, with `CNAME`) | OSM website | Deleted on `v2` in Phase 5 (PLAN.md questions 3 and 24); `docs/` now holds only the planning documents. |
 | `app/charts/inferno.h` (Phase 2) | CC0-1.0 | The 256 entries of matplotlib's "inferno" colour map by Nathaniel J. Smith and Stefan van der Walt, generated from `colormaps.py` of github.com/BIDS/colormap (commit `bc549477db0c12b54a5928087552ad2cf274980f`); the header says so. |

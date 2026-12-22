@@ -4,7 +4,7 @@
 # Phase 5, DESIGN.md D82): its logo in each form it shipped, and the App
 # Store badge, QR code and donation picture the old interface showed. Taken
 # from the tree before commit 9d303a6 deleted them (path as it was there),
-# and from docs/images/titledlogo.png.
+# and from docs/images/titledlogo.png, which went with the old website.
 #
 # <sha256 of the file> <64 bytes from its middle, hex> <path>
 # check_branding.py finds a file with the hash, or the 64 bytes anywhere

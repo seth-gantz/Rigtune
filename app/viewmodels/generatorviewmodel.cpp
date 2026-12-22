@@ -37,7 +37,8 @@ GeneratorViewModel::GeneratorViewModel(Generator &generator, Settings &settings,
                                        QObject *parent) :
     QObject(parent), m_generator(generator), m_settings(settings), m_devices(outputs),
     m_level(settings.generatorLevel()), m_gain(MIN_LEVEL), m_frequency(generator.frequency()),
-    m_startFrequency(generator.startFrequency()), m_endFrequency(generator.endFrequency())
+    m_startFrequency(generator.startFrequency()), m_endFrequency(generator.endFrequency()),
+    m_duration(generator.duration()), m_evenPolarity(generator.evenPolarity())
 {
     m_fade.setInterval(FADE_INTERVAL);
     connect(&m_fade, &QTimer::timeout, this, &GeneratorViewModel::step);
@@ -278,22 +279,30 @@ void GeneratorViewModel::setEndFrequency(int hertz)
 
 double GeneratorViewModel::duration() const
 {
-    return m_generator.duration();
+    return m_duration;
 }
 
 void GeneratorViewModel::setDuration(double seconds)
 {
+    if (qFuzzyCompare(seconds, m_duration)) {
+        return;
+    }
+    m_duration = seconds;
     m_generator.setDuration(static_cast<float>(seconds));
     emit settingsChanged();
 }
 
 bool GeneratorViewModel::evenPolarity() const
 {
-    return m_generator.evenPolarity();
+    return m_evenPolarity;
 }
 
 void GeneratorViewModel::setEvenPolarity(bool even)
 {
+    if (even == m_evenPolarity) {
+        return;
+    }
+    m_evenPolarity = even;
     m_generator.setEvenPolarity(even);
     emit settingsChanged();
 }

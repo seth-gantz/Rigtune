@@ -178,7 +178,7 @@ The Inspector's Basic section offers `Resolution  ( ) Fast  (•) Balanced  ( ) 
 * **Keyboard.** With a plot focused, ←/→ moves the crosshair by 1/48 octave (Shift: 1/6 octave), and Enter pins it.
 * **Zoom.** The scroll wheel zooms the shared frequency axis around the pointer. Shift+wheel zooms the Y axis of the plot under the pointer. A trackpad or touchscreen pinch zooms the frequency axis. The + and − keys zoom around the crosshair.
 * **Pan.** Drag to pan. Two-finger scroll on a trackpad pans horizontally.
-* **Reset.** Double-click a plot to reset its Y axis and the shared frequency axis. Ctrl+0 resets every plot.
+* **Reset.** Double-click a plot to reset its Y axis and the shared frequency axis; the crosshair stays pinned or not, where it was (the double-click's first click does not pin it). Ctrl+0 resets every plot.
 * Each plot type has its own default range, as in OSM. The frequency axis runs from 20 Hz to 20 kHz.
 
 ### 5.6 Traces panel

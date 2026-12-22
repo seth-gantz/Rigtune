@@ -960,6 +960,34 @@ TestCase {
         verify(Math.log(axis.max / axis.min) < span * 0.6, "zoomed in: " + axis.min + "–" + axis.max)
         verify(Math.abs(axis.toPosition(centre, plot.width) - cx) <= 2, "around the fingers")
 
+        // the wheel zooms the frequency around the pointer, Shift+wheel the
+        // Y axis; a double-click puts both back. The frequency under the
+        // pointer stays within 1 px (the zoom keeps it exactly; 1 px allows
+        // for the pointer's position rounding to a whole pixel).
+        const wx = plot.width / 3
+        const under = axis.toFrequency(wx, plot.width)
+        const wheelSpan = Math.log(axis.max / axis.min)
+        mouseWheel(plot, wx, cy, 0, 120)
+        verify(Math.log(axis.max / axis.min) < wheelSpan, "the wheel zooms in")
+        verify(Math.abs(axis.toPosition(under, plot.width) - wx) <= 1, "around the pointer")
+        mouseWheel(plot, wx, cy, 0, -240)
+        verify(Math.log(axis.max / axis.min) > wheelSpan, "and out")
+        const ySpan = phaseAxis.max - phaseAxis.min
+        mouseWheel(plot, wx, cy, 0, 120, Qt.NoButton, Qt.ShiftModifier)
+        verify(phaseAxis.max - phaseAxis.min < ySpan, "Shift+wheel zooms the Y axis")
+        mouseDoubleClickSequence(plot, wx, cy)
+        compare([axis.min, axis.max], [20, 20000], "a double-click resets the frequency range")
+        compare([phaseAxis.min, phaseAxis.max], [phaseAxis.defaultMin, phaseAxis.defaultMax], "and the Y range")
+        verify(!axis.crosshairPinned, "its two clicks leave the crosshair as it was")
+        mouseClick(plot, wx, cy)
+        verify(axis.crosshairPinned)
+        const pinned = axis.crosshair
+        mouseDoubleClickSequence(plot, plot.width / 2, cy)
+        verify(axis.crosshairPinned, "pinned before, pinned after")
+        compare(axis.crosshair, pinned, "where it was")
+        mouseClick(plot, wx, cy)
+        verify(!axis.crosshairPinned)
+
         // layout presets keep the new settings, and ignore values out of range
         const state = slots[0].viewState()
         compare(state.phaseRotation, 30)

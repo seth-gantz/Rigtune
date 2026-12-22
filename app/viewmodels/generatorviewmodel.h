@@ -129,12 +129,14 @@ private:
     double m_level;
     double m_gain;
     bool m_playing = false;
-    // What was last asked for. The engine applies a frequency on its own
-    // thread a moment later, so reading it back at once would show, and
-    // step from, the old one. Nothing else sets them.
+    // What was last asked for. The engine applies these settings on its
+    // own thread a moment later, so reading them back at once would show,
+    // and step from, the old ones. Nothing else sets them.
     int m_frequency;
     int m_startFrequency;
     int m_endFrequency;
+    double m_duration;
+    bool m_evenPolarity;
 };
 
 #endif // APP_GENERATORVIEWMODEL_H

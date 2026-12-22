@@ -32,6 +32,7 @@
 #include "audio/client.h"
 #include "audio/plugins/simulated.h"
 #include "context/context.h"
+#include "generator/generator.h"
 #include "monitor/inputmonitor.h"
 #include "analysis/bandlevels.h"
 #include "math/bessellpf.h"
@@ -164,6 +165,7 @@ private slots:
     void averagingSettleTimes();
     void playResetsWhichAverages();
     void sineOctaveSteps();
+    void generatorSettingsReachTheEngine();
 
     // Compare
     void compareChoosesAAndB();
@@ -1261,6 +1263,37 @@ void TestViewModels::findDelayWithoutSignal()
 // §8: A is the live trace, or of two snapshots the newer; with another
 // number selected the bar asks for them; the pickers swap rather than
 // choose one trace twice.
+// PARITY.md §4: the eight signals OSM offers, without Music-Noise (PLAN
+// open question 5), each reaching the engine as its own type; and the
+// sweep's duration and the even channels' polarity read back at once, as
+// asked, however soon after the change (the engine takes them on its own
+// thread), and reach the engine.
+void TestViewModels::generatorSettingsReachTheEngine()
+{
+    auto &generator = *m_app->generator();
+    auto &engine = m_app->context().generator();
+    const QStringList names{"Pink noise", "White noise", "Sine", "Sine sweep",
+                            "Brown noise", "Burst", "MLS", "Sine burst"};
+    QCOMPARE(generator.typeNames(), names);
+    const int engineTypes[] = {0, 1, 2, 3, 7, 5, 6, 8};   // GeneratorThread's numbers; 4 is Music-Noise
+    for (int type = names.size() - 1; type >= 0; --type) {
+        generator.setType(type);
+        QCOMPARE(generator.typeName(), names[type]);
+        QTRY_COMPARE(engine.getType(), engineTypes[type]);
+    }
+
+    generator.setDuration(2.5);
+    QCOMPARE(generator.duration(), 2.5);
+    generator.setDuration(4);
+    QCOMPARE(generator.duration(), 4.0);
+    QTRY_COMPARE(engine.duration(), 4.0f);
+
+    const bool even = !generator.evenPolarity();
+    generator.setEvenPolarity(even);
+    QCOMPARE(generator.evenPolarity(), even);
+    QTRY_COMPARE(engine.evenPolarity(), even);
+}
+
 void TestViewModels::compareChoosesAAndB()
 {
     auto &traces = *m_app->traces();

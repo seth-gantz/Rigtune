@@ -17,6 +17,10 @@ MouseArea {
     property real lastX: 0
     property real lastY: 0
     property bool dragged: false
+    // the crosshair before the last click, which a double-click puts back:
+    // its first click toggled the pin
+    property bool pinnedBefore: false
+    property real crosshairBefore: NaN
 
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton
@@ -54,13 +58,19 @@ MouseArea {
     onClicked: (mouse) => {
         if (dragged || !frequencyAxis)
             return
+        pinnedBefore = frequencyAxis.crosshairPinned
+        crosshairBefore = frequencyAxis.crosshair
         frequencyAxis.crosshairPinned = !frequencyAxis.crosshairPinned
         if (frequencyAxis.crosshairPinned)
             frequencyAxis.crosshair = frequencyAxis.toFrequency(mouse.x, width)
     }
     onDoubleClicked: {
-        if (frequencyAxis)
+        if (frequencyAxis) {
+            frequencyAxis.crosshairPinned = pinnedBefore
+            if (pinnedBefore)
+                frequencyAxis.crosshair = crosshairBefore
             frequencyAxis.reset()
+        }
         if (xAxis)
             xAxis.reset()
         if (yAxis)

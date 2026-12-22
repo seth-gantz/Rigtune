@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QSharedPointer>
+#include <QVariant>
 
 #include "charttrace.h"
 #include "context/context.h"

@@ -242,6 +242,11 @@ TestCase {
         // and the verdicts update every 100 ms
         wait(1300)
     }
+    // why a label is cut short: its width against the text's, and the font
+    function fit(label) {
+        return label.width.toFixed(1) + " of " + label.implicitWidth.toFixed(1) + " px wide, "
+                + label.font.family + " " + label.font.pixelSize + " px"
+    }
     function verdict(name, status, text, icon) {
         const row = shown(name)
         compare(row.status, status, name)
@@ -599,7 +604,7 @@ TestCase {
         const elc = findAll(panel, "traceName", []).find(label => label.text === "ELC")
         verify(elc, "ELC")
         const elcGroup = findAll(elc.parent, "traceGroup", [])[0]
-        tryVerify(() => !elcGroup.truncated, 1000, "\"Fixture group\" is not cut short")
+        tryVerify(() => !elcGroup.truncated, 1000, "\"Fixture group\" is not cut short: " + fit(elcGroup))
         compare(findAll(panel, "traceGroupSeparator", []).filter(label => label.visible).length, 2)
 
         const badges = findAll(panel, "qualityBadge", []).filter(badge => badge.visible)
@@ -746,7 +751,9 @@ TestCase {
         click("analysisPreset")
         tryVerify(() => menu.opened, 2000, "the preset menu")
         const right = menu.contentItem.mapToItem(null, menu.contentItem.width + menu.rightPadding, 0).x
-        verify(Math.abs(right - button.mapToItem(null, button.width, 0).x) < 1, "right edges aligned")
+        verify(Math.abs(right - button.mapToItem(null, button.width, 0).x) < 1,
+               "right edges aligned: menu " + right + ", button " + button.mapToItem(null, button.width, 0).x
+               + ", menu width " + menu.width + ", window " + window.width + " (" + window.font.family + ")")
         compare(menu.itemAt(1).text, "Quick look")
         snap("analysis-preset-menu")
         mouseClick(menu.itemAt(1))
@@ -880,7 +887,9 @@ TestCase {
             stack.saveImage(image)
         compare(axis.crosshair, 100)
         const readout = find("readout")
-        verify(readout.x > legend.x + legend.width, "the readout clears the legend")
+        verify(readout.x > legend.x + legend.width,
+               "the readout clears the legend: readout at " + readout.x + ", legend " + legend.x + " + "
+               + legend.width + ", plot area " + area.width + " (" + window.font.family + ")")
         tryVerify(() => !stack.capturing, 5000)
     }
 
@@ -1393,7 +1402,8 @@ TestCase {
         const names = findAll(find("tracesPanel"), "traceName", [])
         compare(names.length, 3, "a name for each row")
         for (const label of names)
-            tryVerify(() => !label.truncated, 1000, "\"" + label.text + "\" is not cut short")
+            tryVerify(() => !label.truncated, 1000, "\"" + label.text + "\" is not cut short: "
+                      + fit(label))
 
         // F1: the shortcut sheet; Esc closes it
         keyClick(Qt.Key_F1)

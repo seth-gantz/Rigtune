@@ -518,7 +518,12 @@ void TestViewModels::setupDrivers()
     QVERIFY(setup.drivers().contains("Simulated") && setup.drivers().contains("ASIO"));
     QVERIFY(setup.driverNames().contains(QString("ASIO\u00AE")));
     QVERIFY(!setup.driverNames().contains(QString("ASIO")));
+    // D80: an ASIO build that offers ASIO shows the logo; other builds never
+#ifdef USE_ASIO
+    QVERIFY(setup.asioLogo());
+#else
     QVERIFY(!setup.asioLogo());
+#endif
 
     setup.setDeviceId(DEVICE);
     QCOMPARE(setup.driver(), QString("Simulated"));

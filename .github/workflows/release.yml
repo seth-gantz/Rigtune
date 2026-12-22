@@ -28,6 +28,11 @@ concurrency:
 
 env:
   QT_VERSION: '6.12.1'
+  # Qt Test's results and Qt's messages go to stderr. Without it, a Windows
+  # process with no console window (as in CI) sends them to the debugger
+  # with OutputDebugString, and the log shows nothing (Qt 6.12's
+  # QPlainTestLogger::outputMessage); Linux and macOS write there anyway.
+  QT_FORCE_STDERR_LOGGING: '1'
   SIGNALS_PYTHON: '3.13'
   SIGNALS_PACKAGES: numpy==2.5.5 scipy==1.18.1
   REFERENCE: tools/offline-runner/reference/qt5-linux-gcc13.json

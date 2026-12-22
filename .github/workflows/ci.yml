@@ -26,6 +26,11 @@ concurrency:
 
 env:
   QT_VERSION: '6.12.1'
+  # Qt Test's results and Qt's messages go to stderr. Without it, a Windows
+  # process with no console window (as in CI) sends them to the debugger
+  # with OutputDebugString, and the log shows nothing (Qt 6.12's
+  # QPlainTestLogger::outputMessage); Linux and macOS write there anyway.
+  QT_FORCE_STDERR_LOGGING: '1'
   # Tests open no window; some link QtGui, which needs a platform plugin. The
   # chart smoke test (tst_chartrender) unsets this for itself, and the
   # gallery steps do too: Qt Quick's software backend, all that offscreen

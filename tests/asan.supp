@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# AddressSanitizer suppressions for CI's ASan job (tests/README.md).
+#
+# libxkbcommon-x11 (Ubuntu 24.04) calls strndup() with a length that runs
+# past the end of its X11 reply buffer while Qt's xcb platform starts.
+# With strict_string_checks=1, ASan counts all n bytes as read and reports
+# a heap-buffer-overflow in the interceptor, before any of our code runs.
+# Only tst_chartrender opens an X11 connection. interceptor_via_lib matches
+# only interceptor calls made from inside that library, so nothing in our
+# code is hidden.
+interceptor_via_lib:libxkbcommon-x11.so.0

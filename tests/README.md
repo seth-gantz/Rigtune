@@ -366,6 +366,12 @@ gives RelWithDebInfo the release flags plus `-g`, and Qt6::Core defines
 LeakSanitizer runs too. The runner's fake audio client deletes each stream
 when it closes, as the real plugins do.
 
+ASan has one suppression, in `asan.supp`: `strndup` called from inside
+libxkbcommon-x11, which Qt's xcb platform uses when `tst_chartrender` opens
+its window. That library passes a length that runs past its X11 reply buffer,
+and with `strict_string_checks=1` ASan counts every byte of it as read.
+`interceptor_via_lib` matches only calls made from inside that library.
+
 Qt from the online installer is not built with TSan, so TSan cannot see the
 synchronisation inside libQt6Core (QMutex and QSemaphore use futexes and Qt's
 own atomics). Without help, every queued call is reported as a race.

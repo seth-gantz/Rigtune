@@ -383,7 +383,7 @@ jobs:
             tests: '^tst_(generators|threads|context)$'
             allow_failure: true
     env:
-      ASAN_OPTIONS: detect_leaks=1:abort_on_error=0:strict_string_checks=1
+      ASAN_OPTIONS: detect_leaks=1:abort_on_error=0:strict_string_checks=1:suppressions=${{ github.workspace }}/tests/asan.supp
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
       # ignore_noninstrumented_modules: Qt is not built with TSan; ignore the
       # memcpy and eventfd interceptors called from inside libQt6Core.

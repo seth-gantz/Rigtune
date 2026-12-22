@@ -60,6 +60,8 @@ Moved to the app layer: `src/model/*`, `src/audio/devicemodel.*`, `src/generator
 
 Dropped: `src/filesystem/*` (a QQuickItem file dialog for iOS; Qt Quick Dialogs replace it), `src/chart/metal/*`, `src/chart/opengl/*`, `src/audio/plugins/audiosession.*` (iOS), and the `qml/` folder (kept in history as the parity reference).
 
+Phase 4 deleted what was left of `src/` and `qml/` after the parity review (PLAN.md §4.1 step 8), with the files only they used: `qml.qrc`, `images.qrc` and `icons/` (OSM's logo, App Store, QR code and donation images), `fonts/` (Roboto and the `osm.ttf` icon font, replaced by the platform font and Lucide, D12, D13), `shaders/` (the OpenGL renderers) and the old `.travis.yml`. Branch `tests-ci` and the history before that commit keep them. The packaging files (`Info.plist`, `info.entitlements`, `OpenSoundMeter.desktop`, `linuxdeployosm.sh`) stay until Phase 5 replaces them, and `audio/` until PLAN.md question 5 is answered.
+
 `src/common/` splits:
 
 | File | Goes to | Why |
@@ -325,8 +327,8 @@ What the SDK 2.3.5 package says, read on 2026-12-20:
 
 | Asset | Licence | Plan |
 |---|---|---|
-| `fonts/Roboto` | Apache-2.0 | GPL-3.0 compatible, but no longer needed: v1 uses the platform UI font (DESIGN.md D13). |
-| `fonts/osm.ttf` | A Fontello build; the source icon sets are not recorded, so the licence is unknown | Replace with a permissively licensed SVG icon set (DESIGN.md §10). |
+| `fonts/Roboto` | Apache-2.0 | GPL-3.0 compatible, but no longer needed: v1 uses the platform UI font (DESIGN.md D13). Deleted in Phase 4. |
+| `fonts/osm.ttf` | A Fontello build; the source icon sets are not recorded, so the licence is unknown | Replaced with a permissively licensed SVG icon set (DESIGN.md §10). Deleted in Phase 4. |
 | `audio/Music-Noise_*.wav` | Not stated in the repository | Ask the upstream author, or leave Music-Noise out. |
 | `src/generator/mnoise.*`, `audio/m-noise_eula_b.pdf` | Meyer Sound M-Noise™ EULA. Compiled in OSM, but not offered in its generator list. | Leave out of the build. |
 | ASIO SDK 2.3.5 (Windows builds) | Used under its GPLv3 option; `host/` files under Steinberg's BSD-style licence | Attribution and logo as in "ASIO SDK" above. |

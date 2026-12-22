@@ -1,12 +1,12 @@
 # Feature parity with Open Sound Meter 1.5.2
 
-This lists every feature the old QML interface offers (`qml/`, 67 files) and decides what happens to it:
+This lists every feature the old QML interface offers (`qml/`, 67 files, on branch `tests-ci`; deleted on `v2` after the Phase 4 review) and decides what happens to it:
 
 * **v1**: in the first release.
 * **v1.1**: planned next. The engine keeps the code, and v1 can still open, display and save files that use the feature.
 * **dropped**: not carried over.
 
-"Old location" names the QML file or menu where the feature lives today, so it can be checked against the old app. The new interface does not copy code from `qml/`.
+"Old location" names the QML file or menu where the feature lived, so it can be checked against the old app. The new interface does not copy code from `qml/`.
 
 **General rule for files.** v1 opens every item type an OSM 1.5.x `.osm` file can contain. Where the v1 interface cannot edit a type yet, it shows the trace with name, colour and visibility, and the inspector reads "Editing this kind of trace comes in a later version". Saving keeps all of its data.
 

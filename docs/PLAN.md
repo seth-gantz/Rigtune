@@ -121,7 +121,7 @@ This happens before any engine code changes, so the reference is the code as it 
 6. Add the remote-API snapshot test (T15): it lists the published properties per class and compares with a committed file.
 7. Build the ASIO plugin on Windows from `third_party/asiosdk/` (SDK root on the include path, ARCHITECTURE.md §8). CI checks `sha256sum -c third_party/asiosdk/SHA256SUMS`, so the files stay unchanged.
 8. Add a dependency check: the `engine` target must link only Qt6::Core, Qt6::Gui and Qt6::Network, checked in CMake and in CI.
-9. **Old code stays in the tree as reference:** `qml/`, `src/chart/` and the remaining `src/` files the new app replaces. They are no longer built. They are deleted at the end of Phase 4, after the parity review.
+9. **Old code stays in the tree as reference:** `qml/`, `src/chart/` and the remaining `src/` files the new app replaces. They are no longer built. They are deleted at the end of Phase 4, after the parity review. *Done (ARCHITECTURE.md §2).*
 
 ### 1.4 Warnings baseline
 
@@ -301,7 +301,7 @@ Measured in this container: 4 cores, no GPU, Xvfb with Mesa llvmpipe, 4× MSAA. 
    * focus order, F6 regions, the values table;
    * contrast at 200% scale;
    * VoiceOver and Narrator checks.
-8. **Parity review:** go through PARITY.md row by row in the app. Then delete `qml/`, `src/chart/` and the other replaced `src/` files.
+8. **Parity review:** go through PARITY.md row by row in the app. Then delete `qml/`, `src/chart/` and the other replaced `src/` files. *Done:* the review's gaps were built (D73–D75, and the window's full-screen state), and the old files went with the assets only they used (ARCHITECTURE.md §2).
 
 ### 4.2 Tests
 

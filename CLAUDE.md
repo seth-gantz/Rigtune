@@ -23,13 +23,13 @@ If code and docs disagree, fix one of them in the same commit. If a design choic
 2. **Do not push, publish releases, or download SDKs** (ASIO, Qt or others) **without asking.**
 3. **`engine/` uses only Qt Core, Network and Gui** (for `QColor`): no Qt Quick, no QML. QML registration lives in the app.
 4. **QML talks only to view models** (`app/viewmodels/`), never to engine classes.
-5. **New QML lives in `app/ui/`.** The old `qml/` folder shows which features exist; never copy code from it.
+5. **New QML lives in `app/ui/`.** The old `qml/` folder (on `tests-ci`, deleted on `v2` after Phase 4) shows which features existed; never copy code from it.
 6. **Charts use the Qt Quick scene graph only:** geometry nodes and textures. No raw OpenGL or Metal renderers, and no QPainter for live charts.
 7. **Branding.** Never show the Open Sound Meter name or logo in the interface or the installers. There are only two exceptions:
    * About's "Based on Open Sound Meter by Pavel Smokotnin", with a link to the original project;
    * naming the `.osm` file format (DESIGN.md D15).
 8. **Licence: GPL-3.0-or-later.**
-   * Files moved from `src/` keep their copyright headers. Move them with `git mv` in their own commit, before editing them.
+   * Files that came from OSM keep their copyright headers. Move a file with `git mv` in its own commit, before editing it.
    * New files get an SPDX header.
 9. **No new compiler warnings.** `cmake/warnings-baseline.txt` lists the inherited ones per file; a file not listed allows none. Check a full build log with `cmake/check_warnings.py --compiler gcc <log>`, and lower a line when you fix one.
 10. **`third_party/` holds unchanged third-party files** (for now the ASIO SDK subset). Never edit them; each folder's README says where they came from, their licence and how to update them.

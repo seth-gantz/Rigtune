@@ -63,7 +63,9 @@ The plot settings add 1 to `tst_chartrender` (7 pass) and 1 to
 `tst_setupflow` (17 pass, 1 skip): 920 pass, 9 XFAIL, 3 skips. The
 device-lost banner and the window state add 2 to `tst_viewmodels` (33
 pass): 922 pass, 9 XFAIL, 3 skips. The generator's settings add 1 to
-`tst_viewmodels` (34 pass): 923 pass, 9 XFAIL, 3 skips.
+`tst_viewmodels` (34 pass): 923 pass, 9 XFAIL, 3 skips. (`commands` now
+also checks that no two commands share a key; it is one test function, so
+the totals stay.)
 `tst_simulated` and
 `tst_inputmonitor` run the simulated interface in real time and take about
 10 s each, `tst_viewmodels` about 45 s and `tst_setupflow` about 75 s;

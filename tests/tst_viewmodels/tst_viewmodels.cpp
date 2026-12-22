@@ -944,6 +944,20 @@ void TestViewModels::commands()
     }();
     QVERIFY(start >= 0);
     QVERIFY(commands.data(commands.index(start), CommandRegistry::SingleKeyRole).toBool());
+
+    // no two commands share a key (PARITY.md §8): a shortcut would then
+    // reach only one of them
+    QHash<QString, QString> owners;
+    for (int row = 0; row < commands.rowCount(); ++row) {
+        const QModelIndex index = commands.index(row);
+        const QString id = commands.data(index, CommandRegistry::IdRole).toString();
+        for (const auto &text : commands.data(index, CommandRegistry::SequencesRole).toStringList()) {
+            const QString key = QKeySequence(text).toString(QKeySequence::PortableText);
+            QVERIFY2(!owners.contains(key), qPrintable(key + ": " + owners.value(key) + " and " + id));
+            owners.insert(key, id);
+        }
+    }
+    QVERIFY(owners.size() > 30);
 }
 
 // §12, D72: the whole sheet as an A4 PDF, whatever the search; a file

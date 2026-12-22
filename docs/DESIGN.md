@@ -856,7 +856,7 @@ Target: WCAG 2.1 AA, applied to a desktop app.
 * Meters expose their level as a value ("Input 1, −23 dBFS, clipping").
 * The plots expose a text summary as the name of the plot column: "Magnitude and phase plots, 3 traces, 20 hertz to 20 kilohertz, crosshair at 1.25 kilohertz" ("crosshair (pinned) at" when pinned), with the range and crosshair for frequency plots only. Its description gives the keys. The readout box is accessible text.
 * The test signal starting and stopping ("Test signal playing, Pink noise, −20 dBFS"), each new banner (device loss, calibration and the rest, §3) and clipping starting ("Clipping: In 2, In 4") are announced with `Accessible.announce`. Errors and clipping interrupt; the rest wait their turn (D71). Qt Quick has no live regions, which this section first assumed.
-* Screen reader coverage is checked on macOS VoiceOver and Windows Narrator in Phase 4. The automated checks (PLAN §4.2) read Qt's accessibility interface on Linux; VoiceOver and Narrator need a Mac and a Windows PC, so their check is listed for you in the Phase 4 report.
+* Screen reader coverage is to be checked on macOS VoiceOver and Windows Narrator, by a person at each machine: the readings above, in this order, and the announcements. The automated checks (PLAN §4.2) read Qt's accessibility interface on Linux; VoiceOver and Narrator need a Mac and a Windows PC, which the machine that built Phase 4 did not have (PLAN §4.4).
 
 ### 17.3 Scaling and size
 

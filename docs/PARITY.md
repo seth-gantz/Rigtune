@@ -168,3 +168,87 @@ This lists every feature the old QML interface offers (`qml/`, 67 files, on bran
 | — | — | new: Space start/stop, Ctrl/Cmd+K command palette, Ctrl/Cmd+Z / Shift+Z undo/redo |
 
 v1 keeps the OSM meaning of a shortcut where it does not clash with a platform convention (copy, select all, close window). Single-letter shortcuts (S, R, D, G) work only when no text field has focus.
+
+## 9. Phase 4 review: the v1 rows, checked
+
+PLAN.md §4.1 step 8. Each v1 row above was looked up in the app and its code, and is present, with the changes its Notes give. "Checked by" names the tests that exercise it; the totals and tolerances are in tests/README.md. The review found five gaps, now built: the wavelength calculator and the sine's octave steps (D73); the plot settings OSM's chart properties had, Set range… and pinch (D74); the device-lost banner (D75); and the full-screen window state. Writing tests for the rows that had none found two faults, now fixed: the sweep duration and even-channel polarity read back stale, and a double-click reset pinned the crosshair.
+
+| § | Row | Checked by |
+|---|---|---|
+| 1 | New project | `tst_undo::historyEndsWithTheSession`, `tst_osmfiles` (New session before each open) |
+| 1 | Open `.osm` project | `tst_osmfiles::opensEveryItemType`, `exportGivesBackWhatOsmDoes`, `damagedFilesSayWhatIsWrong`; `tst_setupflow::test_osmSession` |
+| 1 | Save project | `tst_viewmodels::sessionRoundTrip`; `tst_osmfiles::ownFormatKeepsEveryType`, `saveNeverWritesTheOsmFile` |
+| 1 | Recent projects, clear list | `tst_viewmodels::sessionRoundTrip`, `commands` |
+| 1 | Import transfer function | `tst_import::readersMatchImport`, `guess`, `unclearAsks`; `tst_setupflow::test_importExport` |
+| 1 | Import impulse | `tst_import::readersMatchImport`, `wav`, `wavValues` (U22 an expected failure) |
+| 1 | Export snapshot | `tst_import::exportFormats`, `roundTrip`, `wavRoundTrip`; `tst_osmfiles` (a snapshot file) |
+| 1 | Autosave, reopen after a crash | `tst_viewmodels::restoreLastSession`, `recoveryAfterACrash` |
+| 1 | Ask before quitting | `tst_setupflow::test_osmSession` (Unsaved changes on close, Cancel) |
+| 1 | Save chart as image | `tst_setupflow::test_importExport` |
+| 2 | Measurement | `tst_viewmodels::measuringAndPause`; `tst_setupflow::test_tuneSystem` |
+| 2 | Snapshot ("Store") | `tst_undo` row "store snapshot" |
+| 2 | Store all | `tst_undo` row "store all" |
+| 2 | Average of several traces | `tst_viewmodels::averageAndDependents`; `tst_undo` row "average" |
+| 2 | Difference A − B | `tst_viewmodels::compareDifference`, `compareChoosesAAndB`; `tst_union` (U19 an expected failure, open question 20) |
+| 2 | Show hidden traces | `tst_viewmodels::sectionsAndOrder`; `tst_undo` row "show all" |
+| 2 | Clone trace | `tst_undo` row "duplicate"; `tst_viewmodels::duplicateNames` |
+| 2 | Delete trace | `tst_undo` rows "delete …", `undoneDeletionComesBackMeasuring` |
+| 2 | Reorder traces | `tst_undo` row "move" |
+| 2 | Colour | `tst_viewmodels::slotsFollowTheEntity`; `tst_undo` rows "colour slot", "custom colour" |
+| 2 | Name | `tst_undo` rows "rename …"; `tst_viewmodels::duplicateNames` |
+| 2 | Notes on a snapshot | `tst_undo` row "notes" |
+| 2 | Snapshot adjustments | `tst_undo` rows "snapshot gain", "snapshot delay", "snapshot polarity", "flip magnitude", "ignore coherence" |
+| 3 | Audio input device | `tst_viewmodels::setupTuneSystem`; `tst_presets::ioSavesAndLoads`, `ioWithoutItsInterface` |
+| 3 | Measurement and reference channels | `tst_undo` rows "mic", "reference: …"; `tst_setupflow::test_tuneSystem` |
+| 3 | "Loop" reference | `tst_undo` row "reference: internal"; `tst_viewmodels::findDelayOnTheLoopback` |
+| 3 | FFT 2¹⁰–2¹⁶ | `tst_undo` rows "resolution", "FFT size"; the engine's own tests |
+| 3 | LTW | `tst_undo` row "FFT size" (the log time window); the offline runner's LTW cases |
+| 3 | Window function | `tst_undo` row "window"; `tst_windowfunction` |
+| 3 | Averaging | `tst_undo` averaging rows; `tst_viewmodels::averagingSettleTimes`; `tst_averaging` (U16 an expected failure) |
+| 3 | Reset averages | `tst_viewmodels::playResetsWhichAverages`, `playResetsAveragesAfterItsFade` |
+| 3 | Manual delay | `tst_undo` row "delay" |
+| 3 | Estimated delay, apply | `tst_viewmodels::findDelayOnTheLoopback`, `findDelayWithoutSignal` |
+| 3 | Polarity | `tst_undo` row "polarity" |
+| 3 | Gain | `tst_undo` row "gain" |
+| 3 | Offset (reference gain) | `tst_undo` row "reference gain" |
+| 3 | Auto gain for a 94 dB calibrator | `tst_spl::calibratedMeansGainSet`, `calibrateIsOneUndoStep`; `tst_setupflow::test_splPanel` |
+| 3 | Microphone calibration file | `tst_undo` rows "load calibration", "load another calibration", "stop using calibration" |
+| 3 | Input filter | `tst_undo` row "input filter"; `tst_filtersource` |
+| 3 | Active on/off | `tst_viewmodels::measuringAndPause` |
+| 3 | Error state (device lost) | `tst_viewmodels::deviceLostStopsMeasuring` |
+| 4 | On/off | `tst_viewmodels::playResetsAveragesAfterItsFade`, `setupTuneSystem` |
+| 4 | Level | `tst_viewmodels::setupTuneSystem`; `tst_setupflow::test_levelCheck` |
+| 4 | Pink, White, Sine, Sine sweep | `tst_viewmodels::generatorSettingsReachTheEngine`; `tst_generators` |
+| 4 | Brown, Burst, MLS+, Sine burst | as above |
+| 4 | Sine frequency, octave up/down | `tst_viewmodels::sineOctaveSteps`; `tst_setupflow::test_accessibleNames` |
+| 4 | Sweep start/end and duration | `tst_viewmodels::sineOctaveSteps`, `generatorSettingsReachTheEngine` |
+| 4 | Output device and channels | `tst_viewmodels::setupTuneSystem`; `tst_presets::ioSavesAndLoads` |
+| 4 | Invert polarity on even channels | `tst_viewmodels::generatorSettingsReachTheEngine` |
+| 5 | 1–3 stacked charts | `tst_setupflow::test_accessibleNames` (each layout); `tst_presets::layoutSavesAndLoads` |
+| 5 | Magnitude | `tst_chartgeometry`; `tst_chartrender::magnitudeIsDrawnAtItsValue` |
+| 5 | Phase | `tst_chartgeometry`; `tst_setupflow::test_plotSettings` (rotation, range) |
+| 5 | Coherence | `tst_chartgeometry`; `tst_setupflow::test_plotSettings` (threshold) |
+| 5 | Spectrum / RTA | `tst_chartgeometry`; `tst_bandlevels` |
+| 5 | Impulse | `tst_timecurves` (linear, log, normalised) |
+| 5 | Step response | `tst_timecurves` |
+| 5 | Group delay | `tst_chartgeometry`; `tst_bandlevels` (U14, U15 expected failures, open question 14) |
+| 5 | Spectrogram | `tst_chartrender::spectrogramShowsTheLevel`, `spectrogramPausesAndRestarts`; `tst_setupflow::test_plotSettings` |
+| 5 | Level over time | `tst_chartrender::levelHistoryIsDrawn`; `tst_setupflow::test_plotSettings`; `tst_levels` |
+| 5 | Numeric meters (the SPL panel) | `tst_spl`; `tst_setupflow::test_splPanel`; `tst_meter` |
+| 5 | Magnitude "Linear", invert Y | `tst_chartgeometry` |
+| 5 | Coherence as alpha, threshold | `tst_chartrender::lowCoherenceFadesToTheFloor`; `tst_chartgeometry::firstSegmentsFadeWithTheBandMeans` |
+| 5 | Points per octave | `tst_chartgeometry`; `tst_ppobands` |
+| 5 | Axis ranges | `tst_setupflow::test_plotSettings` (Set range…) |
+| 5 | Crosshair | `tst_chartgeometry` (the hover's reading); `tst_setupflow::test_tuneSystem` (Setup's result read through it) |
+| 5 | Wheel zoom, touch, double-click reset | `tst_setupflow::test_plotSettings` |
+| 5 | Wavelength calculator | `tst_viewmodels::wavelengthCalculator`; `tst_setupflow::test_accessibleNames` |
+| 6 | Dark mode | `tst_viewmodels::themeRecoloursSlotsOnly`; `cmake/check_contrast.py` (both themes) |
+| 6 | Keyboard shortcut sheet | `tst_viewmodels::commands`, `shortcutSheetExportsAsPdf` |
+| 6 | About | `tst_setupflow::test_accessibleNames` (opened and named); the credit text read in its screenshot |
+| 6 | Restore window size, position, full screen | `tst_viewmodels::windowStateRoundTrip` |
+| 6 | Notifications | `tst_viewmodels::deviceLostStopsMeasuring`; `tst_spl::bannerAndCommand`; `tst_setupflow::test_accessibleNames` (announcements) |
+| 6 | Log file | the code only: Help ▸ Show log folder opens the desktop's file manager, which a test cannot see |
+| 7 | macOS, Windows, Linux | Linux here; macOS and Windows in CI, which runs once you push |
+| 7 | ASIO | the Windows CI build; not built here (no Windows) |
+
+The §8 shortcuts are each registered (`AppViewModel`'s commands), and `tst_viewmodels::commands` checks that no two commands share a key.

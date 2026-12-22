@@ -16,7 +16,7 @@ QString formatId()
 
 QString extension()
 {
-    return QStringLiteral("appsession");
+    return QStringLiteral(APP_ID);    // ".rigtune" (D77)
 }
 
 bool write(const QString &path, const Content &content, QString *error)

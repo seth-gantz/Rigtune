@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Branch `v2` builds [APP NAME]: a new desktop app for measuring and tuning sound systems. It runs on the measurement engine of Open Sound Meter 1.5.2 and has an all-new interface.
+Branch `v2` builds RigTune: a new desktop app for measuring and tuning sound systems. It runs on the measurement engine of Open Sound Meter 1.5.2 and has an all-new interface.
 
 ## Source of truth: `docs/`
 

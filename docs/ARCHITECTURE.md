@@ -1,8 +1,8 @@
 # Architecture
 
-This is the target architecture for **[APP NAME]**. It records how the code is split between the measurement engine and the interface, and every place in the inherited Open Sound Meter (OSM) 1.5.2 code where the two are tangled today.
+This is the target architecture for **RigTune**. It records how the code is split between the measurement engine and the interface, and every place in the inherited Open Sound Meter (OSM) 1.5.2 code where the two are tangled today.
 
-The working name is a placeholder until you choose one. In code it lives in one CMake variable (`APP_NAME`) and one reverse-DNS identifier (`APP_ID`).
+The name (PLAN.md open question 2) lives in CMake variables: `APP_NAME` ("RigTune", as shown), `APP_ID` ("rigtune": the Linux executable, the settings and data folders, the log and the session format) and `APP_BUNDLE_ID` (the reverse-DNS identifier, which waits for the fork's URL, open question 10). DESIGN.md D77 records the choices.
 
 Status: written in Phase 0 from a read of `src/`, `qml/`, `OpenSoundMeter.pro` and `tests/` on branch `v2` (started from `tests-ci`, OSM v1.5.2 + tests). Nothing has been moved yet.
 
@@ -237,7 +237,7 @@ The app, not the engine, handles two things (`app/persistence/osmfile.*`, D67):
 
 ### Own format
 
-* The extension is chosen with the name (placeholder `.appsession`). The file is JSON:
+* The extension is `.rigtune` (`APP_ID`, DESIGN.md D77). The file is JSON:
 
 ```json
 { "format": "<APP_ID>.session", "version": 1,

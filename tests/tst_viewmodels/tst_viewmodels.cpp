@@ -721,8 +721,8 @@ void TestViewModels::sessionRoundTrip()
     QVERIFY(session.saveAs(QUrl::fromLocalFile(path)));
     QVERIFY(!session.modified());
     QCOMPARE(session.title(), QString("venue"));
-    QVERIFY(QFile::exists(path + ".appsession"));
-    QCOMPARE(session.recentFiles().value(0), path + ".appsession");
+    QVERIFY(QFile::exists(path + ".rigtune"));
+    QCOMPARE(session.recentFiles().value(0), path + ".rigtune");
 
     session.newSession();
     QCOMPARE(traces.rowCount(), 0);
@@ -730,7 +730,7 @@ void TestViewModels::sessionRoundTrip()
     QVERIFY(!session.modified());
     m_app->layout()->setLayout(LayoutViewModel::TransferFunction);
 
-    QVERIFY(session.open(QUrl::fromLocalFile(path + ".appsession")));
+    QVERIFY(session.open(QUrl::fromLocalFile(path + ".rigtune")));
     QCOMPARE(names(traces), (QStringList{"Main L", "Room", "Before EQ"}));
     QCOMPARE(traces.kind(0), TracesViewModel::Live);
     QCOMPARE(traces.kind(2), TracesViewModel::Snapshot);
@@ -769,9 +769,9 @@ void TestViewModels::restoreLastSession()
     m_app.reset();   // quits
 
     const QDir data(QDir(m_dir->path()).filePath("data"));
-    QVERIFY(data.exists("last.appsession"));
+    QVERIFY(data.exists("last.rigtune"));
     QVERIFY(!data.exists("running"));
-    QVERIFY(!data.exists("autosave.appsession"));
+    QVERIFY(!data.exists("autosave.rigtune"));
 
     m_app = makeApp(m_dir->path());
     m_app->startUp();
@@ -805,11 +805,11 @@ void TestViewModels::recoveryAfterACrash()
     const QDir data(QDir(m_dir->path()).filePath("data"));
     QVERIFY(data.exists("running"));
     QVERIFY(QFile::copy(data.filePath("running"), data.filePath("running.crash")));
-    QVERIFY(QFile::copy(data.filePath("autosave.appsession"), data.filePath("autosave.crash")));
+    QVERIFY(QFile::copy(data.filePath("autosave.rigtune"), data.filePath("autosave.crash")));
     m_app.reset();
-    QVERIFY(QFile::remove(data.filePath("last.appsession")));
+    QVERIFY(QFile::remove(data.filePath("last.rigtune")));
     QVERIFY(QFile::rename(data.filePath("running.crash"), data.filePath("running")));
-    QVERIFY(QFile::rename(data.filePath("autosave.crash"), data.filePath("autosave.appsession")));
+    QVERIFY(QFile::rename(data.filePath("autosave.crash"), data.filePath("autosave.rigtune")));
 
     m_app = makeApp(m_dir->path());
     m_app->startUp();
@@ -820,7 +820,7 @@ void TestViewModels::recoveryAfterACrash()
     // quit with the question open
     m_app.reset();
     QVERIFY(data.exists("running"));
-    QVERIFY(data.exists("autosave.appsession"));
+    QVERIFY(data.exists("autosave.rigtune"));
 
     m_app = makeApp(m_dir->path());
     m_app->startUp();
@@ -835,18 +835,18 @@ void TestViewModels::recoveryAfterACrash()
     // again, and this time start fresh
     QVERIFY(m_app->session()->autosaveNow());
     QVERIFY(QFile::copy(data.filePath("running"), data.filePath("running.crash")));
-    QVERIFY(QFile::copy(data.filePath("autosave.appsession"), data.filePath("autosave.crash")));
+    QVERIFY(QFile::copy(data.filePath("autosave.rigtune"), data.filePath("autosave.crash")));
     m_app.reset();
-    QFile::remove(data.filePath("last.appsession"));
+    QFile::remove(data.filePath("last.rigtune"));
     QVERIFY(QFile::rename(data.filePath("running.crash"), data.filePath("running")));
-    QVERIFY(QFile::rename(data.filePath("autosave.crash"), data.filePath("autosave.appsession")));
+    QVERIFY(QFile::rename(data.filePath("autosave.crash"), data.filePath("autosave.rigtune")));
     m_app = makeApp(m_dir->path());
     m_app->startUp();
     QVERIFY(m_app->session()->recoveryAvailable());
     m_app->session()->discardRecovery();
     QVERIFY(!m_app->session()->recoveryAvailable());
     QCOMPARE(m_app->traces()->rowCount(), 0);
-    QVERIFY(!data.exists("autosave.appsession"));
+    QVERIFY(!data.exists("autosave.rigtune"));
     QVERIFY(data.exists("running"));
 }
 

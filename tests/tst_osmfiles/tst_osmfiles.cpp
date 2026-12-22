@@ -330,13 +330,13 @@ void TestOsmFiles::opensEveryItemType()
     QVERIFY(banners.text().startsWith("Opened an Open Sound Meter 1.5 file. Saving will use the "));
     QCOMPARE(session().title(), QString("session"));
     QVERIFY(session().fileUrl().isEmpty());
-    QCOMPARE(QFileInfo(session().suggestedFile().toLocalFile()).fileName(), QString("session.appsession"));
+    QCOMPARE(QFileInfo(session().suggestedFile().toLocalFile()).fileName(), QString("session.rigtune"));
     QVERIFY(!session().modified());
     QVERIFY(!m_app->undo()->canUndo());
 
     // a session of this app's own takes the banner away
     QVERIFY(session().saveAs(QUrl::fromLocalFile(temp("own"))));
-    QVERIFY(session().open(QUrl::fromLocalFile(temp("own.appsession"))));
+    QVERIFY(session().open(QUrl::fromLocalFile(temp("own.rigtune"))));
     QVERIFY(banners.id() != QString("osm"));
 }
 
@@ -380,7 +380,7 @@ void TestOsmFiles::ownFormatKeepsEveryType()
     QVERIFY(session().saveAs(QUrl::fromLocalFile(temp("own"))));
     session().newSession();
     QCOMPARE(traces().rowCount(), 0);
-    QVERIFY(session().open(QUrl::fromLocalFile(temp("own.appsession"))));
+    QVERIFY(session().open(QUrl::fromLocalFile(temp("own.rigtune"))));
     QCOMPARE(traces().rowCount(), 10);
     QCOMPARE(traces().groups().size(), 1);
     QVERIFY(session().exportOsm(QUrl::fromLocalFile(temp("again.osm"))));
@@ -426,7 +426,7 @@ void TestOsmFiles::saveNeverWritesTheOsmFile()
     QVERIFY(session().open(QUrl::fromLocalFile(copy)));
     QVERIFY(!session().save());   // asks for a file
     QVERIFY(session().saveAs(QUrl::fromLocalFile(copy)));
-    QCOMPARE(session().fileUrl(), QUrl::fromLocalFile(temp("show.appsession")));
+    QCOMPARE(session().fileUrl(), QUrl::fromLocalFile(temp("show.rigtune")));
     QCOMPARE(readJson(copy), before);
 }
 
@@ -527,7 +527,7 @@ void TestOsmFiles::ownFormatIgnoresUnknownKeys()
 {
     QVERIFY(session().open(QUrl::fromLocalFile(fixture("session.osm"))));
     QVERIFY(session().saveAs(QUrl::fromLocalFile(temp("own"))));
-    auto root = readJson(temp("own.appsession"));
+    auto root = readJson(temp("own.rigtune"));
     root["later"] = QJsonObject{{"anything", 1}};
     auto app = root["app"].toObject();
     app["panels"] = QJsonArray{1, 2, 3};
@@ -545,10 +545,10 @@ void TestOsmFiles::ownFormatIgnoresUnknownKeys()
     }
     engine["list"] = list;
     root["engine"] = engine;
-    writeBytes(temp("later.appsession"), QJsonDocument(root).toJson());
+    writeBytes(temp("later.rigtune"), QJsonDocument(root).toJson());
 
     session().newSession();
-    QVERIFY(session().open(QUrl::fromLocalFile(temp("later.appsession"))));
+    QVERIFY(session().open(QUrl::fromLocalFile(temp("later.rigtune"))));
     QCOMPARE(traces().rowCount(), 10);
     QVERIFY(session().exportOsm(QUrl::fromLocalFile(temp("later.osm"))));
     // A group keeps its own keys as the file had them, unknown ones too.

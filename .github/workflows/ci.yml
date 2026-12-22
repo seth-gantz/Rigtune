@@ -285,15 +285,15 @@ jobs:
         run: |
           case "$RUNNER_OS" in
             Linux)
-              app=build/app/app
+              app=build/app/rigtune
               env -u QT_QPA_PLATFORM xvfb-run -a -s "$XVFB_SCREEN" "$app" --benchmark \
                 | tee benchmark-app-llvmpipe-default.txt
               env -u QT_QPA_PLATFORM LP_NUM_THREADS=2 xvfb-run -a -s "$XVFB_SCREEN" "$app" --benchmark --check \
                 | tee benchmark-app.txt ;;
             macOS)
-              env -u QT_QPA_PLATFORM build/app/app.app/Contents/MacOS/app --benchmark --check | tee benchmark-app.txt ;;
+              env -u QT_QPA_PLATFORM build/app/RigTune.app/Contents/MacOS/RigTune --benchmark --check | tee benchmark-app.txt ;;
             Windows)
-              env -u QT_QPA_PLATFORM build/app/app.exe --benchmark | tee benchmark-app.txt ;;
+              env -u QT_QPA_PLATFORM build/app/RigTune.exe --benchmark | tee benchmark-app.txt ;;
           esac
 
       - name: Benchmark summary

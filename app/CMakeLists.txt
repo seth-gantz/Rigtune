@@ -42,7 +42,13 @@ app_warnings(app_benchmark)
 # the QML modules App.ViewModels, App.Charts and App.Ui, compiled ahead of
 # time by qmlcachegen.
 qt_add_executable(app_executable WIN32 MACOSX_BUNDLE main.cpp)
-set_target_properties(app_executable PROPERTIES OUTPUT_NAME "${APP_ID}")
+# RigTune.app and RigTune.exe; rigtune on Linux, as executables there are
+# named (D77)
+if(APPLE OR WIN32)
+    set_target_properties(app_executable PROPERTIES OUTPUT_NAME "${APP_NAME}")
+else()
+    set_target_properties(app_executable PROPERTIES OUTPUT_NAME "${APP_ID}")
+endif()
 target_link_libraries(app_executable PRIVATE
     app_services app_viewmodels app_viewmodelsplugin app_ui app_uiplugin app_style app_styleplugin
     app_charts app_chartsplugin

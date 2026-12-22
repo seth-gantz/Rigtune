@@ -52,7 +52,8 @@ Item {
         switch (plotType) {
         case LayoutViewModel.Magnitude:
         case LayoutViewModel.CompareDifference: return FrequencyPlot.Magnitude
-        case LayoutViewModel.Phase: return FrequencyPlot.Phase
+        case LayoutViewModel.Phase:
+        case LayoutViewModel.CompareDifferencePhase: return FrequencyPlot.Phase
         case LayoutViewModel.Coherence: return FrequencyPlot.Coherence
         case LayoutViewModel.GroupDelay: return FrequencyPlot.GroupDelay
         case LayoutViewModel.Rta: return FrequencyPlot.Rta
@@ -70,6 +71,7 @@ Item {
     readonly property bool needsReference: frequencyType >= 0 ? frequencyType !== FrequencyPlot.Rta
                                                               : timeType === TimePlot.Impulse || timeType === TimePlot.Step
     readonly property bool difference: plotType === LayoutViewModel.CompareDifference
+                                       || plotType === LayoutViewModel.CompareDifferencePhase
     readonly property bool splPanel: plotType === LayoutViewModel.SplPanel
     readonly property var plotTraces: difference ? app.compare.differenceTraces
                                     : needsReference ? traces.transferTraces : traces.chartTraces
@@ -222,8 +224,10 @@ Item {
         id: frequencyComponent
         FrequencyPlotView {
             type: plotSlot.frequencyType
-            customTitle: plotSlot.difference ? plotSlot.app.compare.differenceTitle : ""
-            centredRange: plotSlot.difference
+            customTitle: plotSlot.plotType === LayoutViewModel.CompareDifferencePhase
+                         ? qsTr("Phase difference A \u2212 B")
+                         : plotSlot.difference ? plotSlot.app.compare.differenceTitle : ""
+            centredRange: plotSlot.plotType === LayoutViewModel.CompareDifference
             traces: plotSlot.plotTraces
             axis: plotSlot.axis
             xLabels: plotSlot.xLabels

@@ -143,8 +143,11 @@ QString LayoutViewModel::plotSummary(const QVariantList &plots, int traces, doub
     bool frequencyPlot = false;
     for (const auto &plot : plots) {
         const int type = plot.toMap().value(QStringLiteral("type"), plot).toInt();
-        frequencyPlot = frequencyPlot || type <= GroupDelay || type == CompareDifference;
-        QString name = type == CompareDifference ? tr("Difference") : names.value(type);
+        frequencyPlot = frequencyPlot || type <= GroupDelay || type == CompareDifference
+                        || type == CompareDifferencePhase;
+        QString name = type == CompareDifference        ? tr("Difference")
+                       : type == CompareDifferencePhase ? tr("Phase difference")
+                                                        : names.value(type);
         // "Magnitude and phase plots": capitals only first, and in RTA, SPL
         if (!shown.isEmpty() && name != name.toUpper()) {
             name[0] = name[0].toLower();

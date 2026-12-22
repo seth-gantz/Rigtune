@@ -1351,13 +1351,23 @@ TestCase {
         verify(app.compare.active, "and Compare stays")
         find("plotStack").focusFirst()
         keyClick(Qt.Key_Right)
-        // the readout's last row is the difference, magnitude only
+        // the difference's plots: below Magnitude, and its phase below Phase
+        // (D76), a fifth of the stack each
+        compare(app.layout.layout, LayoutViewModel.TransferFunction)
+        const stackPlots = find("plotStack").plots
+        compare(stackPlots.map(p => p.type),
+                [LayoutViewModel.Magnitude, LayoutViewModel.CompareDifference, LayoutViewModel.Phase,
+                 LayoutViewModel.CompareDifferencePhase, LayoutViewModel.Coherence])
+        compare(stackPlots[1].share, 0.2)
+        compare(stackPlots[3].share, 0.2)
+        fuzzyCompare(stackPlots.reduce((sum, p) => sum + p.share, 0), 1, 1e-12)
+        // the readout's last row is the difference: magnitude and phase
         const readout = find("readout")
         tryVerify(() => readout.visible && readout.rowCount === app.traces.count + 1, 2000,
                   "a row for each trace, dimmed or not, and the difference")
         const last = readout.rows[readout.rowCount - 1]
         compare(last.name, app.compare.differenceTitle)
-        compare(last.values.length, 1)
+        compare(last.values.length, 2)
         keyClick(Qt.Key_Return)
         keyClick(Qt.Key_Escape)
         verify(app.compare.active, "Esc unpins the crosshair, and Compare stays")

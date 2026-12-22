@@ -9,7 +9,8 @@ import App.Ui
 // The crosshair readout box (DESIGN.md §5.5): the frequency with its period
 // and wavelength, then one row per visible trace with its value in every
 // frequency plot of the stack, in tabular figures so they do not jitter.
-// While Compare shows its difference, a last row gives A − B in dB (D66).
+// While Compare shows its difference, a last row gives A − B in dB, and
+// its phase while a Phase plot is shown (D66, D76).
 Rectangle {
     id: box
 
@@ -42,10 +43,12 @@ Rectangle {
         frequency: isNaN(box.frequency) ? 1000 : box.frequency
         active: box.wanted
     }
-    // magnitude only: the difference's phase waits for open question 20
+    // the difference's magnitude, and its phase while a Phase plot shows
+    // the phase difference (D76)
     CrosshairReadout {
         id: differenceReadout
-        types: [FrequencyPlot.Magnitude]
+        types: box.types.indexOf(FrequencyPlot.Phase) >= 0 ? [FrequencyPlot.Magnitude, FrequencyPlot.Phase]
+                                                           : [FrequencyPlot.Magnitude]
         frequency: readout.frequency
         pointsPerOctave: readout.pointsPerOctave
         feet: readout.feet

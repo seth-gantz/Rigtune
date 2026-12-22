@@ -18,9 +18,9 @@ class Union;
 // and B (before), drawn as usual while every other trace is dimmed; a
 // Before/After toggle; and the difference A − B as a plot of its own,
 // below Magnitude. The difference is the engine's Union, Subtract in the
-// dB type, which gives magnitude A (dB) − magnitude B (dB) at every bin
-// (tst_union). Its phase is mirrored in half the bins (U19), so until
-// that is fixed the plot shows magnitude only (D66).
+// dB type, which gives magnitude A (dB) − magnitude B (dB) at every bin,
+// and the phase of A relative to B (tst_union; fix 21). The phase
+// difference has its own plot below Phase, when one is shown (D76).
 class CompareViewModel : public QObject
 {
     Q_OBJECT

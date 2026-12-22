@@ -189,7 +189,7 @@ PLAN.md §4.1 step 8. Each v1 row above was looked up in the app and its code, a
 | 2 | Snapshot ("Store") | `tst_undo` row "store snapshot" |
 | 2 | Store all | `tst_undo` row "store all" |
 | 2 | Average of several traces | `tst_viewmodels::averageAndDependents`; `tst_undo` row "average" |
-| 2 | Difference A − B | `tst_viewmodels::compareDifference`, `compareChoosesAAndB`; `tst_union` (U19 an expected failure, open question 20) |
+| 2 | Difference A − B | `tst_viewmodels::compareDifference`, `compareChoosesAAndB`; `tst_union` (U19, fixed by fix 21); `tst_setupflow::test_keyboardOnly` (the phase difference plot and readout row, D76) |
 | 2 | Show hidden traces | `tst_viewmodels::sectionsAndOrder`; `tst_undo` row "show all" |
 | 2 | Clone trace | `tst_undo` row "duplicate"; `tst_viewmodels::duplicateNames` |
 | 2 | Delete trace | `tst_undo` rows "delete …", `undoneDeletionComesBackMeasuring` |

@@ -21,6 +21,20 @@
 #include <QJsonArray>
 #include <cmath>
 
+namespace {
+
+// The phase of a relative to b, as a unit vector: a * conj(b), normalised.
+// Subtract and Diff took its cosine from the dot product, which is right,
+// but its sign from sin a - sin b, the sign of sin(a - b) only where
+// cos a + cos b > 0, so about half the bins read -x for x (U19, fix 21).
+// NaN where either is 0, as before; calc*() then write 0 degrees.
+Complex relativePhase(const Complex &a, const Complex &b)
+{
+    return (a * b.conjugate()).normalize();
+}
+
+} // namespace
+
 std::mutex Union::s_calcmutex = std::mutex();
 
 Union::Union(QObject *parent): Abstract::Source(parent),
@@ -275,10 +289,7 @@ void Union::calcPolar(unsigned int count, const Shared::Source &primary) noexcep
                 case Diff:
                 case Subtract: {
                     magnitude = std::abs(magnitude - (*it)->magnitudeRaw(i));
-                    auto p = phase.real * (*it)->phase(i).real + phase.imag * (*it)->phase(i).imag;
-                    auto sign = (phase.imag - (*it)->phase(i).imag > 0 ? 1 : -1);
-                    phase.real = p / (phase.abs() * (*it)->phase(i).abs());
-                    phase.imag = sign * std::sqrt(1 - phase.real * phase.real);
+                    phase = relativePhase(phase, (*it)->phase(i));
                     module -= (*it)->module(i);
                 }
                 break;
@@ -465,10 +476,7 @@ void Union::calcdB(unsigned int count, const Shared::Source &primary) noexcept
                 case Diff:
                 case Subtract: {
                     magnitude -= (*it)->magnitude(i);
-                    auto p = phase.real * (*it)->phase(i).real + phase.imag * (*it)->phase(i).imag;
-                    auto sign = (phase.imag - (*it)->phase(i).imag > 0 ? 1 : -1);
-                    phase.real = p / (phase.abs() * (*it)->phase(i).abs());
-                    phase.imag = sign * std::sqrt(1 - phase.real * phase.real);
+                    phase = relativePhase(phase, (*it)->phase(i));
                     module -= 20.f * std::log10((*it)->module(i));
                 }
                 break;
@@ -546,10 +554,7 @@ void Union::calcPower(unsigned int count, const Shared::Source &primary) noexcep
                 case Diff:
                 case Subtract: {
                     magnitude -= std::pow((*it)->magnitudeRaw(i), 2);
-                    auto p = phase.real * (*it)->phase(i).real + phase.imag * (*it)->phase(i).imag;
-                    auto sign = (phase.imag - (*it)->phase(i).imag > 0 ? 1 : -1);
-                    phase.real = p / (phase.abs() * (*it)->phase(i).abs());
-                    phase.imag = sign * std::sqrt(1 - phase.real * phase.real);
+                    phase = relativePhase(phase, (*it)->phase(i));
                     module -= std::pow((*it)->module(i), 2);
                 }
                 break;

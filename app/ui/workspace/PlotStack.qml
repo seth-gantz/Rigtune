@@ -17,15 +17,22 @@ Pane {
     property bool modalOpen: false
     readonly property TracesViewModel traces: app.traces
     // the layout's plots, and while Compare shows the difference, its plot
-    // directly below Magnitude (first without one), taking a quarter (§8)
+    // directly below Magnitude (first without one), taking a quarter (§8);
+    // with a Phase plot, the phase difference below it too, and the two
+    // take a fifth each (D76)
     readonly property bool differenceShown: app.compare.differenceTraces.length > 0
     readonly property var plots: {
         const list = app.layout.plots
         if (!differenceShown)
             return list
-        const scaled = list.map(p => ({type: p.type, share: p.share * 0.75}))
+        const phase = list.findIndex(p => p.type === LayoutViewModel.Phase)
+        const share = phase >= 0 ? 0.2 : 0.25
+        const rest = 1 - (phase >= 0 ? 2 : 1) * share
+        const scaled = list.map(p => ({type: p.type, share: p.share * rest}))
+        if (phase >= 0)
+            scaled.splice(phase + 1, 0, {type: LayoutViewModel.CompareDifferencePhase, share: share})
         const magnitude = scaled.findIndex(p => p.type === LayoutViewModel.Magnitude)
-        scaled.splice(magnitude + 1, 0, {type: LayoutViewModel.CompareDifference, share: 0.25})
+        scaled.splice(magnitude + 1, 0, {type: LayoutViewModel.CompareDifference, share: share})
         return scaled
     }
     // the plots' heights, from the layout until a divider is dragged
@@ -76,7 +83,7 @@ Pane {
         const list = []
         for (let i = 0; i < plotRepeater.count; ++i) {
             const slot = slotAt(i)
-            if (slot && slot.plotType !== LayoutViewModel.CompareDifference)
+            if (slot && !slot.difference)
                 list.push(slot.viewState())
         }
         return {
@@ -92,7 +99,7 @@ Pane {
         let n = 0
         for (let i = 0; i < plotRepeater.count; ++i) {
             const slot = slotAt(i)
-            if (slot && slot.plotType !== LayoutViewModel.CompareDifference)
+            if (slot && !slot.difference)
                 slot.applyViewState(list[n++])
         }
         const saved = state.shares ? Array.from(state.shares) : []

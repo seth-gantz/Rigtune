@@ -1090,9 +1090,9 @@ void TestViewModels::plotSummaryReadsThePlots()
     QCOMPARE(layout.plotSummary({plot(LayoutViewModel::Magnitude)}, 3, 20, 20000, 1250, false),
              QString("Magnitude plot, 3 traces, 20 hertz to 20 kilohertz, crosshair at 1.25 kilohertz"));
     QCOMPARE(layout.plotSummary({plot(LayoutViewModel::Magnitude), plot(LayoutViewModel::CompareDifference),
-                                 plot(LayoutViewModel::Phase)},
+                                 plot(LayoutViewModel::Phase), plot(LayoutViewModel::CompareDifferencePhase)},
                                 1, 20, 20000, 1000, true),
-             QString("Magnitude, difference and phase plots, 1 trace, 20 hertz to 20 kilohertz, "
+             QString("Magnitude, difference, phase and phase difference plots, 1 trace, 20 hertz to 20 kilohertz, "
                      "crosshair pinned at 1 kilohertz"));
     QCOMPARE(layout.plotSummary({plot(LayoutViewModel::Rta), plot(LayoutViewModel::SplPanel)}, 0, 31.5, 16000, none, false),
              QString("RTA and SPL plots, 0 traces, 31.5 hertz to 16 kilohertz"));

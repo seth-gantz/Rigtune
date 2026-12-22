@@ -9,8 +9,9 @@
  *  types. These tests check the dB type, the one that subtracts levels:
  *  - Subtract gives A − B in dB at every bin;
  *  - Diff gives |A − B|, so it loses which trace is louder;
- *  - the phase of both is mirrored, −x for x, in about half the bins
- *    (tests/README.md U19).
+ *  - the phase is that of A relative to B, in the Polar, dB and Power
+ *    types (Diff: its size), at every bin. It used to read mirrored, −x
+ *    for x, in about half the bins (tests/README.md U19, fixed by fix 21).
  *
  *  Input: two fake sources with the bins of FFT 16384 at 48 kHz, and per-bin
  *  values drawn from fixed seeds.
@@ -59,10 +60,11 @@ public:
 };
 
 // A union of `a` minus `b`, calculated once
-std::shared_ptr<Union> difference(const Shared::Source &a, const Shared::Source &b, Union::Operation operation)
+std::shared_ptr<Union> difference(const Shared::Source &a, const Shared::Source &b, Union::Operation operation,
+                                  Union::Type type = Union::dB)
 {
     auto result = std::make_shared<Union>();
-    result->setType(Union::dB);
+    result->setType(type);
     result->setOperation(operation);
     result->setSource(0, a);
     result->setSource(1, b);
@@ -91,6 +93,7 @@ class TestUnion : public QObject
 private slots:
     void subtractGivesTheDifferenceInDecibels();
     void diffLosesWhichIsLouder();
+    void subtractPhase_data();
     void subtractPhase();
 };
 
@@ -148,58 +151,66 @@ void TestUnion::diffLosesWhichIsLouder()
     QVERIFY(quieter > FFT / 8);   // random levels: about half the bins
 }
 
-// Subtract, dB type: the phase should be that of A relative to B,
-// arg(A · conj B). Union takes the cosine from the dot product of the two
-// unit vectors, which is right, but the sign from sin A − sin B. Since
-// sin A − sin B = 2 cos((A + B) / 2) sin((A − B) / 2),
-// sin(A − B) = 2 cos((A − B) / 2) sin((A − B) / 2), and
-// cos A + cos B = 2 cos((A + B) / 2) cos((A − B) / 2), the two signs agree
-// only when cos A + cos B > 0. Elsewhere, about half the bins, the
-// difference reads mirrored: −x for x (U19).
+// Subtract and Diff: the phase is that of A relative to B, arg(A · conj B),
+// in the Polar, dB and Power types, which share the code (Vector subtracts
+// the complex values instead); Diff writes its size, |arg(A · conj B)|.
+// Union took the cosine from the dot product of the two unit vectors, but
+// the sign from sin A − sin B. Since
+// sin A − sin B = 2 cos((A + B) / 2) sin((A − B) / 2) and
+// cos A + cos B = 2 cos((A + B) / 2) cos((A − B) / 2), that is the sign of
+// sin(A − B) only when cos A + cos B > 0: elsewhere, about half the bins,
+// the phase read mirrored, −x for x (U19). Fix 21 takes A · conj B,
+// normalised. The phase read here in double, from the stored unit vector.
 //
-// Tolerance 1e-3 rad (0.06°) for a bin to count as right or as mirrored:
-// Union recovers the sine as sqrt(1 − p²) from the cosine p, which loses
-// precision as p nears ±1; with p rounded to 6e-8 (float), the angle error
-// peaks near sqrt(2 · 6e-8) = 3.5e-4 rad. Skipped: bins within 1e-3 rad of
-// 0 or π, where a mirrored angle is the same angle, and bins with
-// |cos A + cos B| < 1e-3, where the sign follows float rounding.
+// Tolerance, Subtract: 4e-7 rad. The phase goes through about six float
+// roundings: the product's two multiplications and a sum, normalising (a
+// square root and a division), and calc()'s final normalise. Each moves a
+// unit vector's direction by at most u = 6e-8 rad: 3.6e-7 in all.
+// Diff adds arg() (atan2f, within 2 ulp of a result up to pi, 4.8e-7) and
+// polar() (cosf and sinf, 1.2e-7), so 1e-6 rad.
+void TestUnion::subtractPhase_data()
+{
+    QTest::addColumn<int>("operation");
+    QTest::addColumn<int>("type");
+    QTest::addColumn<double>("tolerance");
+    QTest::newRow("Subtract, dB") << int(Union::Subtract) << int(Union::dB) << 4e-7;
+    QTest::newRow("Subtract, Polar") << int(Union::Subtract) << int(Union::Polar) << 4e-7;
+    QTest::newRow("Subtract, Power") << int(Union::Subtract) << int(Union::Power) << 4e-7;
+    QTest::newRow("Diff, dB") << int(Union::Diff) << int(Union::dB) << 1e-6;
+}
+
 void TestUnion::subtractPhase()
 {
+    QFETCH(int, operation);
+    QFETCH(int, type);
+    QFETCH(double, tolerance);
     const Shared::Source a(std::make_shared<FakeSource>(1));
     const Shared::Source b(std::make_shared<FakeSource>(2));
-    const auto result = difference(a, b, Union::Subtract);
+    const auto result = difference(a, b, static_cast<Union::Operation>(operation), static_cast<Union::Type>(type));
+    const bool size = operation == Union::Diff;
 
-    unsigned int right = 0, mirrored = 0, skipped = 0, misread = 0;
-    double worstRight = 0;
+    double worst = 0;
+    unsigned int worstAt = 0, wouldMirror = 0;
     result->lock();
     for (unsigned int i = 0; i < result->frequencyDomainSize(); ++i) {
-        const double expected = relativePhase(a->phase(i), b->phase(i));
+        const double relative = relativePhase(a->phase(i), b->phase(i));
+        const double expected = size ? std::abs(relative) : relative;
+        const Complex phase = result->phase(i);
+        const double read = std::atan2(double(phase.imag), double(phase.real));
+        const double error = std::abs(wrapped(read - expected));
+        if (!(error <= worst)) {
+            worst = error;
+            worstAt = i;
+        }
+        // the bins that used to read mirrored
         const double cosSum = std::cos(double(a->phase(i).arg())) + std::cos(double(b->phase(i).arg()));
-        if (std::abs(expected) < 1e-3 || M_PI - std::abs(expected) < 1e-3 || std::abs(cosSum) < 1e-3) {
-            ++skipped;
-            continue;
-        }
-        const double read = result->phase(i).arg();
-        const bool predictedMirrored = cosSum < 0;
-        if (std::abs(wrapped(read - expected)) <= 1e-3) {
-            ++right;
-            worstRight = std::max(worstRight, std::abs(wrapped(read - expected)));
-            misread += predictedMirrored ? 1 : 0;
-        } else if (std::abs(wrapped(read + expected)) <= 1e-3) {
-            ++mirrored;
-            misread += predictedMirrored ? 0 : 1;
-        } else {
-            ++misread;
-        }
+        wouldMirror += cosSum < 0 && std::abs(std::sin(relative)) > 1e-3 ? 1 : 0;
     }
     result->unlock();
-    qInfo("right %u (worst %.2g rad), mirrored %u, skipped %u", right, worstRight, mirrored, skipped);
+    qInfo("worst %.2g rad at bin %u; %u bins read mirrored before fix 21", worst, worstAt, wouldMirror);
 
-    // every bin is right or mirrored as cos A + cos B predicts
-    QCOMPARE(misread, 0u);
-    QVERIFY(skipped < FFT / 100);
-    OSM_EXPECT_FAIL_UNTRACKED("", "U19");
-    QCOMPARE(mirrored, 0u);
+    QVERIFY2(wouldMirror > FFT / 8, "the data reaches the bins U19 got wrong");
+    QVERIFY2(worst <= tolerance, qPrintable(QString("%1 rad at bin %2").arg(worst).arg(worstAt)));
 }
 
 QTEST_GUILESS_MAIN(TestUnion)

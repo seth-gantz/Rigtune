@@ -135,3 +135,11 @@ the 1800 arrays.
    (U6), the meters' NaN and buffer handling (U4, U5), the chart banding
    (U10, #134) and thread safety (U11).
 
+
+Later approved fixes on `v2` that change nothing the cases reach leave the
+reference as it is, and `fixes` without them:
+
+* **Fix 21** (U19, Union's Subtract and Diff phase). The runner's only union
+  is the Diff in the fixture session, and a union saves its settings, not
+  its data. A Qt 5 build of `fixes` with the fix applied gave all 1800
+  arrays bit-identical to the reference.

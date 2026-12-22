@@ -36,10 +36,10 @@ public:
     Q_ENUM(Layout)
 
     // The plot types of the Custom layout (§5.2), in its list order, and
-    // the SPL panel (§7). CompareDifference is Compare's own plot (§8),
-    // which no layout offers.
+    // the SPL panel (§7). CompareDifference and CompareDifferencePhase are
+    // Compare's own plots (§8, D76), which no layout offers.
     enum PlotType { Magnitude, Phase, Coherence, Rta, GroupDelay, ImpulseResponse, StepResponse, LevelOverTime,
-                    SpectrogramPlot, SplPanel, CompareDifference };
+                    SpectrogramPlot, SplPanel, CompareDifference, CompareDifferencePhase };
     Q_ENUM(PlotType)
 
     static constexpr int MAX_PLOTS = 4;

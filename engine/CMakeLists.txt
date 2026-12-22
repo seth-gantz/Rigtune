@@ -150,16 +150,25 @@ elseif(WIN32)
         # third_party/asiosdk (ARCHITECTURE.md §8). The SDK includes its own
         # headers relative to its root ("host/asiodrivers.h") and to each
         # folder ("asio.h"), so all of them go on the include path.
+        #
+        # The SDK's sources are a library of their own that does not link Qt.
+        # Qt's CMake defines UNICODE for every target that links Qt, and
+        # asiolist.cpp passes char strings to the generic Windows calls
+        # (RegOpenKey, RegQueryValueEx, CharLowerBuff), which then become the
+        # wide-character ones and do not compile. Its headers use char and
+        # int32_t only, so the plugin, built with UNICODE, sees the same types.
+        # The SDK files get no warning flags: they are not ours to fix.
         set(ASIOSDK ${PROJECT_SOURCE_DIR}/third_party/asiosdk)
-        target_sources(engine_audio PRIVATE
-            audio/plugins/asioplugin.cpp
+        add_library(asiosdk STATIC
             ${ASIOSDK}/common/asio.cpp
             ${ASIOSDK}/host/asiodrivers.cpp
             ${ASIOSDK}/host/pc/asiolist.cpp)
-        target_include_directories(engine_audio PRIVATE
+        target_include_directories(asiosdk PUBLIC
             ${ASIOSDK} ${ASIOSDK}/common ${ASIOSDK}/host ${ASIOSDK}/host/pc)
+        target_link_libraries(asiosdk PUBLIC ole32 advapi32)
+        target_sources(engine_audio PRIVATE audio/plugins/asioplugin.cpp)
         target_compile_definitions(engine_audio PUBLIC USE_ASIO)
-        target_link_libraries(engine_audio PUBLIC advapi32)
+        target_link_libraries(engine_audio PRIVATE asiosdk)
     endif()
 elseif(UNIX)
     find_package(ALSA REQUIRED)

@@ -309,6 +309,8 @@ What the SDK 2.3.5 package says, read on 2026-12-20:
   * The details are in DESIGN.md §16.1 and §6.1, and PLAN.md Phase 5.
 * **Build.** SDK 2.3.5 includes its own headers by paths relative to the SDK root (`"host/asiodrivers.h"`, `"common/iasiodrv.h"`). The build therefore adds the SDK root to the include path. OSM's qmake setup, which adds only `common`, `host` and `host/pc`, would not compile against 2.3.5.
   * The package also has a `CMakeLists.txt` (target `asiocommon`). We compile the ten files above ourselves instead, so only those files enter the build.
+  * The three SDK sources form a static library of their own, `asiosdk`, that does not link Qt. Qt's CMake defines `UNICODE` for every target that links Qt, and `host/pc/asiolist.cpp` passes `char` strings to the generic Windows calls (`RegOpenKey`, `RegQueryValueEx`, `CharLowerBuff`), which then do not compile. The SDK headers use `char` and `int32_t` only, so the plugin, which is built with `UNICODE`, sees the same types. This was found when CI first built on Windows.
+  * SDK 2.3.5 defines `ASIOInt32` as `int32_t`; older SDKs, which OSM was built against, used `long`. The plugin uses `ASIOInt32` for counts, buffer sizes and the callback signatures. Both are 32 bits on Windows, so nothing changes at run time.
   * Steinberg lists Windows 10 (x86, x86-64) and Windows 11 (x86-64, arm64) as supported.
 
 ## 9. Branding and licence

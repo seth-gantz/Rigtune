@@ -44,6 +44,10 @@ endif()
 add_compile_definitions(QT_DEPRECATED_WARNINGS QT_MESSAGELOGCONTEXT)
 if(WIN32)
     add_compile_definitions(_USE_MATH_DEFINES)
+    # Not from OpenSoundMeter.pro: <windows.h> otherwise defines min and max
+    # as macros, which breaks std::min in files that include it
+    # (app/benchmark). Qt's own qt_windows.h defines it for the same reason.
+    add_compile_definitions(NOMINMAX)
 endif()
 if(MSVC)
     # Sources contain UTF-8 symbols (−, ±) in comments.

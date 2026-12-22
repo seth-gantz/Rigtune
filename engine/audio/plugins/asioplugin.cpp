@@ -117,7 +117,7 @@ void ASIOPlugin::loadDeviceList()
         }
         info.setSampleRates(rates);
 
-        long inputCount = 0, outputCount = 0;
+        ASIOInt32 inputCount = 0, outputCount = 0;
         auto hr = ASIOGetChannels(&inputCount, &outputCount);
         if (hr != ASE_OK) {
             that->m_drivers.removeCurrentDriver();
@@ -134,7 +134,7 @@ void ASIOPlugin::loadDeviceList()
             continue;
         }
         QStringList inputs = {}, outputs = {};
-        for (long j = 0; j < inputCount; ++j) {
+        for (ASIOInt32 j = 0; j < inputCount; ++j) {
             ASIOChannelInfo channelInfo;
             channelInfo.channel = j;
             channelInfo.name[0] = '\0';
@@ -144,7 +144,7 @@ void ASIOPlugin::loadDeviceList()
             inputs << (channelInfo.name[0] != '\0' ? channelInfo.name : QString::number(j));
         }
         info.setInputChannels(inputs);
-        for (long j = 0; j < outputCount; ++j) {
+        for (ASIOInt32 j = 0; j < outputCount; ++j) {
             ASIOChannelInfo channelInfo;
             channelInfo.channel = j;
             channelInfo.isInput = ASIOFalse;
@@ -286,10 +286,10 @@ bool ASIOPlugin::startDevice(const DeviceInfo::Id &id)
     checkASIOCall(initReult, false, "ASIOInit " + m_currentDevice);
 
     struct bufferSizes {
-        long min;
-        long max;
-        long preferd;
-        long granularity;
+        ASIOInt32 min;
+        ASIOInt32 max;
+        ASIOInt32 preferd;
+        ASIOInt32 granularity;
     } bufferSizes;
     checkASIOCall(ASIOGetBufferSize(&bufferSizes.min, &bufferSizes.max, &bufferSizes.preferd, &bufferSizes.granularity),
                   false, "ASIOGetBufferSize");
@@ -473,7 +473,7 @@ template<> inline void getSample<double>(void *data, float *value, size_t channe
     float v = static_cast<float>(*pData);
     memmove(value + channelNumber + sampleNumber * channelsPerFrame, &v, sizeof(float));
 }
-ASIOTime *ASIOPlugin::processBuffers(ASIOTime *params, long doubleBufferIndex, ASIOBool directProcess)
+ASIOTime *ASIOPlugin::processBuffers(ASIOTime *params, ASIOInt32 doubleBufferIndex, ASIOBool directProcess)
 {
     if (!directProcess) {
         return nullptr;
@@ -541,12 +541,12 @@ ASIOTime *ASIOPlugin::processBuffers(ASIOTime *params, long doubleBufferIndex, A
         }
     }
     ASIOOutputReady();
-    emit runInputProcessing(m_inputBuffer, {});
+    emit runInputProcessing(m_inputBuffer, QPrivateSignal());
     return params;
 }
 
 namespace asioCallbacks {
-void bufferSwitch(long doubleBufferIndex, ASIOBool directProcess)
+void bufferSwitch(ASIOInt32 doubleBufferIndex, ASIOBool directProcess)
 {
     ASIOTime  timeInfo;
     memset (&timeInfo, 0, sizeof (timeInfo));
@@ -563,14 +563,14 @@ void sampleRateDidChange(ASIOSampleRate sRate)
         currentPlugin->sampleRateDidChange(sRate);
     }
 };
-long asioMessage(long selector, long value, void *message, double *opt)
+ASIOInt32 asioMessage(ASIOInt32 selector, ASIOInt32 value, void *message, double *opt)
 {
     Q_UNUSED(message)
     Q_UNUSED(opt)
-    long ret = 0;
+    ASIOInt32 ret = 0;
     switch (selector) {
     case kAsioSelectorSupported: {
-        QList<long> values = {
+        QList<ASIOInt32> values = {
             kAsioResetRequest,
             kAsioEngineVersion,
             kAsioResyncRequest,
@@ -602,7 +602,7 @@ long asioMessage(long selector, long value, void *message, double *opt)
     }
     return ret;
 };
-ASIOTime *bufferSwitchTimeInfo(ASIOTime *params, long doubleBufferIndex, ASIOBool directProcess)
+ASIOTime *bufferSwitchTimeInfo(ASIOTime *params, ASIOInt32 doubleBufferIndex, ASIOBool directProcess)
 {
     if (currentPlugin) {
         return currentPlugin->processBuffers(params, doubleBufferIndex, directProcess);

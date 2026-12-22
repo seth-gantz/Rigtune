@@ -28,17 +28,17 @@
 namespace audio {
 
 namespace asioCallbacks {
-void bufferSwitch(long doubleBufferIndex, ASIOBool directProcess);
+void bufferSwitch(ASIOInt32 doubleBufferIndex, ASIOBool directProcess);
 void sampleRateDidChange(ASIOSampleRate sRate);
-long asioMessage(long selector, long value, void *message, double *opt);
-ASIOTime *bufferSwitchTimeInfo(ASIOTime *params, long doubleBufferIndex, ASIOBool directProcess);
+ASIOInt32 asioMessage(ASIOInt32 selector, ASIOInt32 value, void *message, double *opt);
+ASIOTime *bufferSwitchTimeInfo(ASIOTime *params, ASIOInt32 doubleBufferIndex, ASIOBool directProcess);
 }
 
 class ASIOPlugin : public Plugin
 {
     Q_OBJECT
-    friend ASIOTime *asioCallbacks::bufferSwitchTimeInfo(ASIOTime *params, long doubleBufferIndex, ASIOBool directProcess);
-    friend long asioCallbacks::asioMessage(long selector, long value, void *message, double *opt);
+    friend ASIOTime *asioCallbacks::bufferSwitchTimeInfo(ASIOTime *params, ASIOInt32 doubleBufferIndex, ASIOBool directProcess);
+    friend ASIOInt32 asioCallbacks::asioMessage(ASIOInt32 selector, ASIOInt32 value, void *message, double *opt);
     friend void asioCallbacks::sampleRateDidChange(ASIOSampleRate sampleRate);
 
 public:
@@ -65,7 +65,7 @@ private:
     void stopAllStreams();
     DeviceInfo deviceInfo(const DeviceInfo::Id &id) const;
 
-    ASIOTime *processBuffers(ASIOTime *params, long doubleBufferIndex, ASIOBool directProcess);
+    ASIOTime *processBuffers(ASIOTime *params, ASIOInt32 doubleBufferIndex, ASIOBool directProcess);
     void processInputStreams(const QVector<float> &buffer);
     void processOutputStreams();
     void sampleRateDidChange(ASIOSampleRate sRate);

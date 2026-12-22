@@ -57,6 +57,7 @@ qt_add_qml_module(app_ui
         workspace/Inspector.qml
         workspace/MeasurementInspector.qml
         workspace/PlotSettings.qml
+        workspace/RangeDialog.qml
         workspace/PlotSlot.qml
         workspace/PlotStack.qml
         workspace/PlotsEditor.qml

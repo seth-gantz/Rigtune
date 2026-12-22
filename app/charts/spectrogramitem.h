@@ -61,7 +61,9 @@ private:
 // The spectrogram (DESIGN.md §5.2, §9.5): one trace's level per frequency
 // over time, newest at the top. Each update of the source adds a row of
 // 1/N-octave levels (1/48 octave when smoothing is Off); the frequency axis
-// is the plot stack's, so zoom and pan move it with the other plots.
+// is the plot stack's, so zoom and pan move it with the other plots. Rows
+// are coloured as they are written, so a new dB range starts again; paused,
+// it adds no rows, and resuming does not add the updates it missed.
 class SpectrogramItem : public QQuickItem
 {
     Q_OBJECT
@@ -71,6 +73,7 @@ class SpectrogramItem : public QQuickItem
     Q_PROPERTY(int pointsPerOctave READ pointsPerOctave WRITE setPointsPerOctave NOTIFY settingsChanged)
     Q_PROPERTY(qreal minDb READ minDb WRITE setMinDb NOTIFY settingsChanged)
     Q_PROPERTY(qreal maxDb READ maxDb WRITE setMaxDb NOTIFY settingsChanged)
+    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY settingsChanged)
     Q_PROPERTY(int rows READ rows CONSTANT)
     // seconds per row: a source updates every 80 ms
     Q_PROPERTY(qreal rowInterval READ rowInterval CONSTANT)
@@ -107,6 +110,11 @@ public:
         return m_maxDb;
     }
     void setMaxDb(qreal value);
+    bool paused() const
+    {
+        return m_paused;
+    }
+    void setPaused(bool value);
     int rows() const
     {
         return ROWS;
@@ -131,6 +139,7 @@ private:
     int m_pointsPerOctave = 12;
     qreal m_minDb = -90;    // OSM's defaults
     qreal m_maxDb = 10;
+    bool m_paused = false;
     quint64 m_clearGeneration = 1;
 
     // render thread

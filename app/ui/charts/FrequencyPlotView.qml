@@ -17,6 +17,8 @@ PlotFrame {
     property FrequencyAxis axis
     property int pointsPerOctave: 12
     property int coherenceMode: FrequencyPlot.CoherenceNormal
+    // below it, magnitude and phase fade; the coherence plot draws it
+    property real coherenceThreshold: 0.7
     property bool rtaSpl: false
     // Compare's difference plot (DESIGN.md §8): its own title, and a
     // magnitude range centred on 0 dB, closer in
@@ -78,8 +80,9 @@ PlotFrame {
         yAxis: valueAxisItem
         ySpacing: view.ySpacing
         color: Theme.grid
-        // the coherence threshold (§5.2): 70 %, OSM's
-        markers: view.type === FrequencyPlot.Coherence && view.coherenceMode !== FrequencyPlot.CoherenceSnr ? [70] : []
+        // the coherence threshold (§5.2): 70 % unless set, OSM's
+        markers: view.type === FrequencyPlot.Coherence && view.coherenceMode !== FrequencyPlot.CoherenceSnr
+                 ? [view.coherenceThreshold * 100] : []
         markerColor: Theme.textSecondary
     }
 
@@ -92,6 +95,7 @@ PlotFrame {
         valueAxis: valueAxisItem
         pointsPerOctave: view.pointsPerOctave
         coherenceMode: view.coherenceMode
+        coherenceThreshold: view.coherenceThreshold
         rtaSpl: view.rtaSpl
     }
 

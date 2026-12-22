@@ -100,12 +100,12 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | Magnitude | chart type | v1 | |
 | Phase (wrap range ±180° / 0–360°, rotate) | chart type | v1 | Rotate and range under the plot's settings. |
 | Coherence (normal, squared, SNR; threshold line) | chart type | v1 | Default: normal with a threshold line. Squared and SNR in plot settings. |
-| Spectrum / RTA (line, bars, lines; dBFS, SPL, phon; show and hold peaks) | chart type | v1 | Phon scale: v1.1 (needs the equal-loudness work done for target curves). |
+| Spectrum / RTA (line, bars, lines; dBFS, SPL, phon; show and hold peaks) | chart type | v1 | Line and bars; "lines" is not carried over (DESIGN D74). Phon scale: v1.1 (needs the equal-loudness work done for target curves). |
 | Impulse (linear or log Y, normalise) | chart type | v1 | |
 | Step response | chart type | v1 | Custom layout. |
 | Group delay | chart type | v1 | Custom layout. |
-| Spectrogram (one source; min/mid/max dB; pause) | chart type | v1 | |
-| Level over time (type, weighting, time; dBFS/SPL; pause) | chart type "Level" | v1 | Custom layout and the SPL view's history strip. |
+| Spectrogram (one source; min/mid/max dB; pause) | chart type | v1 | Plot settings: the colours' bottom and top levels, and Pause. The inferno map has no mid point (D74). |
+| Level over time (type, weighting, time; dBFS/SPL; pause) | chart type "Level" | v1 | Custom layout and the SPL view's history strip. dB SPL once calibrated, else dBFS (D68). |
 | Numeric meters grid (rows × columns; RMS, Peak, Crest, THD+N, Time, Leq, Gain, Delay; A/B/C/Z; Fast/Slow, Leq 1–120 min; threshold; peak hold; reset) | chart type "Numeric", `SPL/*` | v1 | SPL view (DESIGN.md §7). |
 | Phase delay, crest factor, Nyquist | "Experiment functions" only | v1.1 | Experimental in OSM; not needed for the v1 workflows. |
 | Magnitude "Impedance" mode (sensor resistor) | Magnitude properties | v1.1 | Specialist (loudspeaker impedance). |

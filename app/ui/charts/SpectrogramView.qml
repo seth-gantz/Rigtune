@@ -17,7 +17,7 @@ PlotFrame {
     frequencyAxis: axis
     yAxis: timeAxis
     rightMargin: 64
-    title: qsTr("Spectrogram")
+    title: spectrogramItem.paused ? qsTr("Spectrogram, paused") : qsTr("Spectrogram")
     unit: spectrogramItem.trace ? spectrogramItem.trace.name : ""
 
     readonly property real history: spectrogramItem.rows * spectrogramItem.rowInterval
@@ -45,6 +45,7 @@ PlotFrame {
 
     Spectrogram {
         id: spectrogramItem
+        objectName: "spectrogram"
         anchors.fill: parent
         axis: view.axis
         pointsPerOctave: view.pointsPerOctave

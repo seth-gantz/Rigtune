@@ -88,6 +88,7 @@ PlotFrame {
 
     TimePlot {
         id: plot
+        objectName: "timePlot"
         anchors.fill: parent
         type: view.type
         timeAxis: timeAxisItem

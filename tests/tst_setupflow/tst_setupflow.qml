@@ -814,6 +814,186 @@ TestCase {
     // DESIGN.md §17.2, PLAN.md §4.2: with accessibility on, as a screen
     // reader turns it on, no control in Setup, the workspace or a dialog
     // lacks a role or a name; and the banner area announces.
+    // The settings OSM's chart properties had (PARITY.md §5, D74): phase
+    // rotation, the coherence threshold, the spectrogram's colours and
+    // pause, the level plot's metric and pause, Set range… with exact
+    // numbers, and pinch zoom; layout presets keep the new settings.
+    function test_plotSettings() {
+        harness.setAccessibilityActive(true)
+        try {
+            plotSettings()
+        } finally {
+            harness.setAccessibilityActive(false)
+        }
+    }
+    function plotSettings() {
+        unnamedCount = 0
+        app.setup.close()
+        tryVerify(() => !app.setup.open)
+        verify(app.traces.newMeasurement() >= 0)
+        app.layout.customPlots = [LayoutViewModel.Phase, LayoutViewModel.Coherence,
+                                  LayoutViewModel.SpectrogramPlot, LayoutViewModel.LevelOverTime]
+        app.layout.layout = LayoutViewModel.Custom
+        waitForPolish(window)
+        const slots = [0, 1, 2, 3].map(i => find("plotSlot" + i))
+        compare(slots.map(s => s.plotType), [LayoutViewModel.Phase, LayoutViewModel.Coherence,
+                                             LayoutViewModel.SpectrogramPlot, LayoutViewModel.LevelOverTime])
+        const settingsOf = (slot) => {
+            const popup = findChild(slot, "plotSettings")
+            mouseClick(findChild(slot, "plotSettingsButton"))
+            tryVerify(() => popup.opened, 1000, "the plot's settings")
+            waitForPolish(window)
+            return popup
+        }
+        const closeSettings = (popup) => {
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !popup.opened, 1000)
+        }
+
+        // phase rotation: the arrow keys step 15°
+        let popup = settingsOf(slots[0])
+        const rotation = findChild(popup, "phaseRotation")
+        verify(rotation.visible)
+        rotation.forceActiveFocus()
+        keyClick(Qt.Key_Up)
+        keyClick(Qt.Key_Up)
+        compare(slots[0].phaseRotation, 30)
+        compare(findChild(slots[0], "frequencyPlot").phaseRotation, 30)
+        verify(!findChild(popup, "spectrogramPause").visible)
+        noUnnamed("phase settings")
+        snap("plot-settings-phase")
+        closeSettings(popup)
+
+        // the coherence threshold: the plot's line, and the fade elsewhere
+        popup = settingsOf(slots[1])
+        const threshold = findChild(popup, "coherenceThreshold")
+        verify(threshold.visible)
+        compare(threshold.value, 70)
+        threshold.forceActiveFocus()
+        keyClick(Qt.Key_Down)
+        compare(slots[1].coherenceThreshold, 0.65)
+        compare(findChild(slots[1], "frequencyPlot").coherenceThreshold, 0.65)
+        closeSettings(popup)
+
+        // the spectrogram has settings now: its colours, and Pause
+        popup = settingsOf(slots[2])
+        const spectrogram = findChild(slots[2], "spectrogram")
+        const from = findChild(popup, "spectrogramMin")
+        verify(from.visible)
+        from.forceActiveFocus()
+        keyClick(Qt.Key_Down)
+        compare(slots[2].spectrogramMinDb, -95)
+        compare(spectrogram.minDb, -95)
+        compare(findChild(popup, "spectrogramMax").from, -85, "at least 10 dB apart")
+        verify(!findChild(popup, "setRange").visible, "its range is its colours")
+        mouseClick(findChild(popup, "spectrogramPause"))
+        verify(spectrogram.paused)
+        compare(slots[2].frame.title, "Spectrogram, paused")
+        noUnnamed("spectrogram settings")
+        snap("plot-settings-spectrogram")
+        closeSettings(popup)
+
+        // level over time: weighting and time, RMS or peak, Pause, in its title
+        popup = settingsOf(slots[3])
+        const level = findChild(slots[3], "timePlot")
+        compare(slots[3].frame.title, "Level over time (LA Slow)")
+        const metric = findChild(popup, "levelMetric")
+        metric.forceActiveFocus()
+        keyClick(Qt.Key_Down)
+        compare(level.levelTime, TimePlot.Fast)
+        compare(level.levelCurve, TimePlot.CurveA)
+        mouseClick(findChild(popup, "levelPause"))
+        verify(level.levelPaused)
+        compare(slots[3].frame.title, "Level over time (LA Fast), paused")
+        noUnnamed("level settings")
+        closeSettings(popup)
+
+        // Set range…: exact numbers; text that is not a number changes nothing
+        const axis = find("sharedAxis")
+        const phaseAxis = slots[0].frame.yAxis
+        const typeInto = (field, text) => {
+            mouseClick(field)
+            field.selectAll()
+            for (const c of text)
+                keyClick(c)
+        }
+        popup = settingsOf(slots[0])
+        mouseClick(findChild(popup, "setRange"))
+        const dialog = findChild(slots[0], "rangeDialog")
+        tryVerify(() => dialog.opened, 1000, "Set range")
+        compare(findChild(dialog, "rangeXFrom").text, String(Math.round(axis.min * 100) / 100))
+        typeInto(findChild(dialog, "rangeXFrom"), "100")
+        typeInto(findChild(dialog, "rangeXTo"), "1000")
+        typeInto(findChild(dialog, "rangeYFrom"), "-90")
+        typeInto(findChild(dialog, "rangeYTo"), "90")
+        noUnnamed("Set range")
+        snap("set-range")
+        mouseClick(dialog.standardButton(Dialog.Ok))
+        tryVerify(() => !dialog.opened)
+        compare(axis.min, 100)
+        compare(axis.max, 1000)
+        compare(phaseAxis.min, -90)
+        compare(phaseAxis.max, 90)
+        dialog.open()
+        tryVerify(() => dialog.opened)
+        typeInto(findChild(dialog, "rangeXFrom"), "abc")
+        typeInto(findChild(dialog, "rangeYTo"), "45")
+        mouseClick(dialog.standardButton(Dialog.Ok))
+        tryVerify(() => !dialog.opened)
+        compare([axis.min, axis.max], [100, 1000], "the frequency range stays")
+        compare(phaseAxis.max, 45)
+
+        // a two-finger pinch zooms in around the fingers: the frequency
+        // between them stays within 2 px of where it was (a pixel of
+        // rounding on each finger's touch point)
+        const plot = findChild(slots[0], "frequencyPlot")
+        const cx = plot.width / 2, cy = plot.height / 2
+        const centre = axis.toFrequency(cx, plot.width)
+        const span = Math.log(axis.max / axis.min)
+        const touch = touchEvent(plot)
+        touch.press(0, plot, cx - 30, cy).press(1, plot, cx + 30, cy).commit()
+        for (let step = 1; step <= 6; ++step) {
+            touch.move(0, plot, cx - 30 - 12 * step, cy).move(1, plot, cx + 30 + 12 * step, cy).commit()
+            wait(20)
+        }
+        touch.release(0, plot, cx - 102, cy).release(1, plot, cx + 102, cy).commit()
+        verify(Math.log(axis.max / axis.min) < span * 0.6, "zoomed in: " + axis.min + "–" + axis.max)
+        verify(Math.abs(axis.toPosition(centre, plot.width) - cx) <= 2, "around the fingers")
+
+        // layout presets keep the new settings, and ignore values out of range
+        const state = slots[0].viewState()
+        compare(state.phaseRotation, 30)
+        slots[0].phaseRotation = 0
+        slots[0].applyViewState(state)
+        compare(slots[0].phaseRotation, 30)
+        slots[0].applyViewState({type: LayoutViewModel.Phase, phaseRotation: 400, coherenceThreshold: 2})
+        compare(slots[0].phaseRotation, 30)
+        compare(slots[0].coherenceThreshold, 0.7)
+        const spectrogramState = slots[2].viewState()
+        compare([spectrogramState.spectrogramMinDb, spectrogramState.spectrogramMaxDb], [-95, 10])
+        slots[2].applyViewState({type: LayoutViewModel.SpectrogramPlot, spectrogramMinDb: 5, spectrogramMaxDb: 10})
+        compare(slots[2].spectrogramMinDb, -95, "closer than 10 dB to the top: kept")
+        const levelState = slots[3].viewState()
+        compare([levelState.levelCurve, levelState.levelTime, levelState.levelPeak],
+                [TimePlot.CurveA, TimePlot.Fast, false])
+
+        // every other plot type's settings are named too
+        app.layout.customPlots = [LayoutViewModel.Magnitude, LayoutViewModel.Rta, LayoutViewModel.GroupDelay,
+                                  LayoutViewModel.ImpulseResponse]
+        waitForPolish(window)
+        for (let i = 0; i < 4; ++i) {
+            popup = settingsOf(find("plotSlot" + i))
+            noUnnamed("plot " + i + "'s settings")
+            closeSettings(popup)
+        }
+        app.layout.customPlots = [LayoutViewModel.StepResponse]
+        waitForPolish(window)
+        popup = settingsOf(find("plotSlot0"))
+        noUnnamed("step response settings")
+        closeSettings(popup)
+        compare(unnamedCount, 0, "controls without a role or name (logged above)")
+    }
+
     function test_accessibleNames() {
         harness.setAccessibilityActive(true)
         try {

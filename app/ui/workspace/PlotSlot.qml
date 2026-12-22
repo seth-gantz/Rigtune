@@ -23,6 +23,8 @@ Item {
     property bool coherenceFade: true
     property int coherenceMode: FrequencyPlot.CoherenceNormal
     property bool phasePositive: false
+    property real phaseRotation: 0          // degrees
+    property real coherenceThreshold: 0.7   // OSM's
     property bool magnitudeLinear: false
     property bool invert: false
     property int rtaStyle: FrequencyPlot.RtaLine
@@ -31,6 +33,20 @@ Item {
     property bool impulseLog: false
     property bool normalize: false
     property bool valuesTable: false
+    // spectrogram: OSM's dB range; level over time: the SPL strip's metric
+    property real spectrogramMinDb: -90
+    property real spectrogramMaxDb: 10
+    property bool spectrogramPaused: false
+    readonly property int spectrogramFloor: -150   // the settings' limits, and
+    readonly property int spectrogramCeiling: 20   // at least 10 dB between
+    readonly property int spectrogramSpan: 10
+    property int levelCurve: TimePlot.CurveA
+    property int levelTime: TimePlot.Slow
+    property bool levelPeak: false
+    property bool levelPaused: false
+    readonly property bool spectrogram: plotType === LayoutViewModel.SpectrogramPlot
+    // the plot's frame, for "Set range…": its axes and units
+    readonly property PlotFrame frame: loader.item as PlotFrame
 
     readonly property int frequencyType: {
         switch (plotType) {
@@ -71,6 +87,25 @@ Item {
     }
     property ChartTrace lastHovered: null
 
+    // "Level over time (LA Slow)", as the SPL panel's strip; ", paused"
+    readonly property string levelTitle: {
+        const curve = ["A", "C", "Z"][levelCurve] || "A"
+        const fast = levelTime === TimePlot.Fast
+        const metric = (levelPeak ? (fast ? qsTr("L%1peak Fast") : qsTr("L%1peak Slow"))
+                                  : (fast ? qsTr("L%1 Fast") : qsTr("L%1 Slow"))).arg(curve)
+        return levelPaused ? qsTr("Level over time (%1), paused").arg(metric)
+                           : qsTr("Level over time (%1)").arg(metric)
+    }
+
+    function openRangeDialog() {
+        rangeDialog.open()
+    }
+    RangeDialog {
+        id: rangeDialog
+        objectName: "rangeDialog"
+        frame: plotSlot.frame
+    }
+
     function resetView() {
         if (loader.item && loader.item.valueAxis)
             loader.item.valueAxis.reset()
@@ -86,6 +121,8 @@ Item {
             coherenceFade: coherenceFade,
             coherenceMode: coherenceMode,
             phasePositive: phasePositive,
+            phaseRotation: phaseRotation,
+            coherenceThreshold: coherenceThreshold,
             magnitudeLinear: magnitudeLinear,
             invert: invert,
             rtaStyle: rtaStyle,
@@ -93,7 +130,12 @@ Item {
             showPeaks: showPeaks,
             impulseLog: impulseLog,
             normalize: normalize,
-            valuesTable: valuesTable
+            valuesTable: valuesTable,
+            spectrogramMinDb: spectrogramMinDb,
+            spectrogramMaxDb: spectrogramMaxDb,
+            levelCurve: levelCurve,
+            levelTime: levelTime,
+            levelPeak: levelPeak
         }
         const frequencyView = loader.item as FrequencyPlotView
         const timeView = loader.item as TimePlotView
@@ -117,10 +159,14 @@ Item {
             return
         const flag = (value, fallback) => typeof value === "boolean" ? value : fallback
         const choice = (value, choices, fallback) => choices.indexOf(value) >= 0 ? value : fallback
+        const within = (value, low, high, fallback) => typeof value === "number" && value >= low && value <= high
+                                                       ? value : fallback
         coherenceFade = flag(state.coherenceFade, coherenceFade)
         coherenceMode = choice(state.coherenceMode, [FrequencyPlot.CoherenceNormal, FrequencyPlot.CoherenceSquared,
                                                      FrequencyPlot.CoherenceSnr], coherenceMode)
         phasePositive = flag(state.phasePositive, phasePositive)
+        phaseRotation = within(state.phaseRotation, -180, 180, phaseRotation)
+        coherenceThreshold = within(state.coherenceThreshold, 0, 1, coherenceThreshold)
         magnitudeLinear = flag(state.magnitudeLinear, magnitudeLinear)
         invert = flag(state.invert, invert)
         rtaStyle = choice(state.rtaStyle, [FrequencyPlot.RtaLine, FrequencyPlot.RtaBars], rtaStyle)
@@ -129,6 +175,13 @@ Item {
         impulseLog = flag(state.impulseLog, impulseLog)
         normalize = flag(state.normalize, normalize)
         valuesTable = flag(state.valuesTable, valuesTable)
+        const maxDb = within(state.spectrogramMaxDb, spectrogramFloor + spectrogramSpan, spectrogramCeiling,
+                             spectrogramMaxDb)
+        spectrogramMinDb = within(state.spectrogramMinDb, spectrogramFloor, maxDb - spectrogramSpan, spectrogramMinDb)
+        spectrogramMaxDb = maxDb
+        levelCurve = choice(state.levelCurve, [TimePlot.CurveA, TimePlot.CurveC, TimePlot.CurveZ], levelCurve)
+        levelTime = choice(state.levelTime, [TimePlot.Fast, TimePlot.Slow], levelTime)
+        levelPeak = flag(state.levelPeak, levelPeak)
         const panel = loader.item as SplPanel
         if (panel) {
             panel.stripMinutes = choice(state.stripMinutes, panel.minuteChoices, panel.stripMinutes)
@@ -176,9 +229,11 @@ Item {
             xLabels: plotSlot.xLabels
             pointsPerOctave: plotSlot.app.layout.pointsPerOctave
             coherenceMode: plotSlot.coherenceMode
+            coherenceThreshold: plotSlot.coherenceThreshold
             rtaSpl: plotSlot.rtaSpl
             plot.coherenceFade: plotSlot.coherenceFade
             plot.phasePositive: plotSlot.phasePositive
+            plot.phaseRotation: plotSlot.phaseRotation
             plot.magnitudeLinear: plotSlot.magnitudeLinear
             plot.invert: plotSlot.invert
             plot.rtaStyle: plotSlot.rtaStyle
@@ -195,6 +250,11 @@ Item {
             impulseLog: plotSlot.impulseLog
             levelSpl: plotSlot.app.spl.calibrated
             plot.normalize: plotSlot.normalize
+            plot.levelCurve: plotSlot.levelCurve
+            plot.levelTime: plotSlot.levelTime
+            plot.levelPeak: plotSlot.levelPeak
+            plot.levelPaused: plotSlot.levelPaused
+            customTitle: plotSlot.timeType === TimePlot.Level ? plotSlot.levelTitle : ""
         }
     }
     Component {
@@ -209,12 +269,16 @@ Item {
             trace: plotSlot.traces.spectrogramTrace
             axis: plotSlot.axis
             pointsPerOctave: plotSlot.app.layout.pointsPerOctave
+            spectrogram.minDb: plotSlot.spectrogramMinDb
+            spectrogram.maxDb: plotSlot.spectrogramMaxDb
+            spectrogram.paused: plotSlot.spectrogramPaused
         }
     }
 
     // [⋯] in the header, right of the plot's name
     IconButton {
         id: settingsButton
+        objectName: "plotSettingsButton"
         x: 52 + titleMetrics.advanceWidth + 8
         y: -2
         implicitWidth: 26
@@ -222,7 +286,7 @@ Item {
         iconName: "ellipsis"
         tip: qsTr("Plot settings")
         // the SPL panel has its own [⋯] (§7)
-        visible: plotSlot.plotType !== LayoutViewModel.SpectrogramPlot && !plotSlot.splPanel
+        visible: !plotSlot.splPanel
         onClicked: settings.open()
         Accessible.name: qsTr("Settings of this plot")
         TextMetrics {
@@ -233,6 +297,7 @@ Item {
         }
         PlotSettings {
             id: settings
+            objectName: "plotSettings"
             slot: plotSlot
             y: settingsButton.height
         }

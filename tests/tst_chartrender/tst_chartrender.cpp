@@ -115,6 +115,7 @@ private slots:
     void magnitudeIsDrawnAtItsValue();
     void lowCoherenceFadesToTheFloor();
     void spectrogramShowsTheLevel();
+    void spectrogramPausesAndRestarts();
     void levelHistoryIsDrawn();
 
 private:
@@ -242,6 +243,56 @@ void TestChartRender::spectrogramShowsTheLevel()
                                 .arg(expected, 8, 16)));
         }
     }
+}
+
+// Paused, the spectrogram adds no rows, and resuming adds none for the
+// updates it missed; a new dB range starts an empty history (rows keep the
+// colours they were written with). "Shows the level" means within 1 per
+// channel of inferno at 40 %, as above; "empty" means more than 8 away in
+// some channel, far outside that filtering error.
+void TestChartRender::spectrogramPausesAndRestarts()
+{
+    const auto source = flatSource(1.f, 1.f, static_cast<float>(std::pow(10.0, -2.5)));
+    ChartTrace trace{Shared::Source(source)};
+    FrequencyAxis axis;
+    auto item = std::make_unique<SpectrogramItem>(m_window->contentItem());
+    item->setSize(QSizeF(400, 300));
+    item->setAxis(&axis);
+    item->setTrace(&trace);
+    item->setPaused(true);
+
+    const QRgb expected = infernoColor(0.4f);
+    auto distance = [&](const QImage &image, double x, double y) {
+        const double scale = image.devicePixelRatio();
+        const QRgb pixel = image.pixel(static_cast<int>(x * scale), static_cast<int>(y * scale));
+        return std::max({std::abs(qRed(pixel) - qRed(expected)), std::abs(qGreen(pixel) - qGreen(expected)),
+                         std::abs(qBlue(pixel) - qBlue(expected))});
+    };
+    auto updates = [&](int count) {
+        for (int i = 0; i < count; ++i) {
+            source->update();
+        }
+        QCoreApplication::processEvents();
+    };
+
+    m_window->grabWindow();
+    updates(SpectrogramItem::ROWS + 10);
+    QImage image = m_window->grabWindow();
+    QVERIFY2(distance(image, 200, 2) > 8, "paused: no rows");
+    QVERIFY(distance(image, 200, 150) > 8);
+
+    item->setPaused(false);
+    image = m_window->grabWindow();
+    QVERIFY2(distance(image, 200, 150) > 8, "resumed: the missed updates are not added");
+    updates(SpectrogramItem::ROWS + 10);
+    image = m_window->grabWindow();
+    QVERIFY(distance(image, 200, 2) <= 1);
+    QVERIFY(distance(image, 200, 150) <= 1);
+    QVERIFY(distance(image, 200, 297) <= 1);
+
+    item->setMinDb(-100);
+    image = m_window->grabWindow();
+    QVERIFY2(distance(image, 200, 150) > 8, "a new range: an empty history");
 }
 
 // The level plot keeps a sample per source update and draws them against

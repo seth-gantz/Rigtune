@@ -65,6 +65,27 @@ AppPopup {
                 currentIndex: plotSettings.slot.phasePositive ? 1 : 0
                 onActivated: (index) => plotSettings.slot.phasePositive = index === 1
                 Layout.fillWidth: true
+                Accessible.name: qsTr("Phase range")
+            }
+        }
+        RowLayout {
+            visible: plotSettings.type === FrequencyPlot.Phase
+            Label {
+                text: qsTr("Rotation")
+            }
+            SpinBox {
+                objectName: "phaseRotation"
+                from: -180
+                to: 180
+                stepSize: 15
+                editable: true
+                wrap: true
+                value: Math.round(plotSettings.slot.phaseRotation)
+                onValueModified: plotSettings.slot.phaseRotation = value
+                textFromValue: (value) => value + "°"
+                valueFromText: (text) => parseInt(text)
+                Layout.fillWidth: true
+                Accessible.name: qsTr("Phase rotation, degrees")
             }
         }
         RowLayout {
@@ -77,6 +98,30 @@ AppPopup {
                 currentIndex: plotSettings.slot.coherenceMode
                 onActivated: (index) => plotSettings.slot.coherenceMode = index
                 Layout.fillWidth: true
+                Accessible.name: qsTr("Coherence shown as")
+            }
+        }
+        RowLayout {
+            // where magnitude and phase fade, and the coherence plot's line
+            visible: (plotSettings.type === FrequencyPlot.Magnitude || plotSettings.type === FrequencyPlot.Phase)
+                     && plotSettings.slot.coherenceFade
+                     || plotSettings.type === FrequencyPlot.Coherence
+                        && plotSettings.slot.coherenceMode !== FrequencyPlot.CoherenceSnr
+            Label {
+                text: qsTr("Threshold")
+            }
+            SpinBox {
+                objectName: "coherenceThreshold"
+                from: 0
+                to: 100
+                stepSize: 5
+                editable: true
+                value: Math.round(plotSettings.slot.coherenceThreshold * 100)
+                onValueModified: plotSettings.slot.coherenceThreshold = value / 100
+                textFromValue: (value) => value + " %"
+                valueFromText: (text) => parseInt(text)
+                Layout.fillWidth: true
+                Accessible.name: qsTr("Coherence threshold, percent")
             }
         }
         RowLayout {
@@ -89,6 +134,7 @@ AppPopup {
                 currentIndex: plotSettings.slot.rtaStyle
                 onActivated: (index) => plotSettings.slot.rtaStyle = index
                 Layout.fillWidth: true
+                Accessible.name: qsTr("RTA style")
             }
         }
         RowLayout {
@@ -101,6 +147,7 @@ AppPopup {
                 currentIndex: plotSettings.slot.rtaSpl ? 1 : 0
                 onActivated: (index) => plotSettings.slot.rtaSpl = index === 1
                 Layout.fillWidth: true
+                Accessible.name: qsTr("RTA scale")
             }
         }
         CheckBox {
@@ -119,6 +166,7 @@ AppPopup {
                 currentIndex: plotSettings.slot.impulseLog ? 1 : 0
                 onActivated: (index) => plotSettings.slot.impulseLog = index === 1
                 Layout.fillWidth: true
+                Accessible.name: qsTr("Impulse Y scale")
             }
         }
         CheckBox {
@@ -126,6 +174,94 @@ AppPopup {
             text: qsTr("Normalise")
             checked: plotSettings.slot.normalize
             onToggled: plotSettings.slot.normalize = checked
+        }
+        // the spectrogram's colours: the levels at the bottom and top of
+        // the colour bar (§9.5); a change starts its history again
+        RowLayout {
+            visible: plotSettings.slot.spectrogram
+            Label {
+                text: qsTr("Colours")
+            }
+            SpinBox {
+                objectName: "spectrogramMin"
+                from: plotSettings.slot.spectrogramFloor
+                to: plotSettings.slot.spectrogramMaxDb - plotSettings.slot.spectrogramSpan
+                stepSize: 5
+                editable: true
+                value: plotSettings.slot.spectrogramMinDb
+                onValueModified: plotSettings.slot.spectrogramMinDb = value
+                textFromValue: (value) => value + " dB"
+                valueFromText: (text) => parseInt(text)
+                Layout.fillWidth: true
+                Accessible.name: qsTr("Spectrogram colours from, dB")
+            }
+            Label {
+                text: qsTr("to")
+            }
+            SpinBox {
+                objectName: "spectrogramMax"
+                from: plotSettings.slot.spectrogramMinDb + plotSettings.slot.spectrogramSpan
+                to: plotSettings.slot.spectrogramCeiling
+                stepSize: 5
+                editable: true
+                value: plotSettings.slot.spectrogramMaxDb
+                onValueModified: plotSettings.slot.spectrogramMaxDb = value
+                textFromValue: (value) => value + " dB"
+                valueFromText: (text) => parseInt(text)
+                Layout.fillWidth: true
+                Accessible.name: qsTr("Spectrogram colours to, dB")
+            }
+        }
+        CheckBox {
+            objectName: "spectrogramPause"
+            visible: plotSettings.slot.spectrogram
+            text: qsTr("Pause")
+            checked: plotSettings.slot.spectrogramPaused
+            onToggled: plotSettings.slot.spectrogramPaused = checked
+        }
+        // level over time: the SPL strip's metrics, RMS or peak (§7)
+        RowLayout {
+            visible: plotSettings.timeType === TimePlot.Level
+            Label {
+                text: qsTr("Level")
+            }
+            ComboBox {
+                objectName: "levelMetric"
+                // [curve, time]
+                readonly property var choices: [[TimePlot.CurveA, TimePlot.Slow], [TimePlot.CurveA, TimePlot.Fast],
+                                                [TimePlot.CurveC, TimePlot.Slow], [TimePlot.CurveC, TimePlot.Fast],
+                                                [TimePlot.CurveZ, TimePlot.Slow], [TimePlot.CurveZ, TimePlot.Fast]]
+                model: [qsTr("A, Slow"), qsTr("A, Fast"), qsTr("C, Slow"), qsTr("C, Fast"), qsTr("Z, Slow"),
+                        qsTr("Z, Fast")]
+                currentIndex: choices.findIndex((c) => c[0] === plotSettings.slot.levelCurve
+                                                       && c[1] === plotSettings.slot.levelTime)
+                onActivated: (index) => {
+                    plotSettings.slot.levelCurve = choices[index][0]
+                    plotSettings.slot.levelTime = choices[index][1]
+                }
+                Layout.fillWidth: true
+                Accessible.name: qsTr("Weighting and time")
+            }
+        }
+        RowLayout {
+            visible: plotSettings.timeType === TimePlot.Level
+            Label {
+                text: qsTr("Show as")
+            }
+            ComboBox {
+                model: [qsTr("RMS"), qsTr("Peak")]
+                currentIndex: plotSettings.slot.levelPeak ? 1 : 0
+                onActivated: (index) => plotSettings.slot.levelPeak = index === 1
+                Layout.fillWidth: true
+                Accessible.name: qsTr("Level shown as")
+            }
+        }
+        CheckBox {
+            objectName: "levelPause"
+            visible: plotSettings.timeType === TimePlot.Level
+            text: qsTr("Pause")
+            checked: plotSettings.slot.levelPaused
+            onToggled: plotSettings.slot.levelPaused = checked
         }
         CheckBox {
             visible: plotSettings.type >= 0
@@ -136,12 +272,24 @@ AppPopup {
             ToolTip.delay: 700
             ToolTip.text: qsTr("The plot's values at the 1/3-octave centres, so they can be read without telling colours apart.")
         }
-        Button {
-            text: qsTr("Reset view")
-            flat: true
-            onClicked: {
-                plotSettings.slot.resetView()
-                plotSettings.close()
+        RowLayout {
+            visible: plotSettings.type >= 0 || plotSettings.timeType >= 0
+            Button {
+                objectName: "setRange"
+                text: qsTr("Set range…")
+                flat: true
+                onClicked: {
+                    plotSettings.close()
+                    plotSettings.slot.openRangeDialog()
+                }
+            }
+            Button {
+                text: qsTr("Reset view")
+                flat: true
+                onClicked: {
+                    plotSettings.slot.resetView()
+                    plotSettings.close()
+                }
             }
         }
     }

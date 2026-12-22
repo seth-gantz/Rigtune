@@ -5,7 +5,8 @@ import App.Charts
 // Pointer handling of a plot (DESIGN.md §5.5): the crosshair follows the
 // pointer, a click pins it, the wheel zooms the frequency (or X) axis around
 // the pointer and Shift+wheel the Y axis, dragging pans, double-click
-// resets both axes.
+// resets both axes. A pinch on a trackpad or touchscreen zooms as the
+// wheel does, around the fingers.
 MouseArea {
     id: pointer
 
@@ -76,6 +77,19 @@ MouseArea {
             frequencyAxis.zoom(factor, wheel.x, width)
         } else if (xAxis) {
             xAxis.zoom(factor, wheel.x, width)
+        }
+    }
+
+    PinchHandler {
+        id: pinch
+        objectName: "plotPinch"
+        target: null
+        onScaleChanged: (delta) => {
+            const x = pinch.centroid.position.x
+            if (pointer.frequencyAxis)
+                pointer.frequencyAxis.zoom(delta, x, pointer.width)
+            else if (pointer.xAxis)
+                pointer.xAxis.zoom(delta, x, pointer.width)
         }
     }
 }

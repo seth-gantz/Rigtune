@@ -205,6 +205,7 @@ void SpectrogramItem::setMinDb(qreal value)
         return;
     }
     m_minDb = value;
+    clear();
     emit settingsChanged();
 }
 
@@ -214,6 +215,16 @@ void SpectrogramItem::setMaxDb(qreal value)
         return;
     }
     m_maxDb = value;
+    clear();
+    emit settingsChanged();
+}
+
+void SpectrogramItem::setPaused(bool value)
+{
+    if (m_paused == value) {
+        return;
+    }
+    m_paused = value;
     emit settingsChanged();
 }
 
@@ -260,6 +271,9 @@ QSGNode *SpectrogramItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData 
 
     // a row per source update since the last frame, all with the current
     // data (a frame may come after more than one update)
+    if (m_paused && m_trace) {
+        m_lastRevision = m_trace->revision();   // what came while paused is skipped
+    }
     if (m_trace && m_trace->source() && m_trace->revision() != m_lastRevision) {
         const int count = static_cast<int>(std::min<quint64>(m_trace->revision() - m_lastRevision, ROWS));
         m_lastRevision = m_trace->revision();

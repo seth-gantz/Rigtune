@@ -99,11 +99,21 @@ AppDialog {
         Label {
             text: qsTr("Backends")
         }
-        Label {
-            text: preferences.app.inputs.drivers.length > 0 ? preferences.app.inputs.drivers.join(", ") : qsTr("None found")
-            color: Theme.textSecondary
-            wrapMode: Text.Wrap
+        RowLayout {
+            spacing: 12
             Layout.fillWidth: true
+            Label {
+                objectName: "preferencesBackends"
+                text: preferences.app.setup.driverNames.length > 0 ? preferences.app.setup.driverNames.join(", ")
+                                                                   : qsTr("None found")
+                color: Theme.textSecondary
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            // builds with ASIO, when it lists an interface (§16.3, D80)
+            AsioLogo {
+                shown: preferences.app.setup.asioLogo
+            }
         }
         Label {
             text: qsTr("Format")

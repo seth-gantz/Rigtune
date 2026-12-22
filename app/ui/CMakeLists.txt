@@ -22,6 +22,7 @@ qt_add_qml_module(app_ui
         charts/TimePlotView.qml
         controls/AppDialog.qml
         controls/AppPopup.qml
+        controls/AsioLogo.qml
         controls/CalibrationFileDialog.qml
         controls/CommandMenuItem.qml
         controls/FocusRing.qml

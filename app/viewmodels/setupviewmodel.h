@@ -62,6 +62,16 @@ class SetupViewModel : public QObject
     Q_PROPERTY(DeviceListViewModel *outputDevices READ outputDevices CONSTANT)
     Q_PROPERTY(bool searching READ searching NOTIFY deviceChanged)   // "Looking for audio interfaces…"
     Q_PROPERTY(QString deviceId READ deviceId WRITE setDeviceId NOTIFY deviceChanged)
+    // Driver (§6.1): the backends that list inputs, shown when there are
+    // two or more (WASAPI and ASIO on Windows); the Interface list then
+    // holds the chosen backend's devices. driverNames writes "ASIO®", and
+    // asioLogo puts the ASIO Compatible logo beside the choice in builds
+    // with ASIO (ARCHITECTURE.md §8, D80).
+    Q_PROPERTY(QStringList drivers READ drivers NOTIFY deviceChanged)
+    Q_PROPERTY(QStringList driverNames READ driverNames NOTIFY deviceChanged)
+    Q_PROPERTY(QString driver READ driver WRITE setDriver NOTIFY deviceChanged)
+    Q_PROPERTY(QVariantList driverDevices READ driverDevices NOTIFY deviceChanged)   // [{deviceId, name}]
+    Q_PROPERTY(bool asioLogo READ asioLogo NOTIFY deviceChanged)
     Q_PROPERTY(QString deviceSummary READ deviceSummary NOTIFY deviceChanged)
     Q_PROPERTY(QString outputDeviceId READ outputDeviceId WRITE setOutputDeviceId NOTIFY deviceChanged)   // empty: same interface
     Q_PROPERTY(QVariantList sampleRates READ sampleRates NOTIFY deviceChanged)   // [{rate, text}]
@@ -146,6 +156,12 @@ public:
     QString deviceId() const;
     void setDeviceId(const QString &id);
     QString deviceSummary() const;
+    QStringList drivers() const;
+    QStringList driverNames() const;
+    QString driver() const;
+    void setDriver(const QString &driver);
+    QVariantList driverDevices() const;
+    bool asioLogo() const;
     QString outputDeviceId() const;
     void setOutputDeviceId(const QString &id);
     QVariantList sampleRates() const;
@@ -262,6 +278,7 @@ private:
     int m_mode = TuneSystem;
 
     QString m_deviceId;
+    QString m_driver;       // the Driver choice; the device's own backend wins
     QString m_outputDeviceId;
     int m_micChannel = 0;
     int m_referenceChannel = 1;

@@ -89,19 +89,11 @@ AppDialog {
         // ASIO builds (Windows): the unchanged logo artwork for the theme,
         // at least 48 px tall, and the trademark line (ARCHITECTURE.md §8)
         RowLayout {
+            objectName: "aboutAsio"
             visible: about.app.asioBuilt
             spacing: 12
-            Image {
-                objectName: "aboutAsioLogo"
-                source: !about.app.asioBuilt ? ""
-                        : Theme.dark ? "qrc:/asio/ASIO-compatible-logo-Steinberg-R-white-transparent-RGB.png"
-                                     : "qrc:/asio/ASIO-compatible-logo-Steinberg-TM-BW.png"
-                fillMode: Image.PreserveAspectFit
-                Layout.preferredHeight: 48
-                Layout.preferredWidth: implicitHeight > 0 ? 48 * implicitWidth / implicitHeight : 48
-                smooth: true
-                mipmap: true
-                Accessible.name: qsTr("ASIO Compatible logo")
+            AsioLogo {
+                shown: about.app.asioBuilt
             }
             Label {
                 text: qsTr("ASIO is a registered trademark of Steinberg Media Technologies GmbH.")

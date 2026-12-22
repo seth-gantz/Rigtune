@@ -33,6 +33,7 @@
 #include "audio/plugins/simulated.h"
 #include "context/context.h"
 #include "generator/generator.h"
+#include "namedplugin.h"
 #include "monitor/inputmonitor.h"
 #include "analysis/bandlevels.h"
 #include "math/bessellpf.h"
@@ -161,6 +162,7 @@ private slots:
     void duplicateNames();
     void measuringAndPause();
     void deviceLostStopsMeasuring();
+    void setupDrivers();
     void measurementSettings();
     void averagingSettleTimes();
     void playResetsWhichAverages();
@@ -500,6 +502,45 @@ void TestViewModels::deviceLostStopsMeasuring()
     QVERIFY(m_app->setup()->isOpen());
     m_app->setup()->close();
     plugin->setConnected(true);
+}
+
+// Driver (DESIGN.md §6.1, D80): shown with inputs from two backends, it
+// picks which backend's interfaces the Interface list holds; "ASIO" reads
+// "ASIO®". A build without ASIO never shows its logo.
+void TestViewModels::setupDrivers()
+{
+    auto &setup = *m_app->setup();
+    QCOMPARE(setup.drivers(), QStringList({"Simulated"}));
+    QCOMPARE(setup.driverDevices().size(), 1);
+
+    m_app->context().audio().addPlugin(QSharedPointer<NamedPlugin>::create("ASIO", "second"));
+    QTRY_COMPARE(setup.drivers().size(), 2);
+    QVERIFY(setup.drivers().contains("Simulated") && setup.drivers().contains("ASIO"));
+    QVERIFY(setup.driverNames().contains(QString("ASIO\u00AE")));
+    QVERIFY(!setup.driverNames().contains(QString("ASIO")));
+    QVERIFY(!setup.asioLogo());
+
+    setup.setDeviceId(DEVICE);
+    QCOMPARE(setup.driver(), QString("Simulated"));
+    QCOMPARE(setup.driverDevices().size(), 1);
+    QCOMPARE(setup.driverDevices().value(0).toMap().value("deviceId").toString(), DEVICE);
+
+    QSignalSpy changed(&setup, &SetupViewModel::deviceChanged);
+    setup.setDriver("ASIO");
+    QCOMPARE(setup.driver(), QString("ASIO"));
+    QCOMPARE(setup.deviceId(), QString("second"));
+    QVERIFY(changed.count() > 0);
+    QCOMPARE(setup.deviceSummary(), QString("5 inputs · 0 outputs"));
+    const auto devices = setup.driverDevices();
+    QCOMPARE(devices.size(), 1);
+    QCOMPARE(devices.value(0).toMap().value("name").toString(), QString("ASIO interface"));
+
+    setup.setDriver("Simulated");
+    QCOMPARE(setup.deviceId(), DEVICE);
+    // the device decides: picking one sets its backend
+    setup.setDeviceId("second");
+    QCOMPARE(setup.driver(), QString("ASIO"));
+    setup.setDeviceId(DEVICE);
 }
 
 void TestViewModels::measurementSettings()

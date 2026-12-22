@@ -69,7 +69,10 @@ the totals stay.) Fix 21 (U19) checks the phase for Subtract in each type
 and for Diff, so `tst_union` has 8 pass and no XFAIL: 926 pass, 8 XFAIL,
 3 skips. Fix 22 (U22) leaves `tst_import` at 61 pass, none of them XFAIL:
 926 pass, 7 XFAIL, 3 skips. Phase 5 adds `test_about` to `tst_setupflow`
-(18 pass, 1 skip): 927 pass, 7 XFAIL, 3 skips.
+(18 pass, 1 skip): 927 pass, 7 XFAIL, 3 skips. The Driver choice (D80)
+adds `setupDrivers` to `tst_viewmodels` (35 pass) and `test_driver` to
+`tst_setupflow` (19 pass, 1 skip): 929 pass, 7 XFAIL, 3 skips. Both add a
+second backend from `tests/common/namedplugin.h`.
 `tst_simulated` and
 `tst_inputmonitor` run the simulated interface in real time and take about
 10 s each, `tst_viewmodels` about 45 s and `tst_setupflow` about 75 s;

@@ -447,6 +447,74 @@ QString SetupViewModel::deviceSummary() const
     return m_deviceId.isEmpty() ? QString{} : DeviceListViewModel::summary(m_inputs.info(m_deviceId));
 }
 
+QStringList SetupViewModel::drivers() const
+{
+    return m_inputs.drivers();
+}
+
+QStringList SetupViewModel::driverNames() const
+{
+    // the trademark sign on its first use (ARCHITECTURE.md §8)
+    QStringList names = drivers();
+    for (auto &name : names) {
+        if (name == QLatin1String("ASIO")) {
+            name = QStringLiteral("ASIO\u00AE");
+        }
+    }
+    return names;
+}
+
+QString SetupViewModel::driver() const
+{
+    if (!m_deviceId.isEmpty() && m_inputs.indexOf(m_deviceId) >= 0) {
+        return m_inputs.info(m_deviceId).pluginName();
+    }
+    const auto list = drivers();
+    return list.contains(m_driver) ? m_driver : list.value(0);
+}
+
+void SetupViewModel::setDriver(const QString &driver)
+{
+    if (driver == this->driver()) {
+        return;
+    }
+    m_driver = driver;
+    QString first;
+    for (int row = 0; row < m_inputs.rowCount() && first.isEmpty(); ++row) {
+        const auto id = m_inputs.idAt(row);
+        if (m_inputs.info(id).pluginName() == driver) {
+            first = id;
+        }
+    }
+    if (first == m_deviceId) {
+        emit deviceChanged();
+    } else {
+        setDeviceId(first);
+    }
+}
+
+QVariantList SetupViewModel::driverDevices() const
+{
+    const auto chosen = driver();
+    QVariantList list;
+    for (int row = 0; row < m_inputs.rowCount(); ++row) {
+        const auto id = m_inputs.idAt(row);
+        if (m_inputs.info(id).pluginName() == chosen) {
+            list << QVariantMap{{QStringLiteral("deviceId"), id}, {QStringLiteral("name"), m_inputs.nameOf(id)}};
+        }
+    }
+    return list;
+}
+
+bool SetupViewModel::asioLogo() const
+{
+#ifdef USE_ASIO
+    return drivers().size() > 1 && drivers().contains(QStringLiteral("ASIO"));
+#else
+    return false;
+#endif
+}
+
 QString SetupViewModel::outputDeviceId() const
 {
     return m_outputDeviceId;
@@ -756,7 +824,15 @@ void SetupViewModel::resetChannels()
 
 void SetupViewModel::chooseDefaultDevice()
 {
+    // the first device of the chosen backend, else the first of all
     m_deviceId = m_inputs.rowCount() > 0 ? m_inputs.idAt(0) : QString{};
+    for (int row = 0; row < m_inputs.rowCount(); ++row) {
+        const auto id = m_inputs.idAt(row);
+        if (m_inputs.info(id).pluginName() == m_driver) {
+            m_deviceId = id;
+            break;
+        }
+    }
     resetChannels();
 }
 

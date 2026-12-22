@@ -526,6 +526,39 @@ TestCase {
     // An OSM 1.5 session (§15, D67): a group's members named with their
     // group, its "/" shown however short the name is cut; and no quality
     // badge on a trace without coherence (§5.6), which showed "-1%"
+    // Driver (§6.1, D80): hidden with one backend; with two, between
+    // Purpose and Interface in the tab order, and the Interface list holds
+    // the chosen backend's interfaces. "ASIO" reads "ASIO®".
+    function test_driver() {
+        mouseClick(shown("setupTune"))
+        compare(app.setup.step, 1)
+        const driver = shown("setupDevice") && find("setupDriver")
+        const device = find("setupDevice")
+        // ALSA may list interfaces too, where the test runs
+        compare(driver.visible, app.setup.drivers.length > 1)
+        harness.addBackend(app, "ASIO", "second")
+        tryVerify(() => driver.visible)
+        verify(driver.model.indexOf("ASIO\u00AE") >= 0)
+        app.setup.driver = "Simulated"
+        tryCompare(device, "currentText", "Simulated interface")
+        compare(device.count, 1)
+        // Tab from Purpose
+        driver.parent.children.find(c => c.Accessible && c.Accessible.name === "What do you want to do?").forceActiveFocus()
+        keyClick(Qt.Key_Tab)
+        verify(driver.activeFocus, "Tab from Purpose reaches Driver")
+        keyClick(Qt.Key_Tab)
+        verify(device.activeFocus, "Tab from Driver reaches Interface")
+
+        app.setup.driver = "ASIO"
+        tryCompare(device, "currentText", "ASIO interface")
+        compare(device.count, 1)
+        compare(app.setup.deviceId, "second")
+        compare(driver.currentText, "ASIO\u00AE")
+        snap("setup-driver")
+        app.setup.driver = "Simulated"
+        tryCompare(device, "currentText", "Simulated interface")
+    }
+
     // About (DESIGN.md §16.1): the icon, [Source code] (open question 10),
     // the notices the packages carry, and, in builds without ASIO, no ASIO
     // logo or trademark line (D21)
@@ -543,7 +576,7 @@ TestCase {
         for (const part of ["RigTune", "Qt 6", "Lucide", "ISC License", "inferno", "CC0"])
             verify(app.noticesText.indexOf(part) >= 0, part)
         compare(app.noticesText.indexOf("ASIO") >= 0, app.asioBuilt)
-        compare(find("aboutAsioLogo").parent.visible, app.asioBuilt)
+        compare(find("aboutAsio").visible, app.asioBuilt)
         compare(app.noticesText.indexOf("Open Sound Meter"), -1)
         wait(200)
         snap("about-notices")

@@ -63,10 +63,32 @@ FocusScope {
                 onActivated: (index) => step.setup.mode = index
                 Layout.preferredWidth: 280
                 Accessible.name: qsTr("What do you want to do?")
-                KeyNavigation.tab: device
+                KeyNavigation.tab: driverChoice.visible ? driverChoice : device
             }
             Item {
                 Layout.fillWidth: true
+            }
+
+            // only with inputs from two backends or more (WASAPI and ASIO);
+            // the ASIO Compatible logo beside it in builds with ASIO (D80)
+            Label {
+                text: qsTr("Driver")
+                visible: driverChoice.visible
+            }
+            ComboBox {
+                id: driverChoice
+                objectName: "setupDriver"
+                visible: step.setup.drivers.length > 1
+                model: step.setup.driverNames
+                currentIndex: step.setup.drivers.indexOf(step.setup.driver)
+                onActivated: (index) => step.setup.driver = step.setup.drivers[index]
+                Layout.preferredWidth: 280
+                Accessible.name: qsTr("Driver")
+                KeyNavigation.tab: device
+            }
+            AsioLogo {
+                visible: driverChoice.visible
+                shown: step.setup.asioLogo
             }
 
             Label {
@@ -75,10 +97,10 @@ FocusScope {
             ComboBox {
                 id: device
                 objectName: "setupDevice"
-                model: step.setup.inputDevices
+                model: step.setup.driverDevices
                 textRole: "name"
                 valueRole: "deviceId"
-                currentIndex: step.setup.inputDevices.indexOf(step.setup.deviceId)
+                currentIndex: step.setup.driverDevices.findIndex(entry => entry.deviceId === step.setup.deviceId)
                 displayText: step.setup.inputDevices.count === 0
                              ? (step.setup.searching ? qsTr("Looking for audio interfaces…") : qsTr("No interface found"))
                              : currentText

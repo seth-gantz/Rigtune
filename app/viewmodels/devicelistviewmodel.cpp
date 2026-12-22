@@ -39,8 +39,11 @@ QString DeviceListViewModel::summary(const audio::DeviceInfo &info)
 {
     const auto inputs = info.inputChannels().size();
     const auto outputs = info.outputChannels().size();
-    return tr("%n input(s)", "", static_cast<int>(inputs)) + QStringLiteral(" · ")
-           + tr("%n output(s)", "", static_cast<int>(outputs));
+    // English plurals written out: "%n input(s)" needs a translation file
+    // to read "inputs", and the app loads none (D80)
+    const QString in = inputs == 1 ? tr("1 input") : tr("%1 inputs").arg(inputs);
+    const QString out = outputs == 1 ? tr("1 output") : tr("%1 outputs").arg(outputs);
+    return in + QStringLiteral(" · ") + out;
 }
 
 QVariant DeviceListViewModel::data(const QModelIndex &index, int role) const

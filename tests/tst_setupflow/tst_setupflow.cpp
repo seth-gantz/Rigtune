@@ -33,6 +33,7 @@
 #include "audio/plugins/simulated.h"
 #include "context/context.h"
 #include "monitor/inputmonitor.h"
+#include "namedplugin.h"
 #include "viewmodels/appviewmodel.h"
 #include "viewmodels/setupviewmodel.h"
 
@@ -104,6 +105,13 @@ public:
         m_apps.push_back(std::move(app));
         m_folders.push_back(std::move(folder));
         return result;
+    }
+
+    // Adds a second backend that lists one interface (tests/common/namedplugin.h)
+    Q_INVOKABLE void addBackend(QObject *object, const QString &name, const QString &id)
+    {
+        auto *app = qobject_cast<AppViewModel *>(object);
+        app->context().audio().addPlugin(QSharedPointer<NamedPlugin>::create(name, id));
     }
 
     // Stops the signal, the measurements and the meters, as the app's quit

@@ -14,13 +14,16 @@ Rectangle {
     id: box
 
     property alias traces: readout.traces
-    property alias types: readout.types
+    property list<int> types   // the readout's own notifies with `active`
     property alias pointsPerOctave: readout.pointsPerOctave
     property alias feet: readout.feet
-    property alias differenceTraces: differenceReadout.traces
+    property var differenceTraces: []   // as `types`
     property real frequency: NaN
     readonly property var rows: readout.rows.concat(differenceReadout.rows)
     readonly property int rowCount: rows.length
+    // refreshing while there is a crosshair; not `visible`, which waits
+    // for the rows: that would be a binding loop
+    readonly property bool wanted: !isNaN(frequency) && types.length > 0
 
     implicitWidth: column.implicitWidth + 20
     implicitHeight: column.implicitHeight + 14
@@ -35,8 +38,9 @@ Rectangle {
 
     CrosshairReadout {
         id: readout
+        types: box.types
         frequency: isNaN(box.frequency) ? 1000 : box.frequency
-        active: box.visible
+        active: box.wanted
     }
     // magnitude only: the difference's phase waits for open question 20
     CrosshairReadout {
@@ -45,7 +49,8 @@ Rectangle {
         frequency: readout.frequency
         pointsPerOctave: readout.pointsPerOctave
         feet: readout.feet
-        active: box.visible && traces.length > 0
+        traces: box.differenceTraces
+        active: box.wanted && box.differenceTraces.length > 0
     }
 
     ColumnLayout {

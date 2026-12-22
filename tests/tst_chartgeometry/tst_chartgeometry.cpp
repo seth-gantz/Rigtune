@@ -193,6 +193,9 @@ private slots:
     void readoutReadsAsTheValuesTable();
     void readoutInterpolatesBetweenBands();
     void readoutPeriodAndWavelength();
+
+    void hoverReadsTheLineAsDrawn();
+    void hoverFindsTheTraceUnderThePointer();
 };
 
 void TestChartGeometry::mapsRoundTrip()
@@ -820,6 +823,102 @@ void TestChartGeometry::readoutPeriodAndWavelength()
     QCOMPARE(readout.frequencyText(), QStringLiteral("1.25 kHz"));
     readout.setFrequency(63);
     QCOMPARE(readout.frequencyText(), QStringLiteral("63.0 Hz"));
+}
+
+// The hover highlight (DESIGN.md §5.6) finds a trace where the plot draws
+// it: the values table's reading, with the phase rotated and wrapped as
+// the plot draws it and an RTA bar's top flat across its band
+void TestChartGeometry::hoverReadsTheLineAsDrawn()
+{
+    const auto source = makeSource(16384, 48000, 3);
+    FrequencyPlotItem::Settings settings;
+    const auto bands = bandsOf(source, 12, BandQuantity::Magnitude);
+    for (const double f : {50.0, 1000.0, 1234.5, 15000.0}) {
+        // the same code as the readout, so exactly equal
+        COMPARE_EXACTLY(FrequencyPlotItem::displayValue(settings, bands, f),
+                        ValuesTableModel::valueAt(bands, f, settings));
+    }
+    QVERIFY(std::isnan(FrequencyPlotItem::displayValue(settings, bands, bands.back().centre * 2)));
+
+    // 150° and 160°, rotated by 30°: 185° halfway, drawn at −175° or, with
+    // "0 to 360", at 185°. 10⁻³° (1.7·10⁻⁵ rad) is far above the few ulps
+    // of 1 (10⁻⁷ rad) that float polar(), rotate() and atan2() round by.
+    std::vector<Band> phase(2);
+    phase[0].centre = 1000;
+    phase[1].centre = 2000;
+    phase[0].phase.polar(static_cast<float>(150 * M_PI / 180));
+    phase[1].phase.polar(static_cast<float>(160 * M_PI / 180));
+    settings.type = FrequencyPlotItem::Phase;
+    settings.phaseRotation = 30;
+    const double half = std::sqrt(2.0) * 1000;
+    const float wrapped = FrequencyPlotItem::displayValue(settings, phase, half);
+    QVERIFY2(std::abs(wrapped + 175.f) < 1e-3f, qPrintable(QString::number(double(wrapped))));
+    settings.phasePositive = true;
+    const float positive = FrequencyPlotItem::displayValue(settings, phase, half);
+    QVERIFY2(std::abs(positive - 185.f) < 1e-3f, qPrintable(QString::number(double(positive))));
+
+    // a bar's top is its band's value from edge to edge, exactly; dB SPL
+    // adds the offset the plot adds
+    std::vector<Band> rta(2);
+    rta[0].start = 900;
+    rta[0].centre = 1000;
+    rta[0].end = 1100;
+    rta[0].value = -30;
+    rta[1].start = 1100;
+    rta[1].centre = 1200;
+    rta[1].end = 1300;
+    rta[1].value = -20;
+    settings = {};
+    settings.type = FrequencyPlotItem::Rta;
+    settings.rtaStyle = FrequencyPlotItem::RtaBars;
+    COMPARE_EXACTLY(FrequencyPlotItem::displayValue(settings, rta, 905), -30.f);
+    COMPARE_EXACTLY(FrequencyPlotItem::displayValue(settings, rta, 1099), -30.f);
+    COMPARE_EXACTLY(FrequencyPlotItem::displayValue(settings, rta, 1100), -20.f);
+    QVERIFY(std::isnan(FrequencyPlotItem::displayValue(settings, rta, 1300)));
+    settings.rtaSpl = true;
+    COMPARE_EXACTLY(FrequencyPlotItem::displayValue(settings, rta, 1000), -30.f + Analysis::SPL_OFFSET);
+}
+
+// traceNear() over a plot without a window: the nearest line within the
+// tolerance, nothing past it, and the one drawn on top of two equal
+void TestChartGeometry::hoverFindsTheTraceUnderThePointer()
+{
+    const auto first = makeSource(16384, 48000, 3), second = makeSource(16384, 48000, 4);
+    ChartTrace a(first), b(second), copy(first);
+    FrequencyAxis axis;
+    ValueAxis values;
+    values.setLowerLimit(-60);
+    values.setUpperLimit(60);
+    values.setRange(-40, 40);
+    FrequencyPlotItem plot;
+    plot.setAxis(&axis);
+    plot.setValueAxis(&values);
+    plot.setSize(QSizeF(800, 400));
+    plot.setTraces({&a, &b});
+
+    // where each line is at x = 400, as the plot maps it
+    FrequencyPlotItem::Settings settings;
+    const double x = 400, f = axis.toFrequency(x, 800);
+    const double ya = values.toPosition(FrequencyPlotItem::displayValue(settings, bandsOf(first, 12, BandQuantity::Magnitude), f), 400);
+    const double yb = values.toPosition(FrequencyPlotItem::displayValue(settings, bandsOf(second, 12, BandQuantity::Magnitude), f), 400);
+    QVERIFY2(std::abs(ya - yb) > 13, "the two lines must be apart for this test");
+    QCOMPARE(plot.traceNear(x, ya, 6), &a);
+    QCOMPARE(plot.traceNear(x, yb, 6), &b);
+    // half a pixel inside and outside the 6 px, far from any rounding
+    QCOMPARE(plot.traceNear(x, ya + 5.5, 6), &a);
+    QCOMPARE(plot.traceNear(x, ya - 5.5, 6), &a);
+    QCOMPARE(plot.traceNear(x, ya + (yb > ya ? -6.5 : 6.5), 6), nullptr);
+
+    // two traces on one line: the later in the list, drawn on top
+    plot.setTraces({&a, &copy});
+    QCOMPARE(plot.traceNear(x, ya, 6), &copy);
+    plot.setTraces({&copy, &a});
+    QCOMPARE(plot.traceNear(x, ya, 6), &a);
+
+    // a plot with no size or axes finds nothing
+    FrequencyPlotItem bare;
+    bare.setTraces({&a});
+    QCOMPARE(bare.traceNear(x, ya, 6), nullptr);
 }
 
 QTEST_GUILESS_MAIN(TestChartGeometry)

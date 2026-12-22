@@ -170,6 +170,7 @@ private slots:
 
     // commands and status
     void commands();
+    void shortcutSheetExportsAsPdf();
     void statusBar();
     void plotSummaryReadsThePlots();
     void metersReadClipping();
@@ -820,6 +821,43 @@ void TestViewModels::commands()
     }();
     QVERIFY(start >= 0);
     QVERIFY(commands.data(commands.index(start), CommandRegistry::SingleKeyRole).toBool());
+}
+
+// §12, D72: the whole sheet as an A4 PDF, whatever the search; a file
+// that can't be written gives the banner. Its text is compressed in the
+// file, so the test checks the document's structure, not the words.
+void TestViewModels::shortcutSheetExportsAsPdf()
+{
+    auto &commands = *m_app->commands();
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto path = dir.filePath("shortcuts.pdf");
+    QSignalSpy messages(&commands, &CommandRegistry::message);
+    QVERIFY(commands.exportSheet(QUrl::fromLocalFile(path)));
+    QCOMPARE(messages.count(), 0);
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto pdf = file.readAll();
+    QVERIFY(pdf.startsWith("%PDF-"));
+    // A4, 210 × 297 mm: 595.3 × 841.9 points, written to whole or
+    // fractional points depending on the writer's rounding
+    const auto box = QRegularExpression(QStringLiteral("/MediaBox \\[0 0 ([0-9.]+) ([0-9.]+)\\]")).match(QString::fromLatin1(pdf));
+    QVERIFY(box.hasMatch());
+    QVERIFY2(std::abs(box.captured(1).toDouble() - 595.3) < 1 && std::abs(box.captured(2).toDouble() - 841.9) < 1,
+             qPrintable(box.captured(0)));
+    // one or two pages: about 60 rows at 10 pt
+    const auto pages = QRegularExpression(QStringLiteral("/Type\\s*/Page[^s]")).globalMatch(QString::fromLatin1(pdf));
+    int count = 0;
+    for (auto it = pages; it.hasNext(); it.next()) {
+        ++count;
+    }
+    QVERIFY2(count >= 1 && count <= 2, qPrintable(QString::number(count)));
+
+    // nowhere to write: false, and a message for the banner
+    QVERIFY(!commands.exportSheet(QUrl::fromLocalFile(dir.filePath("missing/shortcuts.pdf"))));
+    QCOMPARE(messages.count(), 1);
+    QVERIFY(messages.first().first().toString().contains("shortcuts.pdf"));
+    QCOMPARE(m_app->banners()->id(), QString("export"));
 }
 
 // §5.8, D47: the meters show the inputs the live measurements use, the

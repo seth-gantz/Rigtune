@@ -3,7 +3,13 @@
 
 #include <algorithm>
 
+#include <QFileInfo>
+#include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QKeySequence>
+#include <QPainter>
+#include <QPdfWriter>
+#include <QUrl>
 
 #include "persistence/settings.h"
 
@@ -401,6 +407,81 @@ QVariantList CommandRegistry::sheet(const QString &filter) const
         }
     }
     return list;
+}
+
+bool CommandRegistry::exportSheet(const QUrl &file)
+{
+    const auto path = file.isLocalFile() ? file.toLocalFile() : file.toString();
+    const auto rows = sheet();
+    bool written = false;
+    {
+        QPdfWriter writer(path);
+        writer.setPageSize(QPageSize(QPageSize::A4));
+        writer.setPageMargins(QMarginsF(20, 20, 20, 20), QPageLayout::Millimeter);
+        writer.setTitle(tr("Keyboard shortcuts"));
+        writer.setCreator(QGuiApplication::applicationDisplayName());
+        QPainter painter;
+        if (painter.begin(&writer)) {
+            // the painter's origin is the margins' corner
+            const QRectF page(QPointF(), writer.pageLayout().paintRectPixels(writer.resolution()).size());
+            QFont body = QGuiApplication::font();
+            body.setPointSizeF(10);
+            QFont heading = body;
+            heading.setPointSizeF(11);
+            heading.setWeight(QFont::DemiBold);
+            QFont title = body;
+            title.setPointSizeF(16);
+            title.setWeight(QFont::DemiBold);
+            const qreal line = QFontMetricsF(body, &writer).height() * 1.4;
+            const qreal headingLine = QFontMetricsF(heading, &writer).height() * 1.8;
+            const qreal keysWidth = page.width() * 0.32;
+            painter.setPen(Qt::black);
+
+            qreal y = 0;
+            auto text = [&](const QFont &font, qreal x, qreal width, qreal height, const QString &string) {
+                painter.setFont(font);
+                painter.drawText(QRectF(x, y, width, height), Qt::AlignLeft | Qt::AlignVCenter, string);
+            };
+            auto room = [&](qreal height) {
+                if (y + height > page.height()) {
+                    writer.newPage();
+                    y = 0;
+                }
+            };
+            const auto name = QGuiApplication::applicationDisplayName();
+            const qreal titleLine = QFontMetricsF(title, &writer).height() * 1.6;
+            text(title, 0, page.width(), titleLine,
+                 name.isEmpty() ? tr("Keyboard shortcuts") : tr("%1 keyboard shortcuts").arg(name));
+            y += titleLine;
+            QString group;
+            for (qsizetype i = 0; i < rows.size(); ++i) {
+                const auto row = rows.at(i).toMap();
+                if (row.value(QStringLiteral("group")).toString() != group) {
+                    group = row.value(QStringLiteral("group")).toString();
+                    // a group starts a page if that keeps it on one; a
+                    // heading never ends a page
+                    qsizetype count = 0;
+                    while (i + count < rows.size()
+                           && rows.at(i + count).toMap().value(QStringLiteral("group")).toString() == group) {
+                        ++count;
+                    }
+                    const qreal whole = headingLine + line * static_cast<qreal>(count);
+                    room(whole <= page.height() ? whole : headingLine + line);
+                    text(heading, 0, page.width(), headingLine, group);
+                    y += headingLine;
+                }
+                room(line);
+                text(body, 0, keysWidth, line, row.value(QStringLiteral("keys")).toString());
+                text(body, keysWidth, page.width() - keysWidth, line, row.value(QStringLiteral("action")).toString());
+                y += line;
+            }
+            written = painter.end();
+        }
+    }
+    if (!written) {
+        emit message(tr("Couldn't write %1.").arg(QFileInfo(path).fileName()));
+    }
+    return written;
 }
 
 bool CommandRegistry::isTextInput(QObject *item)

@@ -452,6 +452,19 @@ Charts::ChartTrace *TracesViewModel::chartTrace(int row) const
     return valid(row) ? m_traces.at(row).chart.data() : nullptr;
 }
 
+int TracesViewModel::rowOfChart(const Charts::ChartTrace *chart) const
+{
+    if (!chart) {
+        return -1;
+    }
+    for (qsizetype row = 0; row < m_traces.size(); ++row) {
+        if (m_traces.at(row).chart == chart) {
+            return static_cast<int>(row);
+        }
+    }
+    return -1;
+}
+
 Charts::ChartTrace *TracesViewModel::spectrogramTrace() const
 {
     if (valid(m_currentRow) && m_traces.at(m_currentRow).kind == Live) {

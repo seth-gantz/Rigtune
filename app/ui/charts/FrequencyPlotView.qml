@@ -22,6 +22,10 @@ PlotFrame {
     // magnitude range centred on 0 dB, closer in
     property string customTitle: ""
     property bool centredRange: false
+    // the trace whose line is under the pointer, within 6 px above or
+    // below it, for the hover highlight (DESIGN.md §5.6); null while
+    // dragging or away from every line
+    property ChartTrace hoveredTrace: null
 
     frequencyAxis: axis
     yAxis: valueAxisItem
@@ -81,6 +85,7 @@ PlotFrame {
 
     FrequencyPlot {
         id: plot
+        objectName: "frequencyPlot"
         anchors.fill: parent
         type: view.type
         axis: view.axis
@@ -95,8 +100,19 @@ PlotFrame {
     }
 
     PlotPointer {
+        id: pointer
         anchors.fill: parent
         frequencyAxis: view.axis
         yAxis: valueAxisItem
+    }
+    Connections {
+        target: pointer
+        function find() {
+            view.hoveredTrace = pointer.containsMouse && !pointer.pressed
+                    ? plot.traceNear(pointer.mouseX, pointer.mouseY, 6) : null
+        }
+        function onPositionChanged() { find() }
+        function onContainsMouseChanged() { find() }
+        function onPressedChanged() { find() }
     }
 }

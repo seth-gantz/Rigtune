@@ -275,8 +275,8 @@ Measured in this container: 4 cores, no GPU, Xvfb with Mesa llvmpipe, 4× MSAA. 
 * **Checks:** CTest 25 of 25; the Qt Test totals 650 pass, 6 XFAIL, 3 skips (648 at the review; D63 added 2), counting `tst_chartrender`'s 6 under Xvfb; the offline runner bit-identical to `reference/qt5-linux-gcc13.json` (50 cases, 1800 arrays); a clean GCC build with no file above the warnings baseline; `tst_viewmodels` and `tst_setupflow` under ASan+UBSan with no report. That run found one leak, now fixed: quitting with Setup open left its sheet undeleted, because Setup closes from `aboutToQuit`, after the event loop has stopped running deferred deletions. The app and the test now run those deletions after `exec()` returns.
 * **Setup's result:** after Finish, the Quick Test reads the transfer function of a 0 dB mic through the crosshair at 0.10, 0.12 and 0.13 dB at 125 Hz, 1 kHz and 8 kHz (D58), and the delay within one sample.
 * **Known gaps, for Phase 4** (each also in DESIGN.md where it applies):
-  * hovering a trace in a plot does not dim the others yet (§5.6); hovering its row does;
-  * the shortcut sheet cannot be printed or exported as PDF yet (§12);
+  * hovering a trace in a plot does not dim the others yet (§5.6); hovering its row does; done in Phase 4 (§4.4);
+  * the shortcut sheet cannot be printed or exported as PDF yet (§12); done in Phase 4, as a PDF (§4.4);
   * the Inspector has no Analysis preset row until presets arrive (§5.4, §13); done in Phase 4 (§4.4);
   * check and radio boxes have a 1.6:1 outline (D60), for the accessibility pass; done in Phase 4 (§4.4).
 
@@ -342,6 +342,7 @@ Measured in this container: 4 cores, no GPU, Xvfb with Mesa llvmpipe, 4× MSAA. 
   * *Scaling:* screenshots of Setup and the workspace at 960 × 540 at 100 %, 150 % and 200 % (`SETUPFLOW_SIZE`, tests/README.md) found one problem: at the minimum size with a banner, the SPL panel's level strip shrank to its axis. It now shows only where it has 96 px.
   * *Found on the way:* the readout box's bindings looped when Compare's difference row came and went, printing a warning each time; they no longer do.
   * *Not done here:* VoiceOver and Narrator need a Mac and a Windows PC; their check is in the Phase 4 report.
+* **Phase 3's gaps** (§3, Known gaps; D72): hovering a line in a plot now dims the other traces, as hovering its row does; `tst_chartgeometry` checks where the hover reads a line (exactly the values table's reading, the phase as drawn, an RTA bar's top) and which trace it finds (within 6 px, nothing past it, the one on top of two), and `tst_setupflow` moves the pointer onto the magnitude plot's line, off it and out of the plot. The shortcut sheet's Export PDF writes every shortcut to an A4 PDF, to print from a viewer: the print dialog would have needed Qt Widgets. `tst_viewmodels` checks the file and the banner when it can't be written.
 
 ---
 

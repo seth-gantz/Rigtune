@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "frequencyplotitem.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
+#include "abstract/source.h"
 #include "analysis/levels.h"
+#include "valuestablemodel.h"
 
 namespace Charts {
 
@@ -157,13 +160,8 @@ void FrequencyPlotItem::readSource(TraceNode &node, const ChartTrace &, const Sh
     Analysis::bandLevels(source, static_cast<unsigned int>(m_pointsPerOctave), quantity(settings), node.bands, options);
 }
 
-void FrequencyPlotItem::buildGeometry(TraceNode &node, const ChartTrace &trace)
+FrequencyPlotItem::Settings FrequencyPlotItem::settings() const
 {
-    const double w = width(), h = height();
-    if (!m_axis || !m_valueAxis || !(w > 0) || !(h > 0)) {
-        node.upload({}, QSGGeometry::DrawTriangleStrip);
-        return;
-    }
     Settings s;
     s.type = m_type;
     s.pointsPerOctave = m_pointsPerOctave;
@@ -177,7 +175,17 @@ void FrequencyPlotItem::buildGeometry(TraceNode &node, const ChartTrace &trace)
     s.rtaStyle = m_rtaStyle;
     s.rtaSpl = m_rtaSpl;
     s.showPeaks = m_showPeaks;
+    return s;
+}
 
+void FrequencyPlotItem::buildGeometry(TraceNode &node, const ChartTrace &trace)
+{
+    const double w = width(), h = height();
+    if (!m_axis || !m_valueAxis || !(w > 0) || !(h > 0)) {
+        node.upload({}, QSGGeometry::DrawTriangleStrip);
+        return;
+    }
+    const Settings s = settings();
     build(s, node.bands, m_axis->map(w), m_valueAxis->map(h), w, h,
           static_cast<float>(trace.width()), trace.color(), node.strip, node.quads);
     if (s.type == Rta && s.rtaStyle == RtaBars) {
@@ -296,6 +304,68 @@ void FrequencyPlotItem::build(const Settings &s, const std::vector<Analysis::Ban
         open = true;
     });
     strip.finish();
+}
+
+float FrequencyPlotItem::displayValue(const Settings &settings, const std::vector<Analysis::Band> &bands,
+                                      double frequency)
+{
+    constexpr float NaN = std::numeric_limits<float>::quiet_NaN();
+    if (settings.type == Rta && settings.rtaStyle == RtaBars) {
+        const auto it = std::find_if(bands.cbegin(), bands.cend(), [frequency](const Analysis::Band &band) {
+            return band.start <= frequency && frequency < band.end;
+        });
+        return it == bands.cend() ? NaN : it->value + (settings.rtaSpl ? Analysis::SPL_OFFSET : 0.f);
+    }
+    if (settings.type != Phase) {
+        return ValuesTableModel::valueAt(bands, frequency, settings);
+    }
+    const auto it = std::find_if(bands.cbegin(), bands.cend(), [frequency](const Analysis::Band &band) {
+        return !(band.centre < frequency);
+    });
+    if (it == bands.cbegin() || it == bands.cend()) {
+        return NaN;
+    }
+    const float rotation = settings.phaseRotation * static_cast<float>(M_PI / 180);
+    const Complex a = (it - 1)->phase.rotate(rotation), b = it->phase.rotate(rotation);
+    const auto u = static_cast<float>((std::log(frequency) - std::log((it - 1)->centre))
+                                      / (std::log(it->centre) - std::log((it - 1)->centre)));
+    const Complex z = a + (b - a) * u;
+    return wrapDegrees(std::atan2(z.imag, z.real) * static_cast<float>(180 / M_PI),
+                       settings.phasePositive ? 0.f : -180.f);
+}
+
+ChartTrace *FrequencyPlotItem::traceNear(qreal x, qreal y, qreal tolerance)
+{
+    const double w = width(), h = height();
+    if (!m_axis || !m_valueAxis || !(w > 0) || !(h > 0)) {
+        return nullptr;
+    }
+    const Settings s = settings();
+    const double frequency = m_axis->toFrequency(x, w);
+    Analysis::BandOptions options;
+    options.invert = m_invert;
+    ChartTrace *nearest = nullptr;
+    qreal best = tolerance;
+    for (auto *trace : traces()) {
+        const auto &source = trace->source();
+        if (!source) {
+            continue;
+        }
+        source->lock();
+        Analysis::bandLevels(source, static_cast<unsigned int>(m_pointsPerOctave), quantity(s), m_hitBands, options);
+        source->unlock();
+        const float value = displayValue(s, m_hitBands, frequency);
+        if (std::isnan(value)) {
+            continue;
+        }
+        // traces() is in drawing order, so `<=` prefers the one on top
+        const qreal distance = std::abs(m_valueAxis->toPosition(value, h) - y);
+        if (distance <= best) {
+            best = distance;
+            nearest = trace;
+        }
+    }
+    return nearest;
 }
 
 } // namespace Charts

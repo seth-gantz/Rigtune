@@ -139,6 +139,8 @@ public:
     Q_INVOKABLE void selectPrevious();
     Q_INVOKABLE QList<int> selectedRows() const;
     Q_INVOKABLE int rowOf(const QUuid &uuid) const;
+    // the row a plot's trace belongs to, or -1 (a difference trace, null)
+    Q_INVOKABLE int rowOfChart(const Charts::ChartTrace *chart) const;
     void selectUuid(const QUuid &uuid);
 
     // --- per-trace commands

@@ -327,6 +327,41 @@ TestCase {
             verify(Math.abs(magnitude) <= 0.5, magnitude + " dB at " + frequency + " Hz")
         }
         snap("workspace-transfer-function")
+        plotHover()
+    }
+
+    // §5.6: the line under the pointer dims the other traces, as hovering
+    // its row does; off the line, and out of the plot, they come back
+    function plotHover() {
+        app.traces.storeAllLive()
+        compare(app.traces.count, 2)
+        const slot = find("plotSlot0")
+        const plot = findChild(slot, "frequencyPlot")
+        const axis = findChild(slot, "valueAxis")
+        verify(plot && axis, "the magnitude plot")
+        const x = plot.width / 2
+        probe.traces = app.traces.chartTraces
+        probe.frequency = find("sharedAxis").toFrequency(x, plot.width)
+        probe.refresh()
+        const y = axis.toPosition(probe.value(0, 0), plot.height)
+        const alphas = () => Array.from(app.traces.chartTraces).map(t => t.color.a.toFixed(2)).sort()
+        compare(alphas(), ["1.00", "1.00"])
+
+        mouseMove(plot, x, y)
+        tryVerify(() => app.traces.hoveredIndex >= 0, 2000, "the line under the pointer is hovered")
+        compare(slot.hoveredTrace, app.traces.chartTraces[app.traces.count - 1 - app.traces.hoveredIndex])
+        compare(alphas(), ["0.35", "1.00"], "the other trace dimmed to 35 %")
+
+        // 40 px above both lines (the snapshot is a copy of the live one)
+        mouseMove(plot, x, y - 40)
+        tryVerify(() => app.traces.hoveredIndex === -1, 2000, "off the line, nothing is hovered")
+        compare(alphas(), ["1.00", "1.00"])
+
+        mouseMove(plot, x, y)
+        tryVerify(() => app.traces.hoveredIndex >= 0, 2000)
+        mouseMove(find("statusBar"), 5, 5)
+        tryVerify(() => app.traces.hoveredIndex === -1, 2000, "leaving the plot clears it")
+        compare(alphas(), ["1.00", "1.00"])
     }
 
     // §6 "Measure level and spectrum only": no reference, no signal, no ④.

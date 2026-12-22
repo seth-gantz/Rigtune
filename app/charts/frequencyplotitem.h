@@ -153,6 +153,22 @@ public:
                       const LogMap &x, const LinearMap &y, double width, double height,
                       float lineWidth, const QColor &color, StripBuilder &strip, QuadBuilder &quads);
 
+    // Where a trace is drawn at `frequency`, in the plot's units: the band
+    // values interpolated as the values table reads them (straight between
+    // band centres on the log axis, where build() draws a spline through
+    // them), with the phase rotated and wrapped as drawn and an RTA bar's
+    // top as one value across its band. NaN outside the bands. Public for
+    // tests/tst_chartgeometry.
+    static float displayValue(const Settings &settings, const std::vector<Analysis::Band> &bands,
+                              double frequency);
+
+    // The trace drawn nearest the point (x, y), at most `tolerance` pixels
+    // above or below it, or null: what the pointer is over, for the hover
+    // highlight (DESIGN.md §5.6). Of two at the same distance, the one
+    // drawn on top. Reads the traces' bands on the GUI thread, as the
+    // crosshair readout does.
+    Q_INVOKABLE Charts::ChartTrace *traceNear(qreal x, qreal y, qreal tolerance);
+
 signals:
     void settingsChanged();
     void axesChanged();
@@ -164,6 +180,9 @@ protected:
 private:
     void dataSettingChanged();
     void viewSettingChanged();
+    Settings settings() const;
+
+    std::vector<Analysis::Band> m_hitBands;   // traceNear()'s, kept to reuse
 
     QPointer<FrequencyAxis> m_axis;
     QPointer<ValueAxis> m_valueAxis;

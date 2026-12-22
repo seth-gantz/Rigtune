@@ -97,6 +97,9 @@ public:
 
     // The shortcut sheet (§12): [{group, keys, action}], in group order.
     Q_INVOKABLE QVariantList sheet(const QString &filter = {}) const;
+    // The whole sheet as a PDF, for printing (§12, D72): A4, black on
+    // white, by group. False, with `message`, if it can't be written.
+    Q_INVOKABLE bool exportSheet(const QUrl &file);
 
     // True for a text field or text area: single-key shortcuts stay off
     // while one has focus (§12).
@@ -108,6 +111,10 @@ public:
     void setSeparatorsBefore(const QStringList &ids);
 
     static int matchScore(const QString &query, const QString &text, const QString &keywords = {});
+
+
+signals:
+    void message(const QString &text);   // for a banner
 
 private:
     const Command *find(const QString &id) const;

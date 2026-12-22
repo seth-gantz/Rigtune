@@ -57,6 +57,19 @@ Item {
     readonly property bool splPanel: plotType === LayoutViewModel.SplPanel
     readonly property var plotTraces: difference ? app.compare.differenceTraces
                                     : needsReference ? traces.transferTraces : traces.chartTraces
+    // The trace under this plot's pointer dims the others, as hovering its
+    // row does (§5.6). Leaving it clears only a highlight this plot set,
+    // followed by its trace, since rows move. A difference trace has no row.
+    property ChartTrace hoveredTrace: null
+    onHoveredTraceChanged: {
+        const row = traces.rowOfChart(hoveredTrace)
+        if (row >= 0)
+            traces.hoveredIndex = row
+        else if (lastHovered && traces.hoveredIndex === traces.rowOfChart(lastHovered))
+            traces.hoveredIndex = -1
+        lastHovered = row >= 0 ? hoveredTrace : null
+    }
+    property ChartTrace lastHovered: null
 
     function resetView() {
         if (loader.item && loader.item.valueAxis)
@@ -170,6 +183,8 @@ Item {
             plot.invert: plotSlot.invert
             plot.rtaStyle: plotSlot.rtaStyle
             plot.showPeaks: plotSlot.showPeaks
+            onHoveredTraceChanged: plotSlot.hoveredTrace = hoveredTrace
+            Component.onDestruction: plotSlot.hoveredTrace = null
         }
     }
     Component {

@@ -76,6 +76,9 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
     connect(m_importExport, &ImportExportViewModel::message, this, [this](const QString &text) {
         m_banners->show(QStringLiteral("import"), text, BannerViewModel::Warning);
     });
+    connect(m_commands, &CommandRegistry::message, this, [this](const QString &text) {
+        m_banners->show(QStringLiteral("export"), text, BannerViewModel::Warning);
+    });
     // Setup saves I/O presets through the store
     connect(m_setup, &SetupViewModel::presetsChanged, m_presetsViewModel, &PresetsViewModel::changed);
     connect(m_spl, &SplViewModel::sourceChanged, this, &AppViewModel::updateSplBanner);

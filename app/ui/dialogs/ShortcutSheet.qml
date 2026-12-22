@@ -2,13 +2,15 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import App.ViewModels
 import App.Ui
 
 // The shortcut sheet (DESIGN.md §12), F1 or ?: generated from the command
 // registry that also registers the shortcuts, so it cannot go out of date.
-// Searchable; grouped as the design's table.
+// Searchable; grouped as the design's table. Export PDF writes the whole
+// sheet for printing (D72).
 AppPopup {
     id: sheet
     accessibleName: qsTr("Keyboard shortcuts")
@@ -59,6 +61,13 @@ AppPopup {
                 Layout.preferredWidth: 200
                 Accessible.name: qsTr("Search shortcuts")
                 onTextEdited: sheet.filter()
+            }
+            IconButton {
+                objectName: "exportSheet"
+                iconName: "download"
+                text: qsTr("Export PDF")
+                tip: qsTr("Save every shortcut as a PDF, to print or keep")
+                onClicked: pdfDialog.open()
             }
             IconButton {
                 iconName: "x"
@@ -133,5 +142,14 @@ AppPopup {
             color: Theme.textSecondary
             Layout.margins: 16
         }
+    }
+
+    FileDialog {
+        id: pdfDialog
+        title: qsTr("Export keyboard shortcuts")
+        fileMode: FileDialog.SaveFile
+        nameFilters: [qsTr("PDF document (*.pdf)")]
+        defaultSuffix: "pdf"
+        onAccepted: sheet.app.commands.exportSheet(selectedFile)
     }
 }

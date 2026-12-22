@@ -15,15 +15,6 @@
 #include "source/measurement.h"
 #include "source/sourcelist.h"
 
-namespace {
-
-QString later()
-{
-    return AppViewModel::tr("Comes in a later version.");
-}
-
-} // namespace
-
 AppViewModel::AppViewModel(const Options &options, QObject *parent)
     : QObject(parent),
       m_context(std::make_unique<engine::Context>()),
@@ -338,11 +329,6 @@ void AppViewModel::registerCommands()
         return [this, id]() {
             emit uiAction(id);
         };
-    };
-    auto notYet = [](Command command) {
-        command.enabled = []() { return false; };
-        command.reason = later;
-        return command;
     };
     auto hasCurrent = [this]() {
         return m_traces->currentIndex() >= 0;
@@ -671,7 +657,9 @@ void AppViewModel::registerCommands()
         Command sheet{"help.shortcuts", tr("Keyboard shortcuts"), help, appGroup, {"F1", "?"}, ui("help.shortcuts")};
         sheet.sheetText = tr("Shortcut sheet");
         m_commands->add(sheet);
-        m_commands->add(notYet({"help.wavelength", tr("Wavelength calculator"), help, {}, {}, ui("help.wavelength")}));
+        Command wavelength{"help.wavelength", tr("Wavelength calculator"), help, {}, {}, ui("help.wavelength")};
+        wavelength.keywords = tr("period speed of sound metres feet");
+        m_commands->add(wavelength);
         m_commands->add({"help.logFolder", tr("Show log folder"), help, {}, {}, [this]() {
                              QDir().mkpath(m_logFolder);
                              QDesktopServices::openUrl(logFolder());

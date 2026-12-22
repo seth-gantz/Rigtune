@@ -17,6 +17,7 @@ Item {
     required property AppViewModel app
 
     readonly property bool anyOpen: commandPalette.opened || sheet.opened || about.opened || preferences.opened
+                                    || wavelength.opened
                                     || unsaved.opened || recovery.opened || confirm.opened || message.opened
                                     || calibrateSpl.opened || presetName.opened || managePresets.opened
                                     || importColumns.opened
@@ -24,6 +25,7 @@ Item {
     function openPalette() { commandPalette.open() }
     function openSheet() { sheet.open() }
     function openAbout() { about.open() }
+    function openWavelength() { wavelength.open() }
     function openPreferences() { preferences.open() }
     function openRecovery() { recovery.open() }
     function openFile() { openDialog.open() }
@@ -113,6 +115,11 @@ Item {
 
     AboutDialog {
         id: about
+        app: host.app
+    }
+    WavelengthDialog {
+        id: wavelength
+        objectName: "wavelengthDialog"
         app: host.app
     }
 

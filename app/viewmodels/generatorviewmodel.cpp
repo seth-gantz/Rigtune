@@ -36,7 +36,8 @@ constexpr int MORE_FROM = 4;
 GeneratorViewModel::GeneratorViewModel(Generator &generator, Settings &settings, DeviceListViewModel &outputs,
                                        QObject *parent) :
     QObject(parent), m_generator(generator), m_settings(settings), m_devices(outputs),
-    m_level(settings.generatorLevel()), m_gain(MIN_LEVEL)
+    m_level(settings.generatorLevel()), m_gain(MIN_LEVEL), m_frequency(generator.frequency()),
+    m_startFrequency(generator.startFrequency()), m_endFrequency(generator.endFrequency())
 {
     m_fade.setInterval(FADE_INTERVAL);
     connect(&m_fade, &QTimer::timeout, this, &GeneratorViewModel::step);
@@ -210,35 +211,67 @@ void GeneratorViewModel::quieter(double dB)
     setLevel(m_level - dB);
 }
 
+bool GeneratorViewModel::octaveUp()
+{
+    const int hertz = frequency() * 2;
+    if (hertz > MaxFrequency) {
+        return false;
+    }
+    setFrequency(hertz);
+    return true;
+}
+
+bool GeneratorViewModel::octaveDown()
+{
+    const int hertz = qRound(frequency() / 2.0);
+    if (frequency() / 2.0 < MinFrequency) {
+        return false;
+    }
+    setFrequency(hertz);
+    return true;
+}
+
 int GeneratorViewModel::frequency() const
 {
-    return m_generator.frequency();
+    return m_frequency;
 }
 
 void GeneratorViewModel::setFrequency(int hertz)
 {
+    if (m_frequency == hertz) {
+        return;
+    }
+    m_frequency = hertz;
     m_generator.setFrequency(hertz);
     emit settingsChanged();
 }
 
 int GeneratorViewModel::startFrequency() const
 {
-    return m_generator.startFrequency();
+    return m_startFrequency;
 }
 
 void GeneratorViewModel::setStartFrequency(int hertz)
 {
+    if (m_startFrequency == hertz) {
+        return;
+    }
+    m_startFrequency = hertz;
     m_generator.setStartFrequency(hertz);
     emit settingsChanged();
 }
 
 int GeneratorViewModel::endFrequency() const
 {
-    return m_generator.endFrequency();
+    return m_endFrequency;
 }
 
 void GeneratorViewModel::setEndFrequency(int hertz)
 {
+    if (m_endFrequency == hertz) {
+        return;
+    }
+    m_endFrequency = hertz;
     m_generator.setEndFrequency(hertz);
     emit settingsChanged();
 }

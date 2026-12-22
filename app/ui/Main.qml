@@ -260,6 +260,7 @@ ApplicationWindow {
             case "app.palette": dialogs.openPalette(); break
             case "help.shortcuts": dialogs.openSheet(); break
             case "help.about": dialogs.openAbout(); break
+            case "help.wavelength": dialogs.openWavelength(); break
             case "edit.preferences": dialogs.openPreferences(); break
             case "measure.calibrate": dialogs.openCalibrateSpl(); break
             case "presets.manage": dialogs.openManagePresets(-1); break

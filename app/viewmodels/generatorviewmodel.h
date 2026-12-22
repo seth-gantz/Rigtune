@@ -96,6 +96,12 @@ public:
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void louder(double dB = 3);
     Q_INVOKABLE void quieter(double dB = 3);
+    // The sine an octave up or down, as OSM's buttons: within 1 Hz to
+    // 24 kHz, the popover's range (PARITY.md §4)
+    Q_INVOKABLE bool octaveUp();
+    Q_INVOKABLE bool octaveDown();
+    enum FrequencyLimits { MinFrequency = 1, MaxFrequency = 24000 };
+    Q_ENUM(FrequencyLimits)
 
 signals:
     void playingChanged();
@@ -123,6 +129,12 @@ private:
     double m_level;
     double m_gain;
     bool m_playing = false;
+    // What was last asked for. The engine applies a frequency on its own
+    // thread a moment later, so reading it back at once would show, and
+    // step from, the old one. Nothing else sets them.
+    int m_frequency;
+    int m_startFrequency;
+    int m_endFrequency;
 };
 
 #endif // APP_GENERATORVIEWMODEL_H

@@ -17,7 +17,7 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | New project (reset to one measurement) | File ▸ New | v1 | "New session" in the command palette and File menu; asks to save unsaved changes. |
 | Open `.osm` project | File ▸ Open, Ctrl+O | v1 | Required by the brief. Also opens the single-snapshot and equaliser `.osm` shapes. |
 | Save project | File ▸ Save, Ctrl+S | v1 | Saves the new session format. "Save as .osm" is kept in File ▸ Export for sharing with OSM users. |
-| Recent projects, clear list | File ▸ Recent projects | v1 | Also on the start screen. |
+| Recent projects, clear list | File ▸ Recent projects | v1 | File ▸ Open recent. There is no start screen: first launch opens the Setup assistant (DESIGN §2). |
 | Import transfer function (txt/cal, csv) | File ▸ Import, Ctrl+I | v1 | Common for comparing with manufacturer data. Opens as a snapshot. |
 | Import impulse (txt, csv, wav) | File ▸ Import | v1 | Same import dialog, file type detected from the extension and content. |
 | Export snapshot (osm, cal, txt, csv, frd, wav) | Stored properties ▸ export | v1 | Needed to move data into EQ and processor software. |
@@ -86,7 +86,7 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | Brown, Burst, MLS+, Sine burst | Generator properties | v1 | Under "More signals". |
 | Music-Noise | Generator properties | v1 if licensed | The WAV files' licence is not stated in the repository; included only if the upstream author confirms it may be redistributed. Otherwise dropped. |
 | M-Noise™ | compiled, not offered | dropped | Not offered by OSM either; trademark and EULA. |
-| Sine frequency, octave up/down | Generator properties | v1 | |
+| Sine frequency, octave up/down | Generator properties | v1 | Sine settings popover: Octave down and Octave up, each disabled where it would leave 1 Hz–24 kHz, as in OSM. |
 | Sweep start/end frequency and duration | Generator properties | v1 | |
 | Output device and channels | Generator properties | v1 | Setup assistant step b. |
 | Invert polarity on even channels | Generator properties | v1 | Advanced (generator popover). |
@@ -116,7 +116,7 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | Show only selected traces, per chart | each chart's properties | dropped | Replaced by the global show/hide toggle per trace. Per-plot filtering made it hard to tell why a trace was missing. |
 | Crosshair with X/Y value | `Chart.qml` cursor | v1 | Extended: values of every visible trace at the cursor frequency. |
 | Wheel zoom, touch gestures, double-click reset | `Chart.qml` | v1 | Plus pinch on trackpads and touchscreens. |
-| Right-click wavelength calculator (frequency → period, wavelength, ½ wavelength; metres/feet; speed of sound) | `Calculator.qml`, Ctrl+W | v1 | The crosshair readout shows period and wavelength. A "Wavelength calculator" tool is in the command palette. Nothing is hidden behind right-click. |
+| Right-click wavelength calculator (frequency → period, wavelength, ½ wavelength; metres/feet; speed of sound) | `Calculator.qml`, Ctrl+W | v1 | The crosshair readout shows period and wavelength. A "Wavelength calculator" dialog is in Help and the command palette. Nothing is hidden behind right-click. OSM's air-temperature field is not carried over: the speed of sound is 343 m/s (D9). |
 | Target trace overlay | Ctrl+T | v1.1 | See target curves. |
 
 ## 6. Application

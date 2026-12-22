@@ -54,6 +54,7 @@
 #include "viewmodels/statusviewmodel.h"
 #include "viewmodels/traceviewmodel.h"
 #include "viewmodels/tracesviewmodel.h"
+#include "viewmodels/wavelengthviewmodel.h"
 
 using audio::SimulatedPlugin;
 using audio::SimulatedSignal;
@@ -157,6 +158,7 @@ private slots:
     void measurementSettings();
     void averagingSettleTimes();
     void playResetsWhichAverages();
+    void sineOctaveSteps();
 
     // Compare
     void compareChoosesAAndB();
@@ -174,6 +176,7 @@ private slots:
     void statusBar();
     void plotSummaryReadsThePlots();
     void metersReadClipping();
+    void wavelengthCalculator();
 
     // real time
     void findDelayOnTheLoopback();
@@ -538,6 +541,48 @@ void TestViewModels::averagingSettleTimes()
     }
 }
 
+// OSM's Octave up and Octave down (PARITY.md §4): exact doubling and
+// halving, refused where they would leave the popover's 1 Hz to 24 kHz.
+// Steps follow at once, however quickly they come: the engine applies a
+// frequency on its own thread later, so the view model steps from what it
+// last asked for, never from the engine's value (two quick clicks once
+// both read 2000 Hz and landed on 1000).
+void TestViewModels::sineOctaveSteps()
+{
+    auto &generator = *m_app->generator();
+    QSignalSpy changed(&generator, &GeneratorViewModel::settingsChanged);
+
+    generator.setFrequency(1000);
+    changed.clear();
+    QVERIFY(generator.octaveUp());
+    QCOMPARE(generator.frequency(), 2000);
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(generator.octaveDown());
+    QVERIFY(generator.octaveDown());
+    QCOMPARE(generator.frequency(), 500);
+
+    generator.setFrequency(GeneratorViewModel::MaxFrequency);
+    changed.clear();
+    QVERIFY(!generator.octaveUp());
+    QCOMPARE(changed.count(), 0);
+    generator.setFrequency(12001);   // 24 002 Hz is past the end
+    QVERIFY(!generator.octaveUp());
+    QVERIFY(generator.octaveDown());   // whole hertz, rounded: 6000.5 to 6001
+    QCOMPARE(generator.frequency(), 6001);
+
+    generator.setFrequency(2);
+    QVERIFY(generator.octaveDown());
+    QCOMPARE(generator.frequency(), static_cast<int>(GeneratorViewModel::MinFrequency));
+    QVERIFY(!generator.octaveDown());   // 0.5 Hz is below the start
+    QCOMPARE(generator.frequency(), 1);
+
+    // the sweep's ends are kept the same way
+    generator.setStartFrequency(40);
+    generator.setEndFrequency(16000);
+    QCOMPARE(generator.startFrequency(), 40);
+    QCOMPARE(generator.endFrequency(), 16000);
+}
+
 // D63 (PLAN.md open question 19), the rule: the generator reports the end
 // of Play's fade-in once, when the fade reaches the level or a lower level
 // cuts it short; not after a level change while playing (no fade), nor
@@ -756,13 +801,10 @@ void TestViewModels::commands()
     QVERIFY(!commands.isEnabled("measure.store"));
     QVERIFY(!commands.isEnabled("measure.findDelay"));
     QVERIFY(!commands.isEnabled("edit.duplicate"));
-    // a command not in v1 yet: shown, disabled, with the reason
-    QVERIFY(!commands.isEnabled("help.wavelength"));
-    QVERIFY(!commands.trigger("help.wavelength"));
-    const auto later = commands.search("wavelength");
-    QVERIFY(!later.isEmpty());
-    QCOMPARE(later.first().toMap().value("commandId").toString(), QString("help.wavelength"));
-    QCOMPARE(later.first().toMap().value("reason").toString(), QString("Comes in a later version."));
+    // the wavelength calculator: in the palette by name and by what it uses
+    QVERIFY(commands.isEnabled("help.wavelength"));
+    QVERIFY(containsCommand(commands.search("wavelength"), "help.wavelength"));
+    QVERIFY(containsCommand(commands.search("speed of sound"), "help.wavelength"));
     // one that waits for a snapshot (§15)
     QVERIFY(commands.isEnabled("file.import"));
     QVERIFY(!commands.isEnabled("file.exportSnapshot"));
@@ -782,9 +824,11 @@ void TestViewModels::commands()
     QCOMPARE(m_app->layout()->layout(), static_cast<int>(LayoutViewModel::Impulse));
 
     QSignalSpy ui(m_app.get(), &AppViewModel::uiAction);
+    QVERIFY(commands.trigger("help.wavelength"));
     QVERIFY(commands.trigger("app.palette"));
-    QCOMPARE(ui.count(), 1);
-    QCOMPARE(ui.first().first().toString(), QString("app.palette"));
+    QCOMPARE(ui.count(), 2);
+    QCOMPARE(ui.at(0).first().toString(), QString("help.wavelength"));
+    QCOMPARE(ui.at(1).first().toString(), QString("app.palette"));
 
     // the palette: initials, and the recent command first
     QVERIFY(containsCommand(commands.search("ss"), "measure.store"));
@@ -1003,6 +1047,74 @@ void TestViewModels::metersReadClipping()
 // Quality Good: at level -10 the mic hears the signal at about -26 dBFS
 // against its noise at -60 dBFS, 34 dB of SNR; coherence then sits near
 // 1 / (1 + 10^-3.4) = 0.9996, far above Good's 0.9.
+// The wavelength calculator (DESIGN.md §11) at 343 m/s, the crosshair
+// readout's speed. The conversions are a division each, so they agree with
+// the hand-worked values below to within rounding of the last bits: 1e-12
+// relative is far below the 4 digits shown. Lengths in feet use the exact
+// 0.3048 m foot.
+void TestViewModels::wavelengthCalculator()
+{
+    constexpr double RELATIVE = 1e-12;
+    auto near = [](double actual, double expected) {
+        return std::abs(actual - expected) <= RELATIVE * std::abs(expected);
+    };
+    WavelengthViewModel calculator;
+    QSignalSpy changed(&calculator, &WavelengthViewModel::changed);
+    QCOMPARE(calculator.frequency(), 1000.0);
+    QVERIFY(near(calculator.period(), 1.0));
+    QVERIFY(near(calculator.wavelength(), 0.343));
+    QVERIFY(near(calculator.halfWavelength(), 0.1715));
+    QCOMPARE(calculator.lengthUnit(), QString("m"));
+
+    calculator.setFrequency(100);
+    QCOMPARE(changed.count(), 1);
+    QVERIFY(near(calculator.period(), 10.0));
+    QVERIFY(near(calculator.wavelength(), 3.43));
+
+    calculator.setPeriod(4);   // 250 Hz
+    QVERIFY(near(calculator.frequency(), 250.0));
+    QVERIFY(near(calculator.wavelength(), 1.372));
+    calculator.setWavelength(6.86);   // 50 Hz
+    QVERIFY(near(calculator.frequency(), 50.0));
+    calculator.setHalfWavelength(0.343);   // 500 Hz
+    QVERIFY(near(calculator.frequency(), 500.0));
+    QVERIFY(near(calculator.period(), 2.0));
+
+    // feet: the same frequency, its lengths in feet; typed feet convert back
+    calculator.setFeet(true);
+    QCOMPARE(calculator.lengthUnit(), QString("ft"));
+    QVERIFY(near(calculator.frequency(), 500.0));
+    QVERIFY(near(calculator.wavelength(), 0.686 / 0.3048));
+    calculator.setWavelength(10);   // 3.048 m
+    QVERIFY(near(calculator.frequency(), 343 / 3.048));
+    QVERIFY(near(calculator.halfWavelength(), 5.0));
+
+    // nonsense changes nothing
+    const double before = calculator.frequency();
+    changed.clear();
+    for (double bad : {0.0, -1.0, std::numeric_limits<double>::quiet_NaN(),
+                       std::numeric_limits<double>::infinity()}) {
+        calculator.setFrequency(bad);
+        calculator.setPeriod(bad);
+        calculator.setWavelength(bad);
+        calculator.setHalfWavelength(bad);
+    }
+    QCOMPARE(calculator.frequency(), before);
+    QCOMPARE(changed.count(), 0);
+
+    // what the fields show, and what they accept
+    QCOMPARE(WavelengthViewModel::number(1000), QString("1000"));
+    QCOMPARE(WavelengthViewModel::number(0.343), QString("0.343"));
+    QCOMPARE(WavelengthViewModel::number(0.1715), QString("0.1715"));
+    QCOMPARE(WavelengthViewModel::number(11.2532808), QString("11.25"));
+    QCOMPARE(WavelengthViewModel::number(20000), QString("20000"));
+    QCOMPARE(WavelengthViewModel::number(0.0171500), QString("0.01715"));
+    QCOMPARE(WavelengthViewModel::parse("2,5"), 2.5);
+    QCOMPARE(WavelengthViewModel::parse(" 343 "), 343.0);
+    QVERIFY(std::isnan(WavelengthViewModel::parse("12 Hz")));
+    QVERIFY(std::isnan(WavelengthViewModel::parse("")));
+}
+
 void TestViewModels::findDelayOnTheLoopback()
 {
     auto &traces = *m_app->traces();

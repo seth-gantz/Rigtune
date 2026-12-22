@@ -29,6 +29,7 @@ qt_add_qml_module(app_viewmodels
         traceviewmodel.cpp traceviewmodel.h
         tracesviewmodel.cpp tracesviewmodel.h
         undoviewmodel.cpp undoviewmodel.h
+        wavelengthviewmodel.cpp wavelengthviewmodel.h
     IMPORTS
         App.Charts
 )

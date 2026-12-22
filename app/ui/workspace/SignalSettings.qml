@@ -44,8 +44,8 @@ AppPopup {
             }
             SpinBox {
                 visible: popup.generator.hasFrequency
-                from: 1
-                to: 24000
+                from: GeneratorViewModel.MinFrequency
+                to: GeneratorViewModel.MaxFrequency
                 editable: true
                 value: popup.generator.frequency
                 onValueModified: popup.generator.frequency = value
@@ -54,6 +54,25 @@ AppPopup {
                 Layout.fillWidth: true
                 Accessible.name: qsTr("Frequency")
             }
+            RowLayout {
+                visible: popup.generator.hasFrequency
+                spacing: 6
+                Layout.columnSpan: 2
+                Button {
+                    objectName: "octaveDown"
+                    text: qsTr("Octave down")
+                    enabled: popup.generator.frequency / 2 >= GeneratorViewModel.MinFrequency
+                    onClicked: popup.generator.octaveDown()
+                    Layout.fillWidth: true
+                }
+                Button {
+                    objectName: "octaveUp"
+                    text: qsTr("Octave up")
+                    enabled: popup.generator.frequency * 2 <= GeneratorViewModel.MaxFrequency
+                    onClicked: popup.generator.octaveUp()
+                    Layout.fillWidth: true
+                }
+            }
 
             Label {
                 visible: popup.generator.hasSweep
@@ -61,8 +80,8 @@ AppPopup {
             }
             SpinBox {
                 visible: popup.generator.hasSweep
-                from: 1
-                to: 24000
+                from: GeneratorViewModel.MinFrequency
+                to: GeneratorViewModel.MaxFrequency
                 editable: true
                 value: popup.generator.startFrequency
                 onValueModified: popup.generator.startFrequency = value
@@ -77,8 +96,8 @@ AppPopup {
             }
             SpinBox {
                 visible: popup.generator.hasSweep
-                from: 1
-                to: 24000
+                from: GeneratorViewModel.MinFrequency
+                to: GeneratorViewModel.MaxFrequency
                 editable: true
                 value: popup.generator.endFrequency
                 onValueModified: popup.generator.endFrequency = value

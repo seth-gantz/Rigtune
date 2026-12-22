@@ -888,6 +888,20 @@ TestCase {
                             "Signal settings", "Settings of this plot", "Plots",
                             "Analysis preset: Default", "Search"])
             openByName(name)
+        // the sine's own settings, with the octave steps
+        const signalType = app.generator.type
+        app.generator.type = 2
+        openByName("Signal settings", () => {
+            const up = find("octaveUp")
+            verify(up && up.visible, "Octave up")
+            snap("signal-settings-sine")
+            const before = app.generator.frequency
+            mouseClick(up)
+            compare(app.generator.frequency, before * 2)
+            mouseClick(find("octaveDown"))
+            compare(app.generator.frequency, before)
+        })
+        app.generator.type = signalType
         openByName("Settings of this plot", () => {
             mouseClick(named("Show values table"))
             keyClick(Qt.Key_Escape)
@@ -917,7 +931,7 @@ TestCase {
 
         // the dialogs (saving an analysis preset needs the measurement)
         app.traces.select(0)
-        for (const id of ["app.palette", "help.shortcuts", "help.about", "edit.preferences",
+        for (const id of ["app.palette", "help.shortcuts", "help.about", "help.wavelength", "edit.preferences",
                           "measure.calibrate", "presets.manage", "presets.saveAnalysis"]) {
             verify(app.commands.trigger(id), id)
             waitForPolish(window)
@@ -926,6 +940,22 @@ TestCase {
             keyClick(Qt.Key_Escape)
             wait(200)
         }
+        // the calculator converts while typing, and leaves the typed field alone
+        verify(app.commands.trigger("help.wavelength"))
+        tryVerify(() => find("wavelengthDialog").opened)
+        const typed = find("wavelengthField0")
+        mouseClick(typed)
+        typed.selectAll()
+        for (const key of [Qt.Key_1, Qt.Key_0, Qt.Key_0, Qt.Key_Period])
+            keyClick(key)
+        compare(typed.text, "100.")
+        compare(find("wavelengthField1").text, "10")
+        compare(find("wavelengthField2").text, app.appearance.metricUnits ? "3.43" : "11.25")
+        snap("wavelength-calculator")
+        keyClick(Qt.Key_Tab)
+        compare(typed.text, "100")
+        keyClick(Qt.Key_Escape)
+        tryVerify(() => !find("wavelengthDialog").opened)
         compare(app.importExport.importFile(harness.writeFile("a11y.txt", "0\t-50\n2.9\t-3\n5.8\t-2\n")), -1)
         tryVerify(() => find("importColumnsDialog").opened)
         noUnnamed("Which column is which?")

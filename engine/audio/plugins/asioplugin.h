@@ -45,6 +45,10 @@ public:
     ASIOPlugin();
     ~ASIOPlugin();
 
+    //! ASIO allows one driver per process: its callbacks carry no context.
+    //! True while an ASIOPlugin exists; a second would stop the program.
+    static bool exists() noexcept;
+
     QString name() const override;
     DeviceInfo::List getDeviceInfoList() const override;
     DeviceInfo::Id defaultDeviceId(const Direction &) const override;

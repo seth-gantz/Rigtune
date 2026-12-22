@@ -58,7 +58,12 @@ void Client::initPlugins()
 #endif
 
 #ifdef USE_ASIO
-    m_plugins.push_back(QSharedPointer<Plugin>(new ASIOPlugin()));
+    // One ASIO plugin per process (ASIOPlugin::exists()): the first Client
+    // gets it. The app has one Client; tests that hold two Contexts at once
+    // get ASIO in the first only, instead of stopping on the second.
+    if (!ASIOPlugin::exists()) {
+        m_plugins.push_back(QSharedPointer<Plugin>(new ASIOPlugin()));
+    }
 #endif
 
 #ifdef Q_OS_WINDOWS

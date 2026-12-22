@@ -27,6 +27,11 @@ namespace asioCallbacks {
 static ASIOPlugin *currentPlugin = nullptr;
 }
 
+bool ASIOPlugin::exists() noexcept
+{
+    return asioCallbacks::currentPlugin != nullptr;
+}
+
 bool checkASIOStatus(ASIOError result, QString message, std::list<ASIOError> goodStatuses = {ASE_OK});
 # define checkASIOCall(foo, returnval, message) \
     if (!checkASIOStatus(foo, QString(message) + " " + QString::number(__LINE__))) {\

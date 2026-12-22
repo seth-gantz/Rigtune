@@ -57,7 +57,9 @@ public:
 
     QRect windowGeometry() const;         // invalid until saved once
     bool windowMaximized() const;
-    void setWindowGeometry(const QRect &geometry, bool maximized);
+    bool windowFullScreen() const;
+    // the normal geometry, kept while maximized or full screen
+    void setWindowGeometry(const QRect &geometry, bool maximized, bool fullScreen = false);
 
     int layout() const;
     void setLayout(int layout);

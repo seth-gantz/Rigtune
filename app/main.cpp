@@ -243,7 +243,9 @@ int main(int argc, char *argv[])
         window->resize(size[0].toInt(), size[1].toInt());
     } else if (geometry.isValid()) {
         window->setGeometry(geometry);
-        if (app->settings().windowMaximized()) {
+        if (app->settings().windowFullScreen()) {
+            window->showFullScreen();
+        } else if (app->settings().windowMaximized()) {
             window->showMaximized();
         }
     }
@@ -301,9 +303,12 @@ int main(int argc, char *argv[])
     }
 
     QObject::connect(&application, &QCoreApplication::aboutToQuit, app.get(), [&app, window]() {
+        // maximized or full screen, the window keeps its normal geometry
         const bool maximized = window->visibility() == QWindow::Maximized;
-        app->settings().setWindowGeometry(maximized ? app->settings().windowGeometry() : window->geometry(),
-                                          maximized);
+        const bool fullScreen = window->visibility() == QWindow::FullScreen;
+        app->settings().setWindowGeometry(maximized || fullScreen ? app->settings().windowGeometry()
+                                                                  : window->geometry(),
+                                          maximized, fullScreen);
         app->shutDown();
     });
 

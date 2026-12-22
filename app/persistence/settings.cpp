@@ -151,10 +151,16 @@ bool Settings::windowMaximized() const
     return value("window/maximized", false).toBool();
 }
 
-void Settings::setWindowGeometry(const QRect &geometry, bool maximized)
+bool Settings::windowFullScreen() const
+{
+    return value("window/fullScreen", false).toBool();
+}
+
+void Settings::setWindowGeometry(const QRect &geometry, bool maximized, bool fullScreen)
 {
     setValue("window/geometry", geometry);
     setValue("window/maximized", maximized);
+    setValue("window/fullScreen", fullScreen);
 }
 
 int Settings::layout() const

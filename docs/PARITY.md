@@ -129,7 +129,7 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | Check for updates | Help ▸ Check for update, F3 | dropped (v1.1: own) | Calls `api.opensoundmeter.com`. A replacement that checks this project's own releases, opt-in, can come later. |
 | "Experiment functions" switch | View menu | dropped | No hidden feature tier: features are either in a version or planned. |
 | Hide menu bar | `Appearance.showMenuBar` | dropped | One window with a toolbar; the native menu bar stays on macOS. |
-| Restore window size, position, full screen | `Appearance.visibility` | v1 | |
+| Restore window size, position, full screen | `Appearance.visibility` | v1 | Saved on quit, with maximized; there is no full-screen command of its own (the platform's window controls). |
 | Show About on first start | `Appearance.showAboutOnStartup` | replaced | The first start opens the Setup assistant. |
 | Notifications (errors, device lost) | `Message.qml` via `Notifier` | v1 | Inline banners with a plain-language message and an action button. |
 | Log file | `logger` | v1 | Help ▸ "Show log folder". |

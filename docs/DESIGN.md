@@ -40,7 +40,7 @@ Where the brief leaves a choice open, this document takes the simpler option and
 └─────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-* Default window size: 1280 × 800. Minimum: 960 × 540, which is a 1920 × 1080 screen at 200% scaling.
+* Default window size: 1280 × 800. Minimum: 960 × 540, which is a 1920 × 1080 screen at 200% scaling. The window comes back at the next start with its size, position, and maximized or full-screen state.
 * Below 1280 px of width the Inspector starts collapsed. Its toggle button in the toolbar opens it as an overlay on the right. Below 1100 px the Traces panel does the same on the left. The toggles stay visible at every size (D1).
 * Panels can be resized by dragging their inner edge, and collapsed with View ▸ Traces panel (Ctrl+Alt+1) or View ▸ Inspector (Ctrl+Alt+2).
 * Keyboard regions, in Tab order: toolbar → Traces panel → plot stack → Inspector → status bar. F6 and Shift+F6 jump between regions (§17.1).

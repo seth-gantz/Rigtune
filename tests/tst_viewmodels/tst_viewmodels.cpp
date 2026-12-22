@@ -174,6 +174,7 @@ private slots:
     void sessionRoundTrip();
     void restoreLastSession();
     void recoveryAfterACrash();
+    void windowStateRoundTrip();
 
     // commands and status
     void commands();
@@ -848,6 +849,27 @@ void TestViewModels::recoveryAfterACrash()
 }
 
 // §4, §11, §12: one table for the menus, the palette and the sheet.
+// PARITY.md §6: the window's size, position, and maximized or full-screen
+// state come back at the next start (app/main.cpp saves them on quit).
+void TestViewModels::windowStateRoundTrip()
+{
+    const QString path = QDir(m_dir->path()).filePath(QStringLiteral("window.ini"));
+    {
+        Settings settings(path);
+        QVERIFY(!settings.windowGeometry().isValid());
+        QVERIFY(!settings.windowMaximized());
+        QVERIFY(!settings.windowFullScreen());
+        settings.setWindowGeometry(QRect(40, 50, 1200, 800), false, true);
+    }
+    Settings settings(path);
+    QCOMPARE(settings.windowGeometry(), QRect(40, 50, 1200, 800));
+    QVERIFY(!settings.windowMaximized());
+    QVERIFY(settings.windowFullScreen());
+    settings.setWindowGeometry(QRect(40, 50, 1200, 800), true);
+    QVERIFY(settings.windowMaximized());
+    QVERIFY(!settings.windowFullScreen());
+}
+
 void TestViewModels::commands()
 {
     auto &commands = *m_app->commands();

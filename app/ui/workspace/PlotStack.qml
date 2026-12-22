@@ -424,8 +424,28 @@ Pane {
                    ? 60 : plotArea.width - width - 20
             }
 
+            // In the middle of the plot area, but never over a plot's header
+            // row, its name and [⋯] (D83): centred in the body of the plot
+            // that holds the middle. With an even number of equal plots the
+            // middle is where a header starts.
             EmptyState {
-                anchors.centerIn: parent
+                objectName: "emptyState"
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: {
+                    const header = 24   // PlotFrame.topMargin
+                    const middle = plotArea.height / 2
+                    let top = 0
+                    let bottom = plotArea.height
+                    for (let i = 0; i < plotRepeater.count; ++i) {
+                        const entry = plotRepeater.itemAt(i)
+                        if (entry && (middle < entry.y + entry.height || i === plotRepeater.count - 1)) {
+                            top = entry.y + header
+                            bottom = entry.y + entry.children[0].height
+                            break
+                        }
+                    }
+                    return Math.max(top, Math.min(bottom - height, (top + bottom - height) / 2))
+                }
                 width: Math.min(parent.width - 40, 460)
                 app: stack.app
                 plotTypes: stack.plots.map(p => p.type)

@@ -911,6 +911,17 @@ TestCase {
         const slots = [0, 1, 2, 3].map(i => find("plotSlot" + i))
         compare(slots.map(s => s.plotType), [LayoutViewModel.Phase, LayoutViewModel.Coherence,
                                              LayoutViewModel.SpectrogramPlot, LayoutViewModel.LevelOverTime])
+        // "Press Start" stays clear of every plot's header row, where [⋯]
+        // is (D83). Centred, it covered the third plot's [⋯] when the
+        // plot's name was wide, as in DejaVu Sans on Ubuntu.
+        const card = find("emptyState")
+        verify(card.visible)
+        const cardTop = card.mapToItem(null, 0, 0).y
+        for (const s of slots) {
+            const header = findChild(s, "plotSettingsButton").mapToItem(null, 0, 0).y
+            verify(cardTop + card.height <= header || cardTop >= header + 26,
+                   "the empty state clears the header of " + s.objectName)
+        }
         const settingsOf = (slot) => {
             const popup = findChild(slot, "plotSettings")
             mouseClick(findChild(slot, "plotSettingsButton"))

@@ -386,7 +386,8 @@ QString SplViewModel::titleOf(const Tile &tile)
 
 // OSM's MeterPlot: one decimal, the clock to the minute. THD+N is the
 // engine's percent, with two decimals below 1 %: OSM wrote those as
-// "percent × 1000 ‰", 100 times the value (U21, open question 21)
+// "percent × 1000 ‰", 100 times the value (U21; open question 21 settled
+// on percent)
 QString SplViewModel::valueText(const Tile &tile, float value)
 {
     if (tile.quantity == Clock) {

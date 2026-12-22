@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component type="desktop-application">
+  <id>@APP_LINUX_ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>@APP_NAME@</name>
+  <summary>Measure and tune sound systems</summary>
+  <description>
+    <p>
+      @APP_NAME@ measures sound systems through an audio interface: transfer
+      function (magnitude, phase, coherence, impulse response), spectrum,
+      SPL and Leq. It finds the delay between the reference and the
+      microphone, compares two traces, and saves sessions and presets.
+    </p>
+  </description>
+  <developer id="@APP_DEVELOPER_ID@">
+    <name>@APP_NAME@ contributors</name>
+  </developer>
+  <url type="homepage">@APP_SOURCE_URL@</url>
+  <url type="vcs-browser">@APP_SOURCE_URL@</url>
+  <url type="bugtracker">@APP_SOURCE_URL@/issues</url>
+  <launchable type="desktop-id">@APP_LINUX_ID@.desktop</launchable>
+  <provides>
+    <binary>@APP_ID@</binary>
+  </provides>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@PROJECT_VERSION@" date="@APP_RELEASE_DATE@"/>
+  </releases>
+</component>

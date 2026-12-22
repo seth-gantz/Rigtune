@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- RigTune's icon (docs/DESIGN.md D78): a plot, a ragged response before
+     tuning (amber) and the tuned one after (blue). On Apple's 1024 grid:
+     an 824-unit body, so the same drawing serves every platform.
+     packaging/icons/make_icons.py renders it for each package. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="body" x1="0" y1="100" x2="0" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#27303d"/>
+      <stop offset="1" stop-color="#11151b"/>
+    </linearGradient>
+    <linearGradient id="tuned" x1="180" y1="0" x2="844" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8cc4ff"/>
+      <stop offset="1" stop-color="#4a92e6"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" ry="186" fill="url(#body)"/>
+  <rect x="104" y="104" width="816" height="816" rx="182" ry="182" fill="none"
+        stroke="#ffffff" stroke-opacity="0.10" stroke-width="8"/>
+  <g stroke="#ffffff" stroke-opacity="0.10" stroke-width="8" stroke-linecap="round">
+    <line x1="196" y1="352" x2="828" y2="352"/>
+    <line x1="196" y1="512" x2="828" y2="512"/>
+    <line x1="196" y1="672" x2="828" y2="672"/>
+    <line x1="352" y1="216" x2="352" y2="808"/>
+    <line x1="512" y1="216" x2="512" y2="808"/>
+    <line x1="672" y1="216" x2="672" y2="808"/>
+  </g>
+  <path d="M196,622 C258,440 318,716 396,548 S520,346 604,640 S748,440 828,530"
+        fill="none" stroke="#f2a64e" stroke-opacity="0.9" stroke-width="40"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M196,452 C340,460 420,512 520,518 S732,560 828,578"
+        fill="none" stroke="url(#tuned)" stroke-width="64"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

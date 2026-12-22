@@ -92,6 +92,28 @@ qt_add_resources(app_ui "lucide_icons"
     FILES ${lucide_icons}
 )
 
+# The app icon (packaging/icons, D78), served at qrc:/app-icon/rigtune-<size>.png:
+# the window icon and About. In builds with ASIO, the ASIO Compatible logo
+# artwork, unchanged (third_party/asiosdk/logo; ARCHITECTURE.md §8), at
+# qrc:/asio/<file>.
+set(icon_dir "${PROJECT_SOURCE_DIR}/packaging/icons/png")
+file(GLOB app_icons CONFIGURE_DEPENDS "${icon_dir}/*.png")
+qt_add_resources(app_ui "app_icon"
+    PREFIX "/app-icon"
+    BASE "${icon_dir}"
+    FILES ${app_icons}
+)
+if(APP_WITH_ASIO)
+    set(asio_logo_dir "${PROJECT_SOURCE_DIR}/third_party/asiosdk/logo")
+    qt_add_resources(app_ui "asio_logo"
+        PREFIX "/asio"
+        BASE "${asio_logo_dir}"
+        FILES
+            "${asio_logo_dir}/ASIO-compatible-logo-Steinberg-R-white-transparent-RGB.png"
+            "${asio_logo_dir}/ASIO-compatible-logo-Steinberg-TM-BW.png"
+    )
+endif()
+
 add_subdirectory(style)
 
 if(APP_BUILD_TOOLS)

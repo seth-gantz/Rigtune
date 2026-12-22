@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=@APP_NAME@
+GenericName=Sound system analyser
+Comment=Measure and tune sound systems
+Exec=@APP_ID@
+Icon=@APP_LINUX_ID@
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=measurement;transfer function;RTA;SPL;loudspeaker;tuning;

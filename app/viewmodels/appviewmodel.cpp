@@ -3,6 +3,7 @@
 
 #include <QDesktopServices>
 #include <QDir>
+#include <QFile>
 #include <QJsonArray>
 #include <QStandardPaths>
 #include <QtGlobal>
@@ -198,7 +199,34 @@ QString AppViewModel::appName() const
 
 QString AppViewModel::versionText() const
 {
-    return tr("Version %1 · Qt %2").arg(QStringLiteral(APP_VERSION), QString::fromLatin1(qVersion()));
+    // APP_COMMIT: set by the release workflow, empty in other builds
+    const QString commit = QStringLiteral(APP_COMMIT);
+    const QString version = commit.isEmpty() ? QStringLiteral(APP_VERSION)
+                                             : QStringLiteral(APP_VERSION " (%1)").arg(commit);
+    return tr("Version %1 · Qt %2").arg(version, QString::fromLatin1(qVersion()));
+}
+
+QUrl AppViewModel::sourceUrl() const
+{
+    return QUrl(QStringLiteral(APP_SOURCE_URL));
+}
+
+bool AppViewModel::asioBuilt() const
+{
+#ifdef USE_ASIO
+    return true;
+#else
+    return false;
+#endif
+}
+
+QString AppViewModel::noticesText() const
+{
+    QFile file(QStringLiteral(":/notices/THIRD-PARTY-NOTICES.txt"));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return {};
+    }
+    return QString::fromUtf8(file.readAll());
 }
 
 QUrl AppViewModel::logFolder() const

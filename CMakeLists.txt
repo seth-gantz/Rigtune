@@ -15,15 +15,18 @@ project(RigTune
 # data folders, the log and the session format.
 set(APP_NAME "RigTune" CACHE STRING "Application name, as shown")
 set(APP_ID "rigtune" CACHE STRING "Application identifier: lower case, no spaces")
-# Reverse-DNS identifier for the macOS bundle, the Linux desktop file and
-# AppStream data, and the fork's repository for About ▸ Source code. Both
-# wait for the fork's public URL (open question 10); example.org is
-# reserved and stands in until then.
-set(APP_BUNDLE_ID "org.example.RigTune" CACHE STRING "Reverse-DNS identifier (open question 10)")
-set(APP_SOURCE_URL "" CACHE STRING "The fork's public repository URL (open question 10)")
+# The fork's repository (open question 10, answered), for About ▸ Source
+# code, and the reverse-DNS identifier that follows from it (D77): the
+# macOS bundle's as it is; on Linux (desktop file, AppStream, icon) with
+# "_" for "-", as AppStream asks, while macOS allows no "_".
+set(APP_SOURCE_URL "https://github.com/seth-gantz/Rigtune" CACHE STRING "The fork's public repository URL")
+set(APP_BUNDLE_ID "io.github.seth-gantz.RigTune" CACHE STRING "Reverse-DNS identifier (macOS form)")
+string(REPLACE "-" "_" APP_LINUX_ID "${APP_BUNDLE_ID}")
+# The commit, for About's version line; the release workflow sets it
+set(APP_COMMIT "" CACHE STRING "Short commit ID shown in About (optional)")
 
 option(APP_BUILD_TESTS "Build the tests" ON)
-option(APP_BUILD_TOOLS "Build tools/offline-runner and tools/chart-gallery" ON)
+option(APP_BUILD_TOOLS "Build tools/offline-runner, tools/chart-gallery and tools/icon-render" ON)
 option(APP_BUILD_UI "Build the chart components and the interface (needs Qt Quick)" ON)
 option(APP_ENABLE_ASIO "Windows: build the ASIO backend from third_party/asiosdk" ON)
 set(APP_SANITIZE "" CACHE STRING "Sanitizers: address;undefined or thread")
@@ -55,6 +58,14 @@ if(APP_BUILD_UI)
 endif()
 
 include(cmake/CompilerSettings.cmake)
+include(cmake/Notices.cmake)
+
+# The ASIO backend, as engine/CMakeLists.txt builds it
+if(WIN32 AND APP_ENABLE_ASIO)
+    set(APP_WITH_ASIO TRUE)
+else()
+    set(APP_WITH_ASIO FALSE)
+endif()
 
 add_subdirectory(engine)
 if(APP_BUILD_UI)
@@ -70,5 +81,6 @@ if(APP_BUILD_TOOLS)
     add_subdirectory(tools/offline-runner)
     if(APP_BUILD_UI)
         add_subdirectory(tools/chart-gallery)
+        add_subdirectory(tools/icon-render)
     endif()
 endif()

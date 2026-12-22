@@ -26,6 +26,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QMutex>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
@@ -177,6 +178,14 @@ int main(int argc, char *argv[])
     QSurfaceFormat::setDefaultFormat(format);
 
     QGuiApplication application(argc, argv);
+    // the window icon (D78); on Wayland the desktop file's name links the
+    // window to its icon and name
+    QIcon icon;
+    for (const int size : {16, 24, 32, 48, 64, 128, 256, 512}) {
+        icon.addFile(QStringLiteral(":/app-icon/rigtune-%1.png").arg(size), QSize(size, size));
+    }
+    QGuiApplication::setWindowIcon(icon);
+    QGuiApplication::setDesktopFileName(QStringLiteral(APP_DESKTOP_ID));
     QQuickStyle::setStyle(QStringLiteral("App.Style"));   // Fusion, with 3:1 field outlines (D71)
 
     QCommandLineParser parser;

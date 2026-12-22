@@ -59,7 +59,12 @@ class AppViewModel : public QObject
     Q_PROPERTY(UndoViewModel *undo READ undo CONSTANT)
 
     Q_PROPERTY(QString appName READ appName CONSTANT)
-    Q_PROPERTY(QString versionText READ versionText CONSTANT)   // "Version 0.1.0 · Qt 6.12.1"
+    Q_PROPERTY(QString versionText READ versionText CONSTANT)   // "Version 0.1.0 (abc1234) · Qt 6.12.1"
+    // About (§16.1): the fork's repository, empty until open question 10;
+    // whether this build has the ASIO backend (D21); THIRD-PARTY-NOTICES.txt
+    Q_PROPERTY(QUrl sourceUrl READ sourceUrl CONSTANT)
+    Q_PROPERTY(bool asioBuilt READ asioBuilt CONSTANT)
+    Q_PROPERTY(QString noticesText READ noticesText CONSTANT)
     Q_PROPERTY(QUrl logFolder READ logFolder CONSTANT)
     Q_PROPERTY(bool tracesPanelVisible READ tracesPanelVisible WRITE setTracesPanelVisible NOTIFY panelsChanged)
     Q_PROPERTY(bool inspectorVisible READ inspectorVisible WRITE setInspectorVisible NOTIFY panelsChanged)
@@ -98,6 +103,9 @@ public:
 
     QString appName() const;
     QString versionText() const;
+    QUrl sourceUrl() const;
+    bool asioBuilt() const;
+    QString noticesText() const;
     QUrl logFolder() const;
     bool tracesPanelVisible() const;
     void setTracesPanelVisible(bool visible);

@@ -1,0 +1,41 @@
+@APP_NAME@ @PROJECT_VERSION@: third-party notices
+================================================================
+
+@APP_NAME@ is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version. The licence's text is LICENSE.txt. The copyright notices
+of @APP_NAME@'s authors are in its source code.
+
+It contains the following works by others.
+
+
+Qt @Qt6_VERSION@
+----------------------------------------------------------------
+
+Copyright (C) The Qt Company Ltd. and other contributors.
+
+Qt is offered under the GNU LGPL version 3 and the GNU GPL version 3;
+@APP_NAME@ uses it under the GPL version 3, whose text is LICENSE.txt. The
+packages include Qt's libraries and plugins unchanged. Their source code is
+at https://download.qt.io/official_releases/qt/ and
+https://code.qt.io/cgit/qt/. Qt itself contains code by others, under the
+licences listed at https://doc.qt.io/qt-6/licenses-used-in-qt.html.
+
+
+Lucide icons
+----------------------------------------------------------------
+
+The interface's icons are from Lucide (https://lucide.dev), unchanged.
+
+@LUCIDE_LICENSE@
+
+
+Inferno colour map
+----------------------------------------------------------------
+
+The spectrogram's colours are the "inferno" colour map by Nathaniel J. Smith
+and Stefan van der Walt (https://github.com/BIDS/colormap), released under
+the CC0 1.0 public-domain dedication
+(https://creativecommons.org/publicdomain/zero/1.0/).
+@ASIO_NOTICES@

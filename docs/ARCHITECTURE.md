@@ -2,7 +2,7 @@
 
 This is the target architecture for **RigTune**. It records how the code is split between the measurement engine and the interface, and every place in the inherited Open Sound Meter (OSM) 1.5.2 code where the two are tangled today.
 
-The name (PLAN.md open question 2) lives in CMake variables: `APP_NAME` ("RigTune", as shown), `APP_ID` ("rigtune": the Linux executable, the settings and data folders, the log and the session format) and `APP_BUNDLE_ID` (the reverse-DNS identifier, which waits for the fork's URL, open question 10). DESIGN.md D77 records the choices.
+The name (PLAN.md open question 2) lives in CMake variables: `APP_NAME` ("RigTune", as shown), `APP_ID` ("rigtune": the Linux executable, the settings and data folders, the log and the session format) and `APP_BUNDLE_ID` (the reverse-DNS identifier, `io.github.seth-gantz.RigTune`, from the fork's URL; on Linux with "_" for "-"). `APP_SOURCE_URL` is the fork's repository. DESIGN.md D77 records the choices.
 
 Status: written in Phase 0 from a read of `src/`, `qml/`, `OpenSoundMeter.pro` and `tests/` on branch `v2` (started from `tests-ci`, OSM v1.5.2 + tests). Nothing has been moved yet.
 
@@ -60,7 +60,7 @@ Moved to the app layer: `src/model/*`, `src/audio/devicemodel.*`, `src/generator
 
 Dropped: `src/filesystem/*` (a QQuickItem file dialog for iOS; Qt Quick Dialogs replace it), `src/chart/metal/*`, `src/chart/opengl/*`, `src/audio/plugins/audiosession.*` (iOS), and the `qml/` folder (kept in history as the parity reference).
 
-Phase 4 deleted what was left of `src/` and `qml/` after the parity review (PLAN.md §4.1 step 8), with the files only they used: `qml.qrc`, `images.qrc` and `icons/` (OSM's logo, App Store, QR code and donation images), `fonts/` (Roboto and the `osm.ttf` icon font, replaced by the platform font and Lucide, D12, D13), `shaders/` (the OpenGL renderers) and the old `.travis.yml`. Branch `tests-ci` and the history before that commit keep them. The packaging files (`Info.plist`, `info.entitlements`, `OpenSoundMeter.desktop`, `linuxdeployosm.sh`) stay until Phase 5 replaces them, and `audio/` until PLAN.md question 5 is answered.
+Phase 4 deleted what was left of `src/` and `qml/` after the parity review (PLAN.md §4.1 step 8), with the files only they used: `qml.qrc`, `images.qrc` and `icons/` (OSM's logo, App Store, QR code and donation images), `fonts/` (Roboto and the `osm.ttf` icon font, replaced by the platform font and Lucide, D12, D13), `shaders/` (the OpenGL renderers) and the old `.travis.yml`. Branch `tests-ci` and the history before that commit keep them. Phase 5 deleted OSM's packaging files (`Info.plist`, `info.entitlements`, `OpenSoundMeter.desktop`, `linuxdeployosm.sh`), replaced by `packaging/`. `audio/` stays until PLAN.md question 5 is answered.
 
 `src/common/` splits:
 
@@ -315,7 +315,7 @@ What the SDK 2.3.5 package says, read on 2026-12-20:
 
 * The app stays **GPL-3.0** (`LICENSE` unchanged; each new file gets the GPL-3.0 header with your copyright line).
 * The About screen says "Based on Open Sound Meter by Pavel Smokotnin" and links to `https://github.com/psmokotnin/osm`. The OSM name and logo appear nowhere else.
-* **Places that carry the OSM name or logo today**, all replaced:
+* **Places that carried the OSM name or logo**, all replaced (the last ones, the packaging files, in Phase 5 by `packaging/`; DESIGN.md D77–D79):
   * the window title;
   * `QCoreApplication` application name, organisation and domain (they also decide where settings live: new settings, no migration);
   * `Info.plist` and the bundle ID;

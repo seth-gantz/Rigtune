@@ -35,5 +35,17 @@ qt_add_qml_module(app_viewmodels
 )
 target_include_directories(app_viewmodels PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(app_viewmodels PUBLIC engine app_services app_charts Qt6::Quick)
+target_compile_definitions(app_viewmodels PRIVATE
+    APP_SOURCE_URL="${APP_SOURCE_URL}"
+    APP_COMMIT="${APP_COMMIT}")
+
+# About ▸ Third-party notices shows the file the packages include
+# (cmake/Notices.cmake), served at qrc:/notices/THIRD-PARTY-NOTICES.txt.
+app_write_notices("${PROJECT_BINARY_DIR}/THIRD-PARTY-NOTICES.txt" ${APP_WITH_ASIO})
+qt_add_resources(app_viewmodels "notices"
+    PREFIX "/notices"
+    BASE "${PROJECT_BINARY_DIR}"
+    FILES "${PROJECT_BINARY_DIR}/THIRD-PARTY-NOTICES.txt"
+)
 app_warnings(app_viewmodels)
 app_warnings(app_viewmodelsplugin)

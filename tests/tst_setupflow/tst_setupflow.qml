@@ -526,6 +526,30 @@ TestCase {
     // An OSM 1.5 session (§15, D67): a group's members named with their
     // group, its "/" shown however short the name is cut; and no quality
     // badge on a trace without coherence (§5.6), which showed "-1%"
+    // About (DESIGN.md §16.1): the icon, [Source code] (open question 10),
+    // the notices the packages carry, and, in builds without ASIO, no ASIO
+    // logo or trademark line (D21)
+    function test_about() {
+        app.setup.close()
+        tryVerify(() => !app.setup.open)
+        verify(app.commands.trigger("help.about"))
+        tryVerify(() => find("aboutIcon") && find("aboutIcon").visible)
+        tryCompare(find("aboutIcon"), "status", Image.Ready)
+        verify(find("aboutSource").visible, "Source code")
+        compare(app.sourceUrl.toString(), "https://github.com/seth-gantz/Rigtune")
+        verify(!find("aboutNotices").visible)
+        mouseClick(find("aboutNoticesButton"))
+        tryVerify(() => find("aboutNotices").visible)
+        for (const part of ["RigTune", "Qt 6", "Lucide", "ISC License", "inferno", "CC0"])
+            verify(app.noticesText.indexOf(part) >= 0, part)
+        compare(app.noticesText.indexOf("ASIO") >= 0, app.asioBuilt)
+        compare(find("aboutAsioLogo").parent.visible, app.asioBuilt)
+        compare(app.noticesText.indexOf("Open Sound Meter"), -1)
+        wait(200)
+        snap("about-notices")
+        keyClick(Qt.Key_Escape)
+    }
+
     function test_osmSession() {
         app.setup.close()
         tryVerify(() => !app.setup.open)

@@ -1,0 +1,351 @@
+# Builds RigTune's packages (docs/PLAN.md Phase 5, packaging/README.md):
+#   * Linux: an AppImage, built on the oldest Ubuntu the package supports;
+#   * macOS: a universal disk image, signed ad hoc, not notarised;
+#   * Windows: an Inno Setup installer and a portable zip, with ASIO.
+# Each package job runs the tests and the offline runner on its own build
+# first, then the branding check on what it made. The smoke tests start the
+# app from each package on fresh runners that never had Qt or the build.
+#
+# This workflow never publishes: the packages are this run's artifacts.
+# Making a GitHub release from them is a separate, manual step.
+#
+# Actions are pinned to the same commit SHAs as ci.yml (how to update them
+# is there). The packaging tools are pinned in packaging/tools.sha256.
+
+name: Release packages
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  QT_VERSION: '6.12.1'
+  SIGNALS_PYTHON: '3.13'
+  SIGNALS_PACKAGES: numpy==2.5.5 scipy==1.18.1
+  REFERENCE: tools/offline-runner/reference/qt5-linux-gcc13.json
+  # The ASIO SDK's usage guidelines (ARCHITECTURE.md §8): the Windows
+  # packages must carry this sentence.
+  ASIO_TRADEMARK: ASIO is a registered trademark of Steinberg Media Technologies GmbH.
+
+jobs:
+  # As in ci.yml: made once, on Linux, and shared.
+  signals:
+    name: Signals for the offline runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Cache the signals
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: signals
+          key: signals-${{ hashFiles('tools/offline-runner/make_signals.py') }}-${{ env.SIGNALS_PACKAGES }}
+
+      - name: Set up Python
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.SIGNALS_PYTHON }}
+
+      - name: Generate the signals
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # shellcheck disable=SC2086 # the package list is split into words on purpose
+          python -m pip install $SIGNALS_PACKAGES
+          python tools/offline-runner/make_signals.py signals
+
+      - name: Check them against the reference
+        run: python3 tools/offline-runner/parity.py check-signals "$REFERENCE" signals
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signals
+          path: signals
+          retention-days: 7
+
+  package:
+    name: Package · ${{ matrix.name }}
+    needs: signals
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      # As in ci.yml: the tests open no window except tst_chartrender, which
+      # unsets this for itself, and must find a GPU backend.
+      QT_QPA_PLATFORM: offscreen
+      APP_REQUIRE_RHI: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04: Qt 6.12 needs glibc 2.34, and what the AppImage
+          # bundles must be no newer than the oldest system it runs on. Its
+          # GCC 12, not the reference's GCC 13, so the runner's parity is a
+          # per-quantity report here (DESIGN.md D81).
+          - name: Linux AppImage
+            os: ubuntu-22.04
+            qt_host: linux
+            qt_arch: linux_gcc_64
+            cmake_args: -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12
+            python: python3
+            artifact: rigtune-linux
+          # arm64 and x86_64 in one app, for macOS 13 and later (Qt 6.12's
+          # oldest). The tests run the arm64 half; the smoke tests start both.
+          - name: macOS disk image
+            os: macos-15
+            qt_host: mac
+            qt_arch: clang_64
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+            python: python3
+            artifact: rigtune-macos
+          - name: Windows installer and zip
+            os: windows-2022
+            qt_host: windows
+            qt_arch: win64_msvc2022_64
+            cmake_args: -DCMAKE_CXX_COMPILER=cl
+            python: python
+            artifact: rigtune-windows
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: ASIO SDK files are unchanged
+        if: runner.os == 'Windows'
+        working-directory: third_party/asiosdk
+        run: sha256sum -c SHA256SUMS
+
+      - name: Install Qt ${{ env.QT_VERSION }}
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.qt_host }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      - name: Install Ninja, ALSA and a virtual display
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y ninja-build libasound2-dev xvfb libxcb-cursor0 libgl1-mesa-dri g++-12
+
+      - name: Install Ninja
+        if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
+
+      - name: Install Ninja
+        if: runner.os == 'Windows'
+        run: command -v ninja || choco install ninja --no-progress -y
+
+      - name: Set up MSVC x64 environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Configure
+        run: |
+          prefix="$QT_ROOT_DIR"
+          if command -v cygpath >/dev/null; then prefix=$(cygpath -m "$prefix"); fi
+          # shellcheck disable=SC2086 # cmake_args is split into words on purpose
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$prefix" -DAPP_COMMIT="${GITHUB_SHA::7}" ${{ matrix.cmake_args }}
+
+      # A tag names the version it packages.
+      - name: The tag matches the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^CMAKE_PROJECT_VERSION:[A-Z]*=//p' build/CMakeCache.txt)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but CMakeLists.txt says version $version."
+            exit 1
+          fi
+
+      - name: Build
+        run: cmake --build build 2>&1 | tee build.log
+
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure -j 4 2>&1 | tee ctest.log
+
+      - name: Qt Test totals
+        if: success() || failure()
+        run: |
+          awk '/Totals: /{for (i = 1; i <= NF; i++) {if ($i ~ /^passed/) p += $(i-1); if ($i ~ /^failed/) f += $(i-1); if ($i ~ /^skipped/) s += $(i-1)}}
+               /XFAIL +: /{x++}
+               END {printf "Qt Test totals: %d passed, %d failed, %d skipped, %d expected failures\n", p, f, s, x}' ctest.log \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signals
+          path: signals
+
+      # Another compiler than the reference's on every platform here, so a
+      # report, as for macOS and Windows in ci.yml. Fails only if the run is
+      # structurally different from the reference.
+      - name: Offline runner, per quantity
+        run: |
+          build/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
+            --signals signals --out runner.json
+          ${{ matrix.python }} tools/offline-runner/parity.py report "$REFERENCE" runner.json --markdown "$GITHUB_STEP_SUMMARY"
+
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        run: |
+          tools="$(cygpath -u "$RUNNER_TEMP")/tools"
+          installer=$(packaging/fetch_tool.sh "$(awk '$2 ~ /^innosetup-/ {print $2}' packaging/tools.sha256)" "$tools")
+          # MSYS_NO_PATHCONV: Git Bash would read /VERYSILENT as a path
+          MSYS_NO_PATHCONV=1 "$installer" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- "/DIR=$(cygpath -w "$tools/innosetup")"
+          echo "ISCC=$tools/innosetup/ISCC.exe" >> "$GITHUB_ENV"
+
+      - name: Package
+        run: |
+          case "$RUNNER_OS" in
+            Linux) packaging/linux/package.sh build dist ;;
+            macOS) packaging/macos/package.sh build dist ;;
+            Windows) packaging/windows/package.sh build dist ;;
+          esac
+          (cd dist && cmake -E sha256sum ./* | sed 's| \./| |' | tee "SHA256SUMS-$RUNNER_OS.txt")
+
+      # docs/PLAN.md Phase 5 and DESIGN.md D82: what each package holds, as
+      # the user's system sees it.
+      - name: Branding check
+        run: |
+          check="${{ matrix.python }} packaging/branding/check_branding.py"
+          case "$RUNNER_OS" in
+            Linux)
+              appimage=$(find "$PWD/dist" -name '*.AppImage')
+              mkdir -p "$RUNNER_TEMP/appimage"
+              (cd "$RUNNER_TEMP/appimage" && APPIMAGE_EXTRACT_AND_RUN=1 "$appimage" --appimage-extract >/dev/null)
+              $check "$appimage" "$RUNNER_TEMP/appimage" ;;
+            macOS)
+              hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg
+              $check "$RUNNER_TEMP/dmg"
+              hdiutil detach "$RUNNER_TEMP/dmg" ;;
+            Windows)
+              # The installer's payload is compressed: the check reads the
+              # folder it was made from, its script and information page,
+              # and the zip and installer as they are.
+              $check --require "$ASIO_TRADEMARK" \
+                build/windows dist packaging/windows/rigtune.iss ;;
+          esac
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Keep the logs
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logs-${{ matrix.qt_host }}
+          path: |
+            build.log
+            ctest.log
+            runner.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # Fresh runners without Qt, the build or a checkout: each package must
+  # start on its own. --version shows the executable and its libraries load;
+  # the screenshot that the QML loads and draws a window.
+  smoke:
+    name: Smoke test · ${{ matrix.name }}
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux · Ubuntu 22.04, os: ubuntu-22.04, artifact: rigtune-linux }
+          - { name: Linux · Ubuntu 24.04, os: ubuntu-24.04, artifact: rigtune-linux }
+          - { name: macOS · arm64, os: macos-15, artifact: rigtune-macos }
+          - { name: macOS · x86_64, os: macos-15-intel, artifact: rigtune-macos }
+          - { name: Windows · installer, os: windows-2025, artifact: rigtune-windows, kind: installer }
+          - { name: Windows · zip, os: windows-2025, artifact: rigtune-windows, kind: zip }
+    defaults:
+      run:
+        shell: bash
+    env:
+      # --version prints, and shows no message box, on Windows
+      QT_COMMAND_LINE_PARSER_NO_GUI_MESSAGE_BOXES: '1'
+      # Runners have no FUSE; a desktop with it runs the AppImage directly.
+      APPIMAGE_EXTRACT_AND_RUN: '1'
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist
+
+      - name: Install
+        run: |
+          temp=$RUNNER_TEMP
+          if command -v cygpath >/dev/null; then temp=$(cygpath -u "$RUNNER_TEMP"); fi
+          case "$RUNNER_OS" in
+            Linux)
+              # A virtual display, and Mesa for OpenGL, which a desktop has.
+              sudo apt-get install -y xvfb libgl1-mesa-dri
+              chmod +x dist/*.AppImage
+              app=$(ls "$PWD"/dist/*.AppImage)
+              echo "RUN=xvfb-run -a" >> "$GITHUB_ENV" ;;
+            macOS)
+              hdiutil attach -nobrowse -readonly -mountpoint "$temp/dmg" dist/*.dmg
+              cp -R "$temp"/dmg/*.app "$temp/"
+              hdiutil detach "$temp/dmg"
+              bundle=$(ls -d "$temp"/*.app)
+              codesign --verify --deep --strict --verbose=2 "$bundle"
+              app="$bundle/Contents/MacOS/$(basename "$bundle" .app)" ;;
+            Windows)
+              if [ "${{ matrix.kind }}" = installer ]; then
+                # for the current user: %LOCALAPPDATA%\Programs
+                setup=$(find dist -name '*-setup.exe')
+                MSYS_NO_PATHCONV=1 "$setup" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
+                app=$(find "$(cygpath -u "$LOCALAPPDATA")/Programs" -mindepth 2 -maxdepth 2 -name '*.exe' ! -name 'unins*')
+              else
+                mkdir -p "$temp/zip"
+                zip=$(ls "$PWD"/dist/*.zip)
+                (cd "$temp/zip" && 7z x -y "$(cygpath -w "$zip")" >/dev/null)
+                app=$(ls "$temp"/zip/*/*.exe)
+              fi ;;
+          esac
+          echo "APP=$app" >> "$GITHUB_ENV"
+          echo "Installed: $app"
+
+      - name: --version
+        run: |
+          # shellcheck disable=SC2086 # RUN is a command and its options
+          $RUN "$APP" --version | tr -d '\r' | tee version.txt
+          version=$(cd dist && printf '%s\n' ./* | sed -n 's|^\./[A-Za-z]*-\([0-9][0-9.]*\)-.*|\1|p' | head -1)
+          if ! grep -q " $version\$" version.txt; then
+            echo "::error::Expected version $version"
+            exit 1
+          fi
+
+      - name: Start, show the window, and quit
+        run: |
+          mkdir -p screenshot
+          # shellcheck disable=SC2086
+          $RUN "$APP" --simulated --settings "$PWD/screenshot/settings.ini" --data "$PWD/screenshot/data" \
+            --size 1280x800 --delay 3000 --screenshot "$PWD/screenshot/${{ matrix.os }}.png"
+
+      - name: Keep the screenshot
+        if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-${{ matrix.os }}-${{ matrix.kind || 'package' }}
+          path: screenshot/*.png
+          if-no-files-found: ignore
+          retention-days: 30

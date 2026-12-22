@@ -16,7 +16,7 @@ How RigTune gets built, phase by phase. Each phase ends with a stop: I report wh
 | 2 | Chart components and a test page | **Done.** You started Phase 3 without answering open questions 14–18, so each one's "Until answered" applies. Charts in `app/charts` and `app/ui/charts`, `chart-gallery` with every plot type and a live stress page, `tst_timecurves`, `tst_chartgeometry`, `tst_chartrender`; tests 576 pass, 6 XFAIL, 2 skips. The stress targets are met here only with llvmpipe limited to 2 threads (§2.4). CI written, not run (nothing is pushed). Open questions 14–18. |
 | 3 | App shell, Setup assistant, main workspace | **Done.** You started Phase 4 after answering open question 19. The app (`app/`): menus, toolbar, Traces panel, plot stack with the five layouts, Inspector, status bar, banners and empty states; the Setup assistant with both paths; the command palette and shortcut sheet from one command table; save and open in the new format, autosave and recovery; Preferences and About. Tests 650 pass, 6 XFAIL, 3 skips, with a Qt Quick Test of Setup (both paths, every level row, the delay within one sample, keyboard only). Setup is ready 0.4–0.55 s after start here; the app's `--benchmark` meets the §2.4 targets with llvmpipe at its default and at 2 threads (§3.5). CI written, not run (nothing is pushed). Open question 19 answered after the review: Play resets the averages after its fade-in (D63). |
 | 4 | Compare, SPL, presets, `.osm` open, undo/redo, accessibility | **Done, waiting for review.** Undo/redo, Compare, opening and exporting OSM 1.5 files, the SPL panel and Calibrate SPL, presets, import and export, the accessibility pass, Phase 3's gaps, and the parity review with every v1 row checked (PARITY.md §9); the old `qml/` and `src/` deleted. Tests 926 pass, 7 XFAIL, 3 skips; offline runner bit-identical. Open questions 20–23 answered: fixes 21 and 22 applied, U20 left for v1.1 (§4.4) |
-| 5 | Packaging in CI (dmg, Inno Setup + zip, AppImage) | Not started |
+| 5 | Packaging in CI (dmg, Inno Setup + zip, AppImage) | In progress |
 
 ## Branches and commits
 
@@ -359,14 +359,14 @@ Packaging runs only in CI release jobs, triggered by a tag or by hand. It never 
 | Platform | Steps |
 |---|---|
 | macOS | Universal build (`CMAKE_OSX_ARCHITECTURES="arm64;x86_64"`, with universal Qt from install-qt-action) → `macdeployqt` → ad-hoc code signing, inside out (frameworks and plugins, then the app; `codesign -s -`) → `.dmg` with `hdiutil`. The README explains how to open an app that is not notarised. |
-| Windows | `windeployqt` → Inno Setup installer (version pinned and installed in the job, not taken from whatever the runner image has) → portable `.zip` of the same folder. ASIO is built in from `third_party/asiosdk/`. The installer's licence page and the zip's notices include the ASIO SDK licence and attribution. |
+| Windows | `windeployqt` → Inno Setup installer (version pinned and installed in the job, not taken from whatever the runner image has) → portable `.zip` of the same folder. ASIO is built in from `third_party/asiosdk/`. The installer's information page (the licence and notices; D81) and the zip's notices include the ASIO SDK licence and attribution. |
 | Linux | Build on the oldest supported Ubuntu runner (for glibc compatibility) → AppImage with `linuxdeploy` + `linuxdeploy-plugin-qt` + `appimagetool`. Each tool is downloaded from a fixed release URL and checked against a committed SHA-256. The job fails on mismatch. |
 
 Every package includes `LICENSE` (GPL-3.0) and the third-party notices (DESIGN.md §16.1).
 
 **ASIO Usage Guidelines in documentation** (ARCHITECTURE.md §8): the README, the release notes and any manual that mention ASIO write the first use as "ASIO®", show the ASIO Compatible logo (or the attribution where there is no room), and carry "ASIO is a registered trademark of Steinberg Media Technologies GmbH.". The Phase 5 branding check also verifies that Windows packages contain this attribution.
 
-**Branding check, a CI step on every package:** search the installer metadata, the bundle `Info.plist`, the `.desktop` file, the AppStream data and the app's strings for "Open Sound Meter" and "opensoundmeter". Only three strings are allowed: the About attribution, the original project's URL, and the `.osm` file-format mentions (DESIGN.md D15). No OSM icon may be in any package.
+**Branding check, a CI step on every package:** search the installer metadata, the bundle `Info.plist`, the `.desktop` file, the AppStream data and the app's strings for "Open Sound Meter" and "opensoundmeter". Only these are allowed: the About attribution, the original project's URL, the `.osm` file-format mentions (DESIGN.md D15), and the remote API's identifier (D23), which is in the engine's strings. No OSM icon may be in any package. How the check reads a package is D82.
 
 **Acceptance:** all three packages build in CI from a clean checkout. Each installs and starts on a clean machine: a CI smoke test starts the app with `--version`, and a manual install check runs on your machines. The branding check passes.
 

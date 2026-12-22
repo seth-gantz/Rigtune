@@ -555,6 +555,22 @@ TestCase {
             verify(label, name)
             compare(findAll(label.parent, "qualityBadge", [])[0].visible, false, name + " has no badge")
         }
+
+        // closing with unsaved changes asks first (PARITY.md §1, §16.4),
+        // unless the session comes back by itself at the next start
+        const restores = app.session.restoreLastSession
+        app.session.restoreLastSession = false
+        app.traces.rename(0, "Renamed")
+        verify(app.session.modified)
+        window.close()
+        const unsaved = find("unsavedDialog")
+        tryVerify(() => unsaved.opened)
+        verify(window.visible, "the window stays open while it asks")
+        mouseClick(findAll(unsaved.footer, "", []).find(item => item.text === "Cancel"))
+        tryVerify(() => !unsaved.opened)
+        verify(window.visible, "Cancel keeps it open")
+        verify(app.session.modified)
+        app.session.restoreLastSession = restores
     }
 
     // Calibrate SPL (§16.2, D68) from Setup's "Measure level and spectrum

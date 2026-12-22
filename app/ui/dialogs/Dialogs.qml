@@ -215,6 +215,7 @@ Item {
     // §16.4: [Save] [Don't save] [Cancel]
     AppDialog {
         id: unsaved
+        objectName: "unsavedDialog"
         property var action: null
         title: qsTr("Unsaved changes")
         width: 440

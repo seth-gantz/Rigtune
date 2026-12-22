@@ -131,3 +131,14 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME check_contrast
         COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/cmake/check_contrast.py ${PROJECT_SOURCE_DIR})
 endif()
+
+# On Windows, Qt's offscreen platform reads fonts only from Qt's own
+# lib/fonts (QFreeTypeFontDatabase), which Qt no longer ships, so the tests
+# had no font: text measured nothing and every layout check was moot
+# ("QFontDatabase: Cannot find font directory"). They read Windows' fonts
+# instead. The app is unaffected: it runs on the windows platform.
+if(WIN32)
+    get_property(app_tests DIRECTORY PROPERTY TESTS)
+    file(TO_CMAKE_PATH "$ENV{SystemRoot}/Fonts" app_windows_fonts)
+    set_property(TEST ${app_tests} APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${app_windows_fonts}")
+endif()

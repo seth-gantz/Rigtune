@@ -100,6 +100,9 @@ build/tests/tst_meter "leqSteadyLevel:120 min" # one data row
 ```
 
 CTest sets `QT_QPA_PLATFORM=offscreen` because the tests link QtGui.
+On Windows it also sets `QT_QPA_FONTDIR` to Windows' fonts folder: there
+the offscreen platform reads fonts only from Qt's `lib/fonts`, which Qt no
+longer ships, and without fonts the layout checks measure nothing.
 `tst_chartrender` is the exception: it draws the charts in a window, which
 needs a GPU backend of Qt Quick (OpenGL, Metal, Direct3D), and the offscreen
 platform has only the software backend, which draws no charts. On Linux,

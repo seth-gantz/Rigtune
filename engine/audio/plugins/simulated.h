@@ -155,6 +155,12 @@ public:
     // input time is missing. Less than that is caught up at once.
     std::uint64_t stalls() const;
 
+    // Unplugged, the device leaves the device list and cannot be opened,
+    // as a real interface pulled out; streams already open go on. For the
+    // tests of the app's device-lost banner.
+    void setConnected(bool connected);
+    bool connected() const;
+
 private:
     class Worker;
     class Loopback;
@@ -172,6 +178,7 @@ private:
     std::map<Stream *, std::unique_ptr<Worker>> m_workers;
     std::vector<std::unique_ptr<Worker>> m_stopping;   // see closeStream()
     std::atomic<std::uint64_t> m_stalls = 0;
+    std::atomic<bool> m_connected = true;
 };
 
 } // namespace audio

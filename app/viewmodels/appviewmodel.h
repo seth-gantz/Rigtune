@@ -4,6 +4,7 @@
 
 #include <memory>
 
+#include <QHash>
 #include <QObject>
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
@@ -127,6 +128,8 @@ private:
     void connectRefresh();
     void showEngineMessage(const QString &title, const QString &text);
     void showNotConnected(const QString &name);   // §3's banner
+    void checkDevices();                           // §3: an interface lost while measuring
+    void showDisconnected(const QString &deviceId);
     void updateSplBanner();                        // §5.9: SPL not calibrated
 
     std::unique_ptr<engine::Context> m_context;
@@ -148,6 +151,7 @@ private:
     PresetsViewModel *m_presetsViewModel;
     ImportExportViewModel *m_importExport;
     bool m_splBannerWanted = false;
+    QHash<QString, QString> m_deviceNames;   // every input interface seen, by id, for a lost one's name
     StatusViewModel *m_status;
     SetupViewModel *m_setup;
     SessionViewModel *m_session;

@@ -60,6 +60,8 @@ AppViewModel::AppViewModel(const Options &options, QObject *parent)
         m_banners->show(QStringLiteral("traces"), text);
     });
     connect(m_session, &SessionViewModel::interfaceMissing, this, &AppViewModel::showNotConnected);
+    connect(m_inputs, &DeviceListViewModel::devicesChanged, this, &AppViewModel::checkDevices);
+    checkDevices();   // the names of the interfaces there now
     connect(m_presetsViewModel, &PresetsViewModel::interfaceMissing, this, &AppViewModel::showNotConnected);
     connect(m_presetsViewModel, &PresetsViewModel::message, this, [this](const QString &text) {
         m_banners->show(QStringLiteral("preset"), text, BannerViewModel::Warning);
@@ -769,6 +771,45 @@ void AppViewModel::showNotConnected(const QString &name)
     m_banners->show(QStringLiteral("device"), tr("%1 is not connected. Connect it, or pick another interface.").arg(name),
                     BannerViewModel::Warning, {tr("Choose interface…")}, [this](int) {
                         m_setup->start(false);
+                    });
+}
+
+// §3: an input interface leaving while it measures stops measuring (the
+// global Stop) and says so, by the name it had. Reconnect starts again once
+// it is back; until then it says it is not connected.
+void AppViewModel::checkDevices()
+{
+    QStringList lost;
+    if (m_traces->measuring()) {
+        for (const auto &id : m_traces->liveDevices()) {
+            if (m_inputs->indexOf(id) < 0) {
+                lost << id;
+            }
+        }
+    }
+    for (int row = 0; row < m_inputs->rowCount(); ++row) {
+        const QString id = m_inputs->idAt(row);
+        m_deviceNames.insert(id, m_inputs->nameOf(id));
+    }
+    if (!lost.isEmpty()) {
+        m_traces->stopAll();
+        showDisconnected(lost.first());
+    }
+}
+
+void AppViewModel::showDisconnected(const QString &deviceId)
+{
+    const QString name = m_deviceNames.value(deviceId, deviceId);
+    m_banners->show(QStringLiteral("device"), tr("%1 was disconnected. Measuring has stopped.").arg(name),
+                    BannerViewModel::Error, {tr("Reconnect"), tr("Choose interface…")},
+                    [this, deviceId, name](int action) {
+                        if (action == 1) {
+                            m_setup->start(false);
+                        } else if (m_inputs->indexOf(deviceId) >= 0) {
+                            m_traces->startAll();
+                        } else {
+                            showNotConnected(name);
+                        }
                     });
 }
 

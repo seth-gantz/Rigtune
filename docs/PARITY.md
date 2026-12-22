@@ -74,7 +74,7 @@ This lists every feature the old QML interface offers (`qml/`, 67 files) and dec
 | Microphone calibration file (load, enable) | Measurement properties | v1 | Setup assistant step b (optional) and inspector. |
 | Input filter on the measurement input (Z, A, C, notch, BPF 100, LPF 200) | Measurement properties | v1 | Advanced. |
 | Active on/off checkbox per measurement | trace row | v1 | Pause/resume per measurement (row menu); the global Start/Stop covers the common case. |
-| Error state (device lost) | Measurement row | v1 | Shown as a banner and a red badge with a plain-language message. |
+| Error state (device lost) | Measurement row | v1 | Shown as a banner with a plain-language message: measuring stops, and Reconnect starts it again once the interface is back (DESIGN §3, D75). |
 
 ## 4. Generator
 

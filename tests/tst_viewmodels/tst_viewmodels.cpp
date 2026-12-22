@@ -64,14 +64,18 @@ namespace {
 const QString DEVICE = SimulatedPlugin::DEVICE_ID;
 const QString MINUS = QStringLiteral("\u2212");
 
-std::unique_ptr<AppViewModel> makeApp(const QString &folder, std::vector<SimulatedSignal::Mic> mics = {})
+std::unique_ptr<AppViewModel> makeApp(const QString &folder, std::vector<SimulatedSignal::Mic> mics = {},
+                                      QSharedPointer<SimulatedPlugin> *simulated = nullptr)
 {
     AppViewModel::Options options;
     options.settingsPath = QDir(folder).filePath(QStringLiteral("settings.ini"));
     options.dataFolder = QDir(folder).filePath(QStringLiteral("data"));
     auto app = std::make_unique<AppViewModel>(options);
-    app->context().audio().addPlugin(
-        QSharedPointer<SimulatedPlugin>::create(std::move(mics), 48000, 1, /*loopback*/ true));
+    auto plugin = QSharedPointer<SimulatedPlugin>::create(std::move(mics), 48000, 1, /*loopback*/ true);
+    app->context().audio().addPlugin(plugin);
+    if (simulated) {
+        *simulated = plugin;
+    }
     return app;
 }
 
@@ -155,6 +159,7 @@ private slots:
     void averageAndDependents();
     void duplicateNames();
     void measuringAndPause();
+    void deviceLostStopsMeasuring();
     void measurementSettings();
     void averagingSettleTimes();
     void playResetsWhichAverages();
@@ -188,19 +193,21 @@ private slots:
 private:
     std::unique_ptr<QTemporaryDir> m_dir;
     std::unique_ptr<AppViewModel> m_app;
+    QSharedPointer<SimulatedPlugin> m_plugin;
 };
 
 void TestViewModels::init()
 {
     m_dir = std::make_unique<QTemporaryDir>();
     QVERIFY(m_dir->isValid());
-    m_app = makeApp(m_dir->path());
+    m_app = makeApp(m_dir->path(), {}, &m_plugin);
     QVERIFY(m_app->inputs()->indexOf(DEVICE) >= 0);
 }
 
 void TestViewModels::cleanup()
 {
     m_app.reset();
+    m_plugin.reset();
     m_dir.reset();
 }
 
@@ -444,6 +451,54 @@ void TestViewModels::measuringAndPause()
 
 // The Inspector's measurement block (§5.4, §5.7, D8): the plain-language
 // choices map onto OSM's settings and back.
+// §3: the interface leaving while it measures stops measuring, and a
+// banner names it as it was listed. Reconnect starts again once it is
+// back, and says it is not connected until then; Choose interface… opens
+// Setup. Leaving while nothing measures says nothing.
+void TestViewModels::deviceLostStopsMeasuring()
+{
+    const auto plugin = m_plugin;
+    QVERIFY(plugin);
+    auto &traces = *m_app->traces();
+    auto &banners = *m_app->banners();
+    traces.addMeasurement(config(1, 0));
+
+    plugin->setConnected(false);
+    QVERIFY(!banners.contains("device"));
+    plugin->setConnected(true);
+
+    traces.startAll();
+    QVERIFY(traces.measuring());
+    plugin->setConnected(false);
+    QVERIFY(!traces.measuring());
+    QVERIFY(banners.contains("device"));
+    QCOMPARE(banners.id(), QString("device"));
+    QCOMPARE(banners.text(), QString("Simulated interface was disconnected. Measuring has stopped."));
+    QCOMPARE(banners.kind(), static_cast<int>(BannerViewModel::Error));
+    QCOMPARE(banners.actions(), QStringList({"Reconnect", "Choose interface…"}));
+
+    banners.trigger(0);   // still unplugged
+    QVERIFY(!traces.measuring());
+    QCOMPARE(banners.text(), QString("Simulated interface is not connected. Connect it, or pick another interface."));
+    banners.dismiss();
+
+    plugin->setConnected(true);
+    traces.startAll();
+    QVERIFY(traces.measuring());
+    plugin->setConnected(false);
+    plugin->setConnected(true);
+    QVERIFY(banners.contains("device"));
+    banners.trigger(0);   // back: Reconnect
+    QVERIFY(traces.measuring());
+    QVERIFY(!banners.contains("device"));
+
+    plugin->setConnected(false);
+    banners.trigger(1);
+    QVERIFY(m_app->setup()->isOpen());
+    m_app->setup()->close();
+    plugin->setConnected(true);
+}
+
 void TestViewModels::measurementSettings()
 {
     QCOMPARE(MeasurementSettingsViewModel::fftSize(Meta::Measurement::FFT14), 16384u);

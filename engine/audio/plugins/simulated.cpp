@@ -373,6 +373,18 @@ SimulatedPlugin::~SimulatedPlugin()
     m_stopping.clear();
 }
 
+void SimulatedPlugin::setConnected(bool connected)
+{
+    if (m_connected.exchange(connected) != connected) {
+        emit deviceListChanged();
+    }
+}
+
+bool SimulatedPlugin::connected() const
+{
+    return m_connected;
+}
+
 QString SimulatedPlugin::name() const
 {
     return QStringLiteral("Simulated");
@@ -380,6 +392,9 @@ QString SimulatedPlugin::name() const
 
 DeviceInfo::List SimulatedPlugin::getDeviceInfoList() const
 {
+    if (!m_connected) {
+        return {};
+    }
     DeviceInfo device(DEVICE_ID, name());
     device.setName(QStringLiteral("Simulated interface"));
     QStringList inputs{QStringLiteral("Reference")};
@@ -433,7 +448,7 @@ bool SimulatedPlugin::setSampleRate(const DeviceInfo::Id &id, unsigned int rate)
 Stream *SimulatedPlugin::open(const DeviceInfo::Id &id, const Direction &mode, const Format &,
                               QIODevice *endpoint)
 {
-    if (id != DEVICE_ID || !endpoint) {
+    if (id != DEVICE_ID || !endpoint || !m_connected) {
         return nullptr;
     }
     if (mode == Output) {

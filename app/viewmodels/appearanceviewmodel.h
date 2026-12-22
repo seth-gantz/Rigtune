@@ -23,6 +23,12 @@ class AppearanceViewModel : public QObject
     Q_PROPERTY(int interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY interfaceScaleChanged)
     Q_PROPERTY(bool restartNeeded READ restartNeeded NOTIFY interfaceScaleChanged)
     Q_PROPERTY(bool metricUnits READ metricUnits WRITE setMetricUnits NOTIFY metricUnitsChanged)
+    // §17.5: the OS asks for reduced motion (Qt 6.12's motion preference)
+    Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged)
+    // §17.1: the focus ring shows while the keyboard is in use: from a key
+    // press until the next mouse, touch or pen press, as a browser's
+    // :focus-visible
+    Q_PROPERTY(bool keyboardFocusVisible READ keyboardFocusVisible NOTIFY keyboardFocusVisibleChanged)
 
 public:
     enum Theme { Dark, Light, System };
@@ -42,6 +48,11 @@ public:
 
     bool metricUnits() const;
     void setMetricUnits(bool metric);
+    bool reducedMotion() const;
+    bool keyboardFocusVisible() const
+    {
+        return m_keyboard;
+    }
 
     // DESIGN.md §9.2, slot 0-7, for the current theme
     QColor slotColor(int slot) const;
@@ -58,6 +69,11 @@ signals:
     void darkChanged();
     void interfaceScaleChanged();
     void metricUnitsChanged();
+    void reducedMotionChanged();
+    void keyboardFocusVisibleChanged();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void updateDark();
@@ -65,6 +81,7 @@ private:
     Settings &m_settings;
     int m_startScale;
     bool m_dark = true;
+    bool m_keyboard = false;
 };
 
 #endif // APP_APPEARANCEVIEWMODEL_H

@@ -754,6 +754,13 @@ void TestChartGeometry::readoutReadsAsTheValuesTable()
     QCOMPARE(row.value(QStringLiteral("name")).toString(), QStringLiteral("A"));
     QCOMPARE(row.value(QStringLiteral("values")).toStringList().value(0),
              table.data(table.index(17, 1)).toString());
+    // Copy (§17.4): the table as shown, tab-separated, header first
+    const auto lines = table.toText().split(QLatin1Char('\n'));
+    QCOMPARE(lines.size(), table.rowCount() + 2);   // the header, the rows, a final newline
+    QCOMPARE(lines.first(), QStringLiteral("Frequency\tA"));
+    QCOMPARE(lines.at(18), table.data(table.index(17, 0)).toString() + QLatin1Char('\t')
+                               + table.data(table.index(17, 1)).toString());
+    QCOMPARE(lines.last(), QString());
     // hidden traces have no row
     trace.setVisible(false);
     QVERIFY(readout.rows().isEmpty());

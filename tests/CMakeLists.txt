@@ -88,7 +88,8 @@ if(APP_BUILD_UI)
     find_package(Qt6 6.12 REQUIRED COMPONENTS QuickTest)
     add_executable(tst_setupflow tst_setupflow/tst_setupflow.cpp)
     target_link_libraries(tst_setupflow PRIVATE test_common Qt6::QuickTest Qt6::QuickControls2
-        app_viewmodels app_viewmodelsplugin app_ui app_uiplugin app_charts app_chartsplugin)
+        app_viewmodels app_viewmodelsplugin app_ui app_uiplugin app_style app_styleplugin app_charts
+        app_chartsplugin)
     target_compile_definitions(tst_setupflow PRIVATE
         QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tst_setupflow")
     app_warnings(tst_setupflow)
@@ -121,3 +122,12 @@ endif()
 app_add_test(tst_remoteapi)
 target_compile_definitions(tst_remoteapi PRIVATE
     REMOTEAPI_SNAPSHOT="${CMAKE_CURRENT_SOURCE_DIR}/tst_remoteapi/remoteapi.txt")
+
+# The colour contrast of DESIGN.md §9.1 and §17 in both themes (D71):
+# Theme.qml's tokens against WCAG 2.1's 4.5:1 for text and 3:1 for
+# graphics. Needs a Python 3; without one the check is not registered.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME check_contrast
+        COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/cmake/check_contrast.py ${PROJECT_SOURCE_DIR})
+endif()

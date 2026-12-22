@@ -8,8 +8,9 @@ import App.Ui
 
 // [⋯ Plots] (DESIGN.md §5.2): the plot types with checkboxes and up/down
 // buttons. Any change makes the layout Custom (D4); at most 4 plots.
-Popup {
+AppPopup {
     id: editor
+    accessibleName: qsTr("Plots")
 
     required property LayoutViewModel layout
 

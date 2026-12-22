@@ -3,6 +3,8 @@
 
 #include <cmath>
 
+#include <QAccessibilityHints>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QStyleHints>
 
@@ -26,7 +28,44 @@ AppearanceViewModel::AppearanceViewModel(Settings &settings, QObject *parent) : 
     updateDark();
     if (auto *hints = QGuiApplication::styleHints()) {
         connect(hints, &QStyleHints::colorSchemeChanged, this, &AppearanceViewModel::updateDark);
+        if (auto *accessibility = hints->accessibility()) {
+            connect(accessibility, &QAccessibilityHints::motionPreferenceChanged, this,
+                    &AppearanceViewModel::reducedMotionChanged);
+        }
     }
+    if (auto *application = QCoreApplication::instance()) {
+        application->installEventFilter(this);
+    }
+}
+
+bool AppearanceViewModel::reducedMotion() const
+{
+    const auto *hints = QGuiApplication::styleHints();
+    return hints && hints->accessibility()
+           && hints->accessibility()->motionPreference() == Qt::MotionPreference::ReducedMotion;
+}
+
+bool AppearanceViewModel::eventFilter(QObject *watched, QEvent *event)
+{
+    bool keyboard = m_keyboard;
+    switch (event->type()) {
+    case QEvent::KeyPress:
+        keyboard = true;
+        break;
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick:
+    case QEvent::TouchBegin:
+    case QEvent::TabletPress:
+        keyboard = false;
+        break;
+    default:
+        break;
+    }
+    if (keyboard != m_keyboard) {
+        m_keyboard = keyboard;
+        emit keyboardFocusVisibleChanged();
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 int AppearanceViewModel::theme() const

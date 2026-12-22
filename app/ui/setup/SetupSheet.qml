@@ -18,8 +18,9 @@ Item {
     readonly property SetupViewModel setup: app.setup
     readonly property GeneratorViewModel generator: setup.generator
 
-    Popup {
+    AppPopup {
         id: sheet
+        accessibleName: qsTr("Setup")
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(720, parent.width - 24)

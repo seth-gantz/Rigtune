@@ -142,8 +142,9 @@ ApplicationWindow {
     }
 
     // the panels as overlays below the D1 widths
-    Popup {
+    AppPopup {
         id: tracesOverlay
+        accessibleName: qsTr("Traces")
         parent: split
         x: 0
         y: 0
@@ -162,8 +163,9 @@ ApplicationWindow {
             onRequestDelete: (rows) => dialogs.confirmDelete(rows)
         }
     }
-    Popup {
+    AppPopup {
         id: inspectorOverlay
+        accessibleName: qsTr("Inspector")
         parent: split
         x: split.width - width
         y: 0
@@ -304,6 +306,17 @@ ApplicationWindow {
     }
 
     // ---- dialogs -------------------------------------------------------
+
+    FocusRing {
+        host: window
+        shown: window.app.appearance.keyboardFocusVisible
+    }
+
+    Announcer {
+        objectName: "announcer"
+        banners: window.app.banners
+        status: window.app.status
+    }
 
     Dialogs {
         id: dialogs

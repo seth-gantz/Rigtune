@@ -6,7 +6,9 @@ import App.Charts
 import App.Ui
 
 // "Show values table" (DESIGN.md §5.2, §17.4): the plot's values at the
-// 1/3-octave centres, one column per trace, refreshed once a second.
+// 1/3-octave centres, one column per trace, refreshed once a second, and
+// Copy for the table as text. Tab reaches the table itself, a screen
+// reader reading it as "Values table"; the header row is part of it.
 Rectangle {
     id: table
 
@@ -20,8 +22,8 @@ Rectangle {
     border.color: Theme.grid
     radius: 4
 
-    Accessible.role: Accessible.Table
-    Accessible.name: qsTr("Values table")
+    Accessible.role: Accessible.Pane
+    Accessible.name: qsTr("Values")
 
     ValuesTableModel {
         id: tableModel
@@ -39,6 +41,14 @@ Rectangle {
                 Layout.fillWidth: true
             }
             IconButton {
+                objectName: "copyValues"
+                iconName: "copy"
+                tip: qsTr("Copy the table as text")
+                implicitWidth: 24
+                implicitHeight: 24
+                onClicked: tableModel.copy()
+            }
+            IconButton {
                 iconName: "x"
                 tip: qsTr("Close the values table")
                 implicitWidth: 24
@@ -50,6 +60,8 @@ Rectangle {
             id: header
             syncView: view
             clip: true
+            activeFocusOnTab: false
+            Accessible.ignored: true
             Layout.fillWidth: true
             delegate: Label {
                 required property string display
@@ -64,6 +76,8 @@ Rectangle {
             id: view
             model: tableModel
             clip: true
+            Accessible.role: Accessible.Table
+            Accessible.name: qsTr("Values table")
             Layout.fillWidth: true
             Layout.fillHeight: true
             columnWidthProvider: (column) => column === 0 ? 76 : 88

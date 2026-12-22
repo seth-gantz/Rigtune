@@ -84,7 +84,8 @@ TestCase {
 
     function init() {
         app = harness.createApp(mics)
-        window = createTemporaryObject(mainComponent, testCase, {app: app, width: 1280, height: 860})
+        window = createTemporaryObject(mainComponent, testCase,
+                                       {app: app, width: harness.windowSize.width, height: harness.windowSize.height})
         verify(window, "the main window")
         window.show()
         window.requestActivate()
@@ -155,6 +156,29 @@ TestCase {
         }
         return false
     }
+    // what the ring goes around (§17.1): the item Tab reached, the focus
+    // item or a scope around it; a list's current row
+    function ringedItem(focus) {
+        let item = focus
+        while (item && !item.activeFocusOnTab)
+            item = item.parent
+        return item instanceof ListView && item.currentItem ? item.currentItem : item
+    }
+    // §17.1: the focus ring, 2 px of accent, is around `item`
+    function ringAround(item, what) {
+        const ring = find("focusRing")
+        verify(ring, "the focus ring")
+        tryVerify(() => ring.visible, 1000, "the focus ring shows on " + what)
+        compare(ring.border.width, 2)
+        verify(Qt.colorEqual(ring.border.color, Theme.accent), "the ring is accent")
+        const r = item.mapToItem(null, 0, 0, item.width, item.height)
+        const f = ring.mapToItem(null, 0, 0, ring.width, ring.height)
+        // outside the item, or at the window's edge where the item touches it
+        verify(f.x <= Math.max(0, r.x - 2) && f.y <= Math.max(0, r.y - 2)
+               && f.x + f.width >= Math.min(window.width, r.x + r.width + 2)
+               && f.y + f.height >= Math.min(window.height, r.y + r.height + 2), "the ring goes round " + what)
+    }
+
     // Tab until `name` has the focus; fails if it is not in the tab chain
     function tabTo(name, reverse) {
         const target = shown(name)
@@ -752,6 +776,158 @@ TestCase {
         tryVerify(() => !stack.capturing, 5000)
     }
 
+    // DESIGN.md §17.2, PLAN.md §4.2: with accessibility on, as a screen
+    // reader turns it on, no control in Setup, the workspace or a dialog
+    // lacks a role or a name; and the banner area announces.
+    function test_accessibleNames() {
+        harness.setAccessibilityActive(true)
+        try {
+            accessibleNames()
+        } finally {
+            harness.setAccessibilityActive(false)
+        }
+        fieldOutlines()
+    }
+    // D60, D71: the app's style gives fields, spin boxes, and check and
+    // radio boxes the 3:1 outline (the colour itself: check_contrast.py)
+    function fieldOutlines() {
+        const outline = (item) => {
+            if (item.indicator)
+                return item.indicator.border.color
+            return item.background.border.color
+        }
+        for (const type of ["TextField", "TextArea", "SpinBox", "CheckBox { text: \"x\" }",
+                            "RadioButton { text: \"x\" }"]) {
+            const qml = "import QtQuick.Controls; " + (type.indexOf("{") < 0 ? type + " {}" : type)
+            const control = Qt.createQmlObject(qml, window.contentItem, "fieldOutlines")
+            waitForPolish(control)
+            verify(Qt.colorEqual(outline(control), Theme.fieldOutline), type + "'s outline is fieldOutline")
+            control.destroy()
+        }
+    }
+    function noUnnamed(where) {
+        waitForPolish(window)
+        const found = harness.unnamedControls(window)
+        for (const line of found)
+            console.log("unnamed, " + where + ": " + line)
+        unnamedCount += found.length
+    }
+    property int unnamedCount: 0
+    function accessibleNames() {
+        unnamedCount = 0
+        noUnnamed("Setup ⓪")
+        click("setupTune")
+        app.setup.deviceId = harness.deviceId
+        noUnnamed("Setup ①")
+        click("setupNext")
+        showInput(0)
+        noUnnamed("Setup ②")
+        chooseInputs(1, 0)
+        click("setupNext")
+        tryVerify(() => !app.setup.listening, 4000)
+        tryVerify(() => app.generator.playing, 1000)
+        noUnnamed("Setup ③")
+        click("setupNext")
+        tryVerify(() => !app.setup.finding, 12000, "the delay is found")
+        noUnnamed("Setup ④")
+        click("setupNext")
+        noUnnamed("Setup ⑤")
+        click("setupNext")
+        tryVerify(() => !app.setup.open)
+        noUnnamed("workspace")
+        app.inspectorAdvancedOpen = true
+        noUnnamed("Inspector, advanced")
+        // the plots read as a summary (§17.2), the crosshair included
+        const plots = find("plotColumn")
+        find("sharedAxis").crosshair = 1250
+        verify(/^Magnitude.* plots?, 1 trace, 20 hertz to 20 kilohertz, crosshair at 1\.25 kilohertz$/.test(plots.Accessible.name),
+               plots.Accessible.name)
+
+        // the popovers and menus, each opened by its control's name; the
+        // signal's controls show while it is off
+        verify(app.commands.trigger("signal.toggle"))
+        tryVerify(() => named("Signal settings") !== null, 3000, "the signal's controls")
+        // the banner area's live region (§17.2) said so
+        compare(harness.announcements().slice(-1)[0], "Test signal off")
+        for (const name of ["Colour of Measurement 1", "More actions for Measurement 1", "New",
+                            "Signal settings", "Settings of this plot", "Plots",
+                            "Analysis preset: Default", "Search"])
+            openByName(name)
+        openByName("Settings of this plot", () => {
+            mouseClick(named("Show values table"))
+            keyClick(Qt.Key_Escape)
+            noUnnamed("values table")
+            openByName("Settings of this plot", () => mouseClick(named("Show values table")))
+        })
+
+        const snapshot = app.traces.storeSnapshot(0)
+        verify(snapshot >= 0)
+        app.traces.select(snapshot)
+        noUnnamed("snapshot Inspector")
+        app.traces.selectAll()
+        verify(app.commands.trigger("measure.compare"))
+        noUnnamed("Compare")
+        app.compare.done()
+        for (let layout = 0; layout < 5; ++layout) {
+            verify(app.commands.trigger("view.layout." + layout))
+            noUnnamed("layout " + layout)
+        }
+        app.layout.layout = LayoutViewModel.RtaSpl
+        tryVerify(() => find("splTile0") !== null && find("splTile0").visible, 2000, "the SPL panel")
+        // its name holds the live reading, so the tile itself
+        openItem(find("splTile0"), "SPL tile")
+        // the uncalibrated SPL's banner was announced
+        verify(app.banners.contains("spl"))
+        verify(Array.from(harness.announcements()).indexOf(app.banners.text) >= 0, "the SPL banner announced")
+
+        // the dialogs (saving an analysis preset needs the measurement)
+        app.traces.select(0)
+        for (const id of ["app.palette", "help.shortcuts", "help.about", "edit.preferences",
+                          "measure.calibrate", "presets.manage", "presets.saveAnalysis"]) {
+            verify(app.commands.trigger(id), id)
+            waitForPolish(window)
+            wait(200)
+            noUnnamed(id)
+            keyClick(Qt.Key_Escape)
+            wait(200)
+        }
+        compare(app.importExport.importFile(harness.writeFile("a11y.txt", "0\t-50\n2.9\t-3\n5.8\t-2\n")), -1)
+        tryVerify(() => find("importColumnsDialog").opened)
+        noUnnamed("Which column is which?")
+        keyClick(Qt.Key_Escape)
+
+        // the menu bar's menus
+        for (const title of ["File", "Edit", "Measure", "Signal", "View", "Help"]) {
+            const item = named(title)
+            if (!item) {
+                console.log("no menu", title)
+                continue
+            }
+            openByName(title)
+        }
+        compare(unnamedCount, 0, "controls without a role or name (logged above)")
+    }
+    function named(name) {
+        return harness.accessibleItem(window, name)
+    }
+    // clicks the control called `name`, checks what it opens, runs
+    // `inside` if given, then Esc
+    function openByName(name, inside) {
+        waitForPolish(window)
+        const item = named(name)
+        verify(item, "a control called " + name)
+        openItem(item, name, inside)
+    }
+    function openItem(item, name, inside) {
+        mouseClick(item)
+        wait(250)
+        noUnnamed(name)
+        if (inside)
+            inside()
+        keyClick(Qt.Key_Escape)
+        wait(200)
+    }
+
     // Setup and the main actions with the keyboard alone (PLAN §3.2,
     // DESIGN §17.1): Tab, arrows, Space, Return, G, F6 and the shortcuts.
     function test_keyboardOnly() {
@@ -762,6 +938,7 @@ TestCase {
 
         // ① the simulated interface is the last device in the list
         tabTo("setupDevice")
+        ringAround(find("setupDevice"), "the interface list")
         for (let i = 0; i < 12 && app.setup.deviceId !== harness.deviceId; ++i)
             keyClick(Qt.Key_Down)
         compare(app.setup.deviceId, harness.deviceId)
@@ -772,6 +949,7 @@ TestCase {
         // ② Mic on In 2, Reference on In 1 (the rows come with the meters)
         tryVerify(() => find("setupReference0") !== null, 2000, "the inputs are listed")
         tabTo("setupMic1")
+        ringAround(find("setupMic1"), "the mic choice")
         keyClick(Qt.Key_Space)
         tabTo("setupReference0")
         keyClick(Qt.Key_Space)
@@ -828,8 +1006,15 @@ TestCase {
             const region = regions.find(r => isInside(focus, find(r)))
             verify(region !== undefined, "focus in a region: " + focus)
             visited.push(region)
+            ringAround(ringedItem(focus), region)
+            if (region === "tracesPanel" || region === "plotStack")
+                snap("focus-ring-" + region)
         }
         compare(visited.slice().sort(), regions.slice().sort(), "F6 reaches every region once")
+        // a mouse press hides the ring until the next key
+        const tracesPanel = find("tracesPanel")
+        mouseClick(tracesPanel, tracesPanel.width / 2, tracesPanel.height - 4)
+        tryVerify(() => !find("focusRing").visible, 1000, "the mouse hides the ring")
 
         // Ctrl+K: the palette runs a command; Esc closes it
         keyClick(Qt.Key_K, Qt.ControlModifier)

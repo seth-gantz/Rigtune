@@ -5,6 +5,9 @@
 #include <cmath>
 #include <limits>
 
+#include <QClipboard>
+#include <QGuiApplication>
+
 #include "abstract/source.h"
 #include "analysis/levels.h"
 
@@ -177,6 +180,31 @@ QVariant ValuesTableModel::data(const QModelIndex &index, int role) const
         return f >= 1000 ? QStringLiteral("%1 kHz").arg(f / 1000) : QStringLiteral("%1 Hz").arg(f);
     }
     return formatValue(m_settings.type, value(index.row(), index.column()));
+}
+
+QString ValuesTableModel::toText() const
+{
+    QStringList lines;
+    QStringList cells;
+    for (int column = 0; column < columnCount(); ++column) {
+        cells << headerData(column, Qt::Horizontal).toString();
+    }
+    lines << cells.join(QLatin1Char('\t'));
+    for (int row = 0; row < rowCount(); ++row) {
+        cells.clear();
+        for (int column = 0; column < columnCount(); ++column) {
+            cells << data(index(row, column)).toString();
+        }
+        lines << cells.join(QLatin1Char('\t'));
+    }
+    return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
+}
+
+void ValuesTableModel::copy() const
+{
+    if (auto *clipboard = QGuiApplication::clipboard()) {
+        clipboard->setText(toText());
+    }
 }
 
 QVariant ValuesTableModel::headerData(int section, Qt::Orientation orientation, int role) const

@@ -92,8 +92,9 @@ ToolBar {
             LayoutMirroring.enabled: true
             Layout.preferredHeight: 24
             onClicked: allMeters.open()
-            Popup {
+            AppPopup {
                 id: allMeters
+                accessibleName: qsTr("Input meters")
                 y: -height - 6
                 padding: 12
                 background: Rectangle {
@@ -168,7 +169,7 @@ ToolBar {
             implicitHeight: 22
             onClicked: bar.app.generator.toggle()
             Accessible.role: Accessible.Button
-            Accessible.name: bar.status.signalText
+            Accessible.name: bar.status.signalAccessibleText
             Accessible.description: bar.status.signalPlaying ? qsTr("Click to stop the test signal") : qsTr("Click to play the test signal")
             background: Rectangle {
                 radius: 3

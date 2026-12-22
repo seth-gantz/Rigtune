@@ -172,7 +172,9 @@ Rectangle {
 
     TimePlotView {
         objectName: "splLevel"
-        visible: panel.spl.hasSource
+        // its title, axis and some data need 96 px; a shorter slot, as at
+        // the minimum window size with a banner (§17.3), shows the tiles only
+        visible: panel.spl.hasSource && height >= 96
         type: TimePlot.Level
         anchors.left: parent.left
         anchors.right: parent.right

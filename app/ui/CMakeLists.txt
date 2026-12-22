@@ -21,8 +21,10 @@ qt_add_qml_module(app_ui
         charts/SpectrogramView.qml
         charts/TimePlotView.qml
         controls/AppDialog.qml
+        controls/AppPopup.qml
         controls/CalibrationFileDialog.qml
         controls/CommandMenuItem.qml
+        controls/FocusRing.qml
         controls/Heading.qml
         controls/Icon.qml
         controls/IconButton.qml
@@ -44,6 +46,7 @@ qt_add_qml_module(app_ui
         setup/SetupSaveStep.qml
         setup/SetupSheet.qml
         workspace/AppMenuBar.qml
+        workspace/Announcer.qml
         workspace/BannerBar.qml
         workspace/ColourPopover.qml
         workspace/CompareBar.qml
@@ -86,6 +89,8 @@ qt_add_resources(app_ui "lucide_icons"
     BASE "${lucide_dir}"
     FILES ${lucide_icons}
 )
+
+add_subdirectory(style)
 
 if(APP_BUILD_TOOLS)
     add_subdirectory(gallery)

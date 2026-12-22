@@ -8,8 +8,9 @@ import App.Ui
 
 // The test signal's settings popover (DESIGN.md §5.1): sine frequency,
 // sweep range and duration, output channels and even-channel polarity.
-Popup {
+AppPopup {
     id: popup
+    accessibleName: qsTr("%1 settings").arg(popup.generator.typeName)
 
     required property GeneratorViewModel generator
 

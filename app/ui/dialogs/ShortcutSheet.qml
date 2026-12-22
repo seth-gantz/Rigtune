@@ -9,8 +9,9 @@ import App.Ui
 // The shortcut sheet (DESIGN.md §12), F1 or ?: generated from the command
 // registry that also registers the shortcuts, so it cannot go out of date.
 // Searchable; grouped as the design's table.
-Popup {
+AppPopup {
     id: sheet
+    accessibleName: qsTr("Keyboard shortcuts")
 
     required property AppViewModel app
     property var rows: []

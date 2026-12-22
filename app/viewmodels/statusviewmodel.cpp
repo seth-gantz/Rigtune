@@ -106,6 +106,17 @@ bool MeterListModel::anyClipped() const
     });
 }
 
+QString MeterListModel::clippedText() const
+{
+    QStringList inputs;
+    for (const auto &meter : m_meters) {
+        if (meter.clipped) {
+            inputs << label(meter.channel);
+        }
+    }
+    return inputs.isEmpty() ? QString() : tr("Clipping: %1").arg(inputs.join(QStringLiteral(", ")));
+}
+
 int MeterListModel::channelAt(int row) const
 {
     return row >= 0 && row < m_meters.size() ? m_meters.at(row).channel : -1;
@@ -192,6 +203,14 @@ QString StatusViewModel::signalText() const
         return tr("Test signal off");
     }
     return QStringLiteral("● %1 %2").arg(m_generator.typeName(), m_generator.levelText());
+}
+
+QString StatusViewModel::signalAccessibleText() const
+{
+    if (!m_generator.playing()) {
+        return tr("Test signal off");
+    }
+    return tr("Test signal playing, %1, %2").arg(m_generator.typeName(), m_generator.levelText());
 }
 
 bool StatusViewModel::signalPlaying() const

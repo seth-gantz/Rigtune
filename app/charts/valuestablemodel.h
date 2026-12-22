@@ -68,6 +68,10 @@ public:
     QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
 
     Q_INVOKABLE void refresh();
+    // §17.4: the table as shown, tab-separated, the header row first; and
+    // that text to the clipboard
+    Q_INVOKABLE QString toText() const;
+    Q_INVOKABLE void copy() const;
 
 signals:
     void settingsChanged();

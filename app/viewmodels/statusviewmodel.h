@@ -24,6 +24,8 @@ class MeterListModel : public QAbstractListModel
 
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(bool anyClipped READ anyClipped NOTIFY levelsChanged)
+    // what a screen reader announces (§17.2): "Clipping: In 1, In 2"
+    Q_PROPERTY(QString clippedText READ clippedText NOTIFY levelsChanged)
 
 public:
     struct Meter {
@@ -56,6 +58,7 @@ public:
     void setMeters(const QList<Meter> &meters);
     const QList<Meter> &meters() const;
     bool anyClipped() const;
+    QString clippedText() const;
     Q_INVOKABLE int channelAt(int row) const;
 
     static QString label(int channel);   // "In 1"
@@ -83,6 +86,9 @@ class StatusViewModel : public QObject
     Q_PROPERTY(double cpu READ cpu NOTIFY cpuChanged)
     Q_PROPERTY(QString delayText READ delayText NOTIFY delayChanged)
     Q_PROPERTY(QString signalText READ signalText NOTIFY signalChanged)
+    // the same for a screen reader (§17.2): "Test signal playing, Pink
+    // noise, −20 dBFS", without the dot
+    Q_PROPERTY(QString signalAccessibleText READ signalAccessibleText NOTIFY signalChanged)
     Q_PROPERTY(bool signalPlaying READ signalPlaying NOTIFY signalChanged)
 
 public:
@@ -98,6 +104,7 @@ public:
     double cpu() const;
     QString delayText() const;
     QString signalText() const;
+    QString signalAccessibleText() const;
     bool signalPlaying() const;
 
     // While the Setup assistant uses the input monitor for its own device.

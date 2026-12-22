@@ -37,4 +37,13 @@ QString frequency(double hertz)
     return QStringLiteral("%1 Hz").arg(number(hertz, hertz < 10 ? 1 : 0));
 }
 
+QString spokenFrequency(double hertz)
+{
+    // three significant figures, without trailing zeros: "20", "1.25", "31.5"
+    if (hertz >= 1000) {
+        return QStringLiteral("%1 kilohertz").arg(QString::number(hertz / 1000.0, 'g', 3));
+    }
+    return QStringLiteral("%1 hertz").arg(QString::number(hertz, 'g', 3));
+}
+
 } // namespace Format

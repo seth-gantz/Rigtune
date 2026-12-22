@@ -256,6 +256,7 @@ Tests (`tst_osmfiles`): round-trip every item type; load the `.osm` fixtures sav
   * `engine`: the engine as a whole. It is the static libraries `engine_core` (everything but the audio client) and `engine_audio` (`audio::Client` and the platform backends), linked as one group because they call each other. The offline runner links `engine_core` with its own fake client;
   * `app`: the executable, with `qt_add_qml_module` for `app/ui` and QML ahead-of-time compilation (`qmlcachegen`) for the startup target;
   * `app_charts` (QML module `App.Charts`, `app/charts/`), `app_viewmodels` (`App.ViewModels`, `app/viewmodels/`) and `app_ui` (`App.Ui`, `app/ui/`): static libraries with their QML plugins (Phases 2 and 3). `qt_standard_project_setup(REQUIRES 6.12)` sets the QML policies, and `QT_QML_OUTPUT_DIRECTORY` puts every module's `qmldir` under `build/qml/` by its URI, so `qmllint` (`ninja app_ui_qmllint`) resolves the `App.*` imports;
+  * `app_style` (`App.Style`, `app/ui/style/`): the app's Qt Quick Controls style, Fusion with five controls' outlines changed (DESIGN.md D71); `main.cpp` and `tst_setupflow` select it with `QQuickStyle::setStyle("App.Style")`;
   * `app_services` (`app/persistence/`, `app/platform/`): settings, session files, presets, CPU use; Qt Core only;
   * `app_benchmark` (`app/benchmark/`): the `--benchmark` probe of PLAN §2.4, for the app and the gallery;
   * `offline-runner`: a CLI that feeds WAV files through a Measurement (Phase 1);

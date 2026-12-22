@@ -51,6 +51,7 @@
 Q_IMPORT_QML_PLUGIN(App_ChartsPlugin)
 Q_IMPORT_QML_PLUGIN(App_ViewModelsPlugin)
 Q_IMPORT_QML_PLUGIN(App_UiPlugin)
+Q_IMPORT_QML_PLUGIN(App_StylePlugin)
 
 namespace {
 
@@ -176,7 +177,7 @@ int main(int argc, char *argv[])
     QSurfaceFormat::setDefaultFormat(format);
 
     QGuiApplication application(argc, argv);
-    QQuickStyle::setStyle(QStringLiteral("Fusion"));
+    QQuickStyle::setStyle(QStringLiteral("App.Style"));   // Fusion, with 3:1 field outlines (D71)
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral(APP_NAME));

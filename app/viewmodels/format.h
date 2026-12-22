@@ -12,6 +12,7 @@ QString number(double value, int decimals);
 QString dB(double value, int decimals = 0, const QString &unit = QStringLiteral("dBFS"));   // "−∞ dBFS" below −150
 QString sampleRate(unsigned int rate);   // "48 kHz", "44.1 kHz"
 QString frequency(double hertz);         // "2.9 Hz", "1.25 kHz"
+QString spokenFrequency(double hertz);   // "2.9 hertz", "1.25 kilohertz", for a screen reader (§17.2)
 
 } // namespace Format
 

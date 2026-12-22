@@ -17,10 +17,15 @@ QtObject {
     readonly property color textSecondary: dark ? "#a6a6a6" : "#5e5e5e"
     readonly property color grid: dark ? "#3a3a3a" : "#e3e3e3"
     readonly property color axis: dark ? "#707070" : "#8a8a8a"
+    // the outline of text fields, spin boxes, and check and radio boxes:
+    // ≥ 3:1 on the window and the panel (D60, WCAG 1.4.11)
+    readonly property color fieldOutline: dark ? "#707070" : "#8a8a8a"
     readonly property color accent: dark ? "#6aabf1" : "#1b64be"
     readonly property color warning: "#fbb315"
     readonly property color warningText: dark ? "#fbb315" : "#a35f00"
     readonly property color critical: dark ? "#dc3c3d" : "#b3261e"
+    // critical as text: ≥ 4.5:1 (D71); the dark `critical` is 3.6:1 on the panel
+    readonly property color criticalText: dark ? "#f06b6b" : "#b3261e"
     readonly property color good: dark ? "#0aac23" : "#006c10"
 
     // the trace palette, slots 1 to 8 in order (§9.2); never cycled

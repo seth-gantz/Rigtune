@@ -85,10 +85,11 @@ ToolBar {
                 radius: 4
                 color: Theme.good
                 anchors.verticalCenter: parent.verticalCenter
-                // 1 Hz, an opacity change rather than a flash (§17.5); Qt
-                // does not report the OS reduced-motion setting
+                // 1 Hz, an opacity change rather than a flash; still when
+                // the OS asks for reduced motion (§17.5)
                 SequentialAnimation on opacity {
-                    running: pulse.visible
+                    running: pulse.visible && !toolbar.app.appearance.reducedMotion
+                    onRunningChanged: if (!running) pulse.opacity = 1
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.3; duration: 500; easing.type: Easing.InOutQuad }
                     NumberAnimation { to: 1; duration: 500; easing.type: Easing.InOutQuad }

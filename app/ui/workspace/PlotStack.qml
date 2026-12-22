@@ -234,10 +234,16 @@ Pane {
 
             Column {
                 id: plotColumn
+                objectName: "plotColumn"
                 anchors.fill: parent
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Chart
-                Accessible.name: qsTr("Plots. Arrow keys move the crosshair, Enter pins it.")
+                // §17.2: "Magnitude plot, 3 traces, 20 hertz to 20 kilohertz,
+                // crosshair at 1.25 kilohertz"; the values are in the readout
+                Accessible.name: stack.app.layout.plotSummary(stack.plots, stack.traces.visibleCount, sharedAxis.min,
+                                                              sharedAxis.max, sharedAxis.crosshair,
+                                                              sharedAxis.crosshairPinned)
+                Accessible.description: qsTr("Arrow keys move the crosshair, Enter pins it.")
 
                 // keyboard (§5.5): ←/→ 1/48 octave (Shift: 1/6), Enter pins,
                 // Esc unpins, + and − zoom around the crosshair

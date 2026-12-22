@@ -44,6 +44,7 @@ app_warnings(app_benchmark)
 qt_add_executable(app_executable WIN32 MACOSX_BUNDLE main.cpp)
 set_target_properties(app_executable PROPERTIES OUTPUT_NAME "${APP_ID}")
 target_link_libraries(app_executable PRIVATE
-    app_services app_viewmodels app_viewmodelsplugin app_ui app_uiplugin app_charts app_chartsplugin
+    app_services app_viewmodels app_viewmodelsplugin app_ui app_uiplugin app_style app_styleplugin
+    app_charts app_chartsplugin
     app_benchmark Qt6::Quick Qt6::QuickControls2 Qt6::Svg)
 app_warnings(app_executable)

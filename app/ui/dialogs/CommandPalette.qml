@@ -9,8 +9,9 @@ import App.Ui
 // The command palette (DESIGN.md §11): a 560 px box with a search field and
 // the matching commands, each with its shortcut. Disabled commands are
 // listed greyed out with the reason. ↑/↓ move, Enter runs, Esc closes.
-Popup {
+AppPopup {
     id: commandPalette
+    accessibleName: qsTr("Command palette")
 
     required property AppViewModel app
     property var results: []

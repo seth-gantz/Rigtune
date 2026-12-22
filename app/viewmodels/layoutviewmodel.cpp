@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "viewmodels/layoutviewmodel.h"
 
+#include <cmath>
+
 #include <QJsonArray>
 
 #include "persistence/settings.h"
+#include "viewmodels/format.h"
 
 namespace {
 
@@ -130,6 +133,39 @@ QStringList LayoutViewModel::plotTypeNames() const
 {
     return {tr("Magnitude"), tr("Phase"), tr("Coherence"), tr("RTA"), tr("Group delay"), tr("Impulse"),
             tr("Step response"), tr("Level over time"), tr("Spectrogram"), tr("SPL")};
+}
+
+QString LayoutViewModel::plotSummary(const QVariantList &plots, int traces, double min, double max,
+                                     double crosshair, bool pinned) const
+{
+    const auto names = plotTypeNames();
+    QStringList shown;
+    bool frequencyPlot = false;
+    for (const auto &plot : plots) {
+        const int type = plot.toMap().value(QStringLiteral("type"), plot).toInt();
+        frequencyPlot = frequencyPlot || type <= GroupDelay || type == CompareDifference;
+        QString name = type == CompareDifference ? tr("Difference") : names.value(type);
+        // "Magnitude and phase plots": capitals only first, and in RTA, SPL
+        if (!shown.isEmpty() && name != name.toUpper()) {
+            name[0] = name[0].toLower();
+        }
+        shown << name;
+    }
+    QStringList parts;
+    if (shown.size() == 1) {
+        parts << tr("%1 plot").arg(shown.first());
+    } else if (!shown.isEmpty()) {
+        const auto last = shown.takeLast();
+        parts << tr("%1 and %2 plots").arg(shown.join(QStringLiteral(", ")), last);
+    }
+    parts << (traces == 1 ? tr("1 trace") : tr("%1 traces").arg(traces));
+    if (frequencyPlot) {
+        parts << tr("%1 to %2").arg(Format::spokenFrequency(min), Format::spokenFrequency(max));
+        if (!std::isnan(crosshair)) {
+            parts << (pinned ? tr("crosshair pinned at %1") : tr("crosshair at %1")).arg(Format::spokenFrequency(crosshair));
+        }
+    }
+    return parts.join(QStringLiteral(", "));
 }
 
 int LayoutViewModel::smoothing() const

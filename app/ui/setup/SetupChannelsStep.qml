@@ -114,7 +114,7 @@ FocusScope {
             Label {
                 visible: step.setup.channelsError !== ""
                 text: step.setup.channelsError
-                color: Theme.critical
+                color: Theme.criticalText
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
                 Accessible.role: Accessible.AlertMessage

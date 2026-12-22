@@ -9,8 +9,9 @@ import App.Ui
 // A plot's [⋯] settings (DESIGN.md §5.2): the options that apply to its
 // type. They stay while the layout does; saving them with the layout comes
 // with layout presets in Phase 4 (D57).
-Popup {
+AppPopup {
     id: plotSettings
+    accessibleName: qsTr("Plot settings")
 
     required property PlotSlot slot
 

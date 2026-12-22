@@ -17,12 +17,15 @@
  *  L - 15.8 dBFS on the slow (1 s RMS) meter and L - 4 dBFS peak.
  */
 #include <cmath>
+#include <limits>
 #include <memory>
 
+#include <QAccessibilityHints>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QSignalSpy>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -43,6 +46,7 @@
 #include "viewmodels/bannerviewmodel.h"
 #include "viewmodels/commandregistry.h"
 #include "viewmodels/compareviewmodel.h"
+#include "viewmodels/format.h"
 #include "viewmodels/generatorviewmodel.h"
 #include "viewmodels/layoutviewmodel.h"
 #include "viewmodels/sessionviewmodel.h"
@@ -144,6 +148,7 @@ private slots:
     // Traces panel
     void slotsFollowTheEntity();
     void themeRecoloursSlotsOnly();
+    void focusRingFollowsTheInput();
     void sectionsAndOrder();
     void selectionModes();
     void averageAndDependents();
@@ -166,6 +171,8 @@ private slots:
     // commands and status
     void commands();
     void statusBar();
+    void plotSummaryReadsThePlots();
+    void metersReadClipping();
 
     // real time
     void findDelayOnTheLoopback();
@@ -845,17 +852,107 @@ void TestViewModels::statusBar()
     m_app->generator()->setLevel(-20);
     m_app->generator()->play();
     QCOMPARE(status.signalText(), QString("● Pink noise ") + MINUS + "20 dBFS");
+    QCOMPARE(status.signalAccessibleText(), QString("Test signal playing, Pink noise, ") + MINUS + "20 dBFS");
     QTest::qWait(3000);   // the fade, 2 s, then a part of the peak window
     const double peak = meters.data(meters.index(0), MeterListModel::PeakRole).toDouble();
     QVERIFY2(peak > -60 && peak < -3, qPrintable(QString::number(peak)));
     QVERIFY(!meters.anyClipped());
+    QCOMPARE(meters.clippedText(), QString());
     QCOMPARE(meters.data(meters.index(0), MeterListModel::AccessibleRole).toString(),
              QString("Input 1, %1 dBFS").arg(meters.data(meters.index(0), MeterListModel::LevelTextRole).toString()));
 
     m_app->generator()->stop();
     QCOMPARE(status.signalText(), QString("Test signal off"));
+    QCOMPARE(status.signalAccessibleText(), QString("Test signal off"));
     QTRY_COMPARE_WITH_TIMEOUT(meters.data(meters.index(0), MeterListModel::LevelTextRole).toString(),
                               MINUS + QString("\u221e"), 2500);
+}
+
+// §17.1: the focus ring shows from a key press until the next pointer
+// press, wherever the events go; §17.5: reduced motion is the OS's.
+void TestViewModels::focusRingFollowsTheInput()
+{
+    auto &appearance = *m_app->appearance();
+    QObject target;
+    QSignalSpy changed(&appearance, &AppearanceViewModel::keyboardFocusVisibleChanged);
+    QMouseEvent press(QEvent::MouseButtonPress, QPointF(1, 1), QPointF(1, 1), Qt::LeftButton, Qt::LeftButton,
+                      Qt::NoModifier);
+    QCoreApplication::sendEvent(&target, &press);
+    QVERIFY(!appearance.keyboardFocusVisible());
+    changed.clear();
+
+    QKeyEvent tab(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
+    QCoreApplication::sendEvent(&target, &tab);
+    QVERIFY(appearance.keyboardFocusVisible());
+    QKeyEvent release(QEvent::KeyRelease, Qt::Key_Tab, Qt::NoModifier);
+    QCoreApplication::sendEvent(&target, &release);
+    QVERIFY(appearance.keyboardFocusVisible());
+    QCOMPARE(changed.count(), 1);
+
+    QCoreApplication::sendEvent(&target, &press);
+    QVERIFY(!appearance.keyboardFocusVisible());
+    QCOMPARE(changed.count(), 2);
+
+    const auto *hints = QGuiApplication::styleHints()->accessibility();
+    QCOMPARE(appearance.reducedMotion(), hints->motionPreference() == Qt::MotionPreference::ReducedMotion);
+}
+
+// §17.2: the plots' summary for a screen reader, and frequencies in words.
+void TestViewModels::plotSummaryReadsThePlots()
+{
+    QCOMPARE(Format::spokenFrequency(20), QString("20 hertz"));
+    QCOMPARE(Format::spokenFrequency(2.9), QString("2.9 hertz"));
+    QCOMPARE(Format::spokenFrequency(31.5), QString("31.5 hertz"));
+    QCOMPARE(Format::spokenFrequency(1250), QString("1.25 kilohertz"));
+    QCOMPARE(Format::spokenFrequency(20000), QString("20 kilohertz"));
+    QCOMPARE(Format::spokenFrequency(12345), QString("12.3 kilohertz"));
+
+    const auto &layout = *m_app->layout();
+    const auto plot = [](int type) {
+        return QVariant(QVariantMap {{"type", type}, {"share", 0.5}});
+    };
+    const double none = std::numeric_limits<double>::quiet_NaN();
+    QCOMPARE(layout.plotSummary({plot(LayoutViewModel::Magnitude)}, 3, 20, 20000, 1250, false),
+             QString("Magnitude plot, 3 traces, 20 hertz to 20 kilohertz, crosshair at 1.25 kilohertz"));
+    QCOMPARE(layout.plotSummary({plot(LayoutViewModel::Magnitude), plot(LayoutViewModel::CompareDifference),
+                                 plot(LayoutViewModel::Phase)},
+                                1, 20, 20000, 1000, true),
+             QString("Magnitude, difference and phase plots, 1 trace, 20 hertz to 20 kilohertz, "
+                     "crosshair pinned at 1 kilohertz"));
+    QCOMPARE(layout.plotSummary({plot(LayoutViewModel::Rta), plot(LayoutViewModel::SplPanel)}, 0, 31.5, 16000, none, false),
+             QString("RTA and SPL plots, 0 traces, 31.5 hertz to 16 kilohertz"));
+    // time plots have no frequency range
+    QCOMPARE(layout.plotSummary({plot(LayoutViewModel::ImpulseResponse)}, 2, 20, 20000, 1000, false),
+             QString("Impulse plot, 2 traces"));
+}
+
+// §17.2: a clipped input says so in its meter's text, and the clipped
+// inputs together make the text a screen reader announces.
+void TestViewModels::metersReadClipping()
+{
+    MeterListModel meters;
+    MeterListModel::Meter a, b, c;
+    a.channel = 0;
+    a.peak = -23;
+    b.channel = 1;
+    b.peak = 0;
+    b.clipped = true;
+    c.channel = 3;
+    c.peak = 0;
+    meters.setMeters({a, b, c});
+    QVERIFY(meters.anyClipped());
+    QCOMPARE(meters.clippedText(), QString("Clipping: In 2"));
+    QCOMPARE(meters.data(meters.index(1), MeterListModel::AccessibleRole).toString(),
+             QString("Input 2, 0 dBFS, clipping"));
+    QCOMPARE(meters.data(meters.index(0), MeterListModel::AccessibleRole).toString(),
+             QString("Input 1, ") + MINUS + "23 dBFS");
+    c.clipped = true;
+    meters.setMeters({a, b, c});
+    QCOMPARE(meters.clippedText(), QString("Clipping: In 2, In 4"));
+    b.clipped = c.clipped = false;
+    meters.setMeters({a, b, c});
+    QVERIFY(!meters.anyClipped());
+    QCOMPARE(meters.clippedText(), QString());
 }
 
 // D45 on the loopback: Mic 1 hears the reference 48 samples (1 ms) late.

@@ -10,7 +10,7 @@ import App.Ui
 // The colour popover (DESIGN.md §9.3): the 8 slot colours, named by hue for
 // screen readers ("Slot 2, orange"), and Custom colour… through the
 // platform colour dialog.
-Popup {
+AppPopup {
     id: popover
 
     required property TracesViewModel traces
@@ -20,6 +20,7 @@ Popup {
     padding: 10
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    accessibleName: qsTr("Colour")
 
     background: Rectangle {
         color: Theme.panel

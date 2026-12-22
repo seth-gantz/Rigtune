@@ -67,6 +67,14 @@ public:
     QString presetName() const;
     Q_INVOKABLE void setPresetName(const QString &name);
 
+    // §17.2, what a screen reader reads for the plots: "Magnitude and phase
+    // plots, 3 traces, 20 hertz to 20 kilohertz, crosshair at 1.25
+    // kilohertz". `plots` as the plot stack has them, {type, share} each;
+    // the range only when a frequency plot is shown, the crosshair only
+    // when there is one (NaN: none).
+    Q_INVOKABLE QString plotSummary(const QVariantList &plots, int traces, double min, double max,
+                                    double crosshair, bool pinned) const;
+
     QJsonObject toJson() const;
     void fromJson(const QJsonObject &object);
 

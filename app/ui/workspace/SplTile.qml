@@ -107,8 +107,9 @@ AbstractButton {
         }
     }
 
-    Popup {
+    AppPopup {
         id: popover
+        accessibleName: qsTr("SPL tile settings")
         y: tile.height + 4
         // kept inside the window: moved up over the tile near the bottom
         margins: 8

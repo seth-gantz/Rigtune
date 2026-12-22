@@ -229,9 +229,12 @@ jobs:
           path: signals
 
       - name: Offline runner
+        # On Windows, qt_standard_project_setup() puts every executable in
+        # build/, next to the DLLs; elsewhere each stays in its folder.
         run: |
-          build/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
-            --signals signals --out runner.json
+          runner=build/tools/offline-runner/offline-runner
+          if [ "$RUNNER_OS" = Windows ]; then runner=build/offline-runner.exe; fi
+          "$runner" --cases tools/offline-runner/cases.json --signals signals --out runner.json
 
       - name: Parity, bit for bit
         if: matrix.parity == 'compare'
@@ -274,6 +277,7 @@ jobs:
         if: success() || failure()
         run: |
           gallery=build/tools/chart-gallery/chart-gallery
+          if [ "$RUNNER_OS" = Windows ]; then gallery=build/chart-gallery.exe; fi   # next to the DLLs
           case "$RUNNER_OS" in
             Linux)
               env -u QT_QPA_PLATFORM xvfb-run -a -s "$XVFB_SCREEN" "$gallery" --benchmark \
@@ -302,7 +306,7 @@ jobs:
             macOS)
               env -u QT_QPA_PLATFORM build/app/RigTune.app/Contents/MacOS/RigTune --benchmark --check | tee benchmark-app.txt ;;
             Windows)
-              env -u QT_QPA_PLATFORM build/app/RigTune.exe --benchmark | tee benchmark-app.txt ;;
+              env -u QT_QPA_PLATFORM build/RigTune.exe --benchmark | tee benchmark-app.txt ;;   # next to the DLLs
           esac
 
       - name: Benchmark summary
@@ -319,6 +323,7 @@ jobs:
         if: success() || failure()
         run: |
           gallery=build/tools/chart-gallery/chart-gallery
+          if [ "$RUNNER_OS" = Windows ]; then gallery=build/chart-gallery.exe; fi   # next to the DLLs
           if [ "$RUNNER_OS" = Linux ]; then
             env -u QT_QPA_PLATFORM xvfb-run -a -s "$XVFB_SCREEN" \
               tools/chart-gallery/screenshots.sh "$gallery" screenshots 1 2

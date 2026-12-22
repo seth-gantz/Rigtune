@@ -202,9 +202,12 @@ jobs:
       # report, as for macOS and Windows in ci.yml. Fails only if the run is
       # structurally different from the reference.
       - name: Offline runner, per quantity
+        # On Windows, qt_standard_project_setup() puts every executable in
+        # build/, next to the DLLs; elsewhere each stays in its folder.
         run: |
-          build/tools/offline-runner/offline-runner --cases tools/offline-runner/cases.json \
-            --signals signals --out runner.json
+          runner=build/tools/offline-runner/offline-runner
+          if [ "$RUNNER_OS" = Windows ]; then runner=build/offline-runner.exe; fi
+          "$runner" --cases tools/offline-runner/cases.json --signals signals --out runner.json
           ${{ matrix.python }} tools/offline-runner/parity.py report "$REFERENCE" runner.json --markdown "$GITHUB_STEP_SUMMARY"
 
       - name: Install Inno Setup

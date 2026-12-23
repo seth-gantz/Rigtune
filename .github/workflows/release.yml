@@ -279,6 +279,9 @@ jobs:
   smoke:
     name: Smoke test · ${{ matrix.name }}
     needs: package
+    # Each package is tested if it was made, even when another platform's
+    # failed or never got a runner; one that is missing fails at its download.
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:

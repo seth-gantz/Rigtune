@@ -314,8 +314,10 @@ jobs:
           if command -v cygpath >/dev/null; then temp=$(cygpath -u "$RUNNER_TEMP"); fi
           case "$RUNNER_OS" in
             Linux)
-              # A virtual display, and Mesa for OpenGL, which a desktop has.
-              sudo apt-get install -y xvfb libgl1-mesa-dri
+              # A virtual display, Mesa, and libglvnd's libOpenGL, which the
+              # AppImage leaves to the system (packaging/README.md); Ubuntu's
+              # 22.04 and 24.04 desktop images include all of them.
+              sudo apt-get install -y xvfb libgl1-mesa-dri libopengl0
               chmod +x dist/*.AppImage
               app=$(ls "$PWD"/dist/*.AppImage)
               echo "RUN=xvfb-run -a" >> "$GITHUB_ENV" ;;

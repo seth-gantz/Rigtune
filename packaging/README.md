@@ -21,7 +21,7 @@ Each `package.sh` takes a configured, built Release build folder and an output f
 QT_ROOT_DIR=/opt/Qt/6.12.1/gcc_64 packaging/linux/package.sh build dist
 ```
 
-* Build on the oldest Ubuntu the package supports, Ubuntu 22.04: the AppImage brings the libraries it uses except the C and C++ runtimes and the graphics stack, so it runs where those are at least as new as the build machine's (D81).
+* Build on the oldest Ubuntu the package supports, Ubuntu 22.04: the AppImage brings the libraries it uses except the C and C++ runtimes and the graphics stack (libglvnd's `libGL`, `libOpenGL` and `libEGL`, and the drivers), so it runs where those are at least as new as the build machine's (D81). Ubuntu's 22.04 and 24.04 desktop images include those libraries (`libgl1`, `libopengl0`, `libegl1` in their manifests); a minimal install may need `sudo apt install libopengl0`.
 * `linuxdeploy` with its Qt plugin collects Qt, the QML modules `app/ui` imports, and the system libraries they need; `appimagetool` makes the AppImage. The tools run without FUSE (`APPIMAGE_EXTRACT_AND_RUN`).
 * Only the X11 platform plugin is included, and no platform theme: Wayland desktops run the app through XWayland, and a bundled GTK theme plugin would drag in a GTK that breaks on other distributions (D81).
 * For each Ubuntu library in the AppImage, the script copies the package's copyright file to `usr/share/doc/rigtune/ubuntu/` and lists the library, package, version and source package at the end of the notices (D79).

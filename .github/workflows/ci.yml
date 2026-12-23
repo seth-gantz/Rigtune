@@ -203,7 +203,9 @@ jobs:
         run: ${{ matrix.python }} cmake/check_warnings.py --compiler ${{ matrix.compiler }} build.log
 
       - name: Tests
-        run: ctest --test-dir build --output-on-failure -V -j 4 2>&1 | tee ctest.log
+        # -V prints every test's output, which the totals below count;
+        # --output-on-failure would print a failing test's a second time
+        run: ctest --test-dir build -V -j 4 2>&1 | tee ctest.log
 
       - name: Qt Test totals
         if: success() || failure()

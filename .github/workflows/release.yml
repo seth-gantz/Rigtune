@@ -109,7 +109,9 @@ jobs:
             os: macos-15
             qt_host: mac
             qt_arch: clang_64
-            cmake_args: -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+            # quoted: the value is pasted into the Configure script, where a
+            # bare ';' would end the cmake command
+            cmake_args: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
             python: python3
             artifact: rigtune-macos
           - name: Windows installer and zip
@@ -183,7 +185,8 @@ jobs:
         run: cmake --build build 2>&1 | tee build.log
 
       - name: Tests
-        run: ctest --test-dir build --output-on-failure -j 4 2>&1 | tee ctest.log
+        # -V prints every test's output, which the totals below count
+        run: ctest --test-dir build -V -j 4 2>&1 | tee ctest.log
 
       - name: Qt Test totals
         if: success() || failure()

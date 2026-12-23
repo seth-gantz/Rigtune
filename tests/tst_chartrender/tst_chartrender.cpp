@@ -323,7 +323,12 @@ void TestChartRender::levelHistoryIsDrawn()
     plot->setValueAxis(&value);
     plot->setTraces({&trace});
 
-    // a sample every 25 ms for half a second: the right half of the plot
+    // a sample every 25 ms for half a second: the right half of the plot.
+    // The first frame records the first sample, and the half second starts
+    // once it is drawn, however long the first frame takes (a slow one on
+    // GitHub's virtual Macs left the samples short of half a second).
+    source->update();
+    m_window->grabWindow();
     QElapsedTimer clock;
     clock.start();
     while (clock.elapsed() < 500) {

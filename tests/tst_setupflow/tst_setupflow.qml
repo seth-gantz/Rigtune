@@ -1302,7 +1302,17 @@ TestCase {
         keyClick(Qt.Key_Return)
         compare(app.setup.step, 1)
 
-        // ① the simulated interface is the last device in the list
+        // ① with a Driver row (the computer's own backend has an input, as
+        // on macOS runners), the simulated interface's backend first; the
+        // tests add it after the computer's own
+        if (app.setup.drivers.length > 1) {
+            tabTo("setupDriver")
+            ringAround(find("setupDriver"), "the driver list")
+            for (let i = 0; i < 6 && app.setup.driver !== "Simulated"; ++i)
+                keyClick(Qt.Key_Down)
+            compare(app.setup.driver, "Simulated")
+        }
+        // the simulated interface is the last device in the list
         tabTo("setupDevice")
         ringAround(find("setupDevice"), "the interface list")
         for (let i = 0; i < 12 && app.setup.deviceId !== harness.deviceId; ++i)

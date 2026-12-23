@@ -88,6 +88,36 @@ std::vector<SimulatedSignal::Mic> plainMic()
     return {{"Plain mic", 48, 1, 0.01, {}}};
 }
 
+// A computer's own audio, as CoreAudio or WASAPI shows it: a microphone,
+// and speakers that are the system's default output.
+class BuiltInPlugin : public SimulatedPlugin
+{
+public:
+    static inline const QString MIC = QStringLiteral("builtin-mic");
+    static inline const QString SPEAKERS = QStringLiteral("builtin-speakers");
+
+    QString name() const override
+    {
+        return QStringLiteral("Built-in");
+    }
+    audio::DeviceInfo::List getDeviceInfoList() const override
+    {
+        audio::DeviceInfo mic(MIC, name());
+        mic.setName(QStringLiteral("Built-in microphone"));
+        mic.setInputChannels({QStringLiteral("1")});
+        mic.setDefaultSampleRate(48000);
+        audio::DeviceInfo speakers(SPEAKERS, name());
+        speakers.setName(QStringLiteral("Built-in speakers"));
+        speakers.setOutputChannels({QStringLiteral("1"), QStringLiteral("2")});
+        speakers.setDefaultSampleRate(48000);
+        return {mic, speakers};
+    }
+    audio::DeviceInfo::Id defaultDeviceId(const Direction &mode) const override
+    {
+        return mode == Output ? SPEAKERS : MIC;
+    }
+};
+
 MeasurementConfig config(unsigned int mic, int reference)
 {
     MeasurementConfig config;
@@ -193,6 +223,7 @@ private slots:
     void findDelayWithoutSignal();
     void playResetsAveragesAfterItsFade();
     void setupTuneSystem();
+    void setupSignalFollowsTheInterface();
     void setupMeasureOnly();
 
 private:
@@ -510,11 +541,15 @@ void TestViewModels::deviceLostStopsMeasuring()
 void TestViewModels::setupDrivers()
 {
     auto &setup = *m_app->setup();
-    QCOMPARE(setup.drivers(), QStringList({"Simulated"}));
+    // "Simulated", and the computer's own backend if it has an input:
+    // macOS runners have one, Linux and Windows runners none
+    const auto own = setup.drivers();
+    QVERIFY(own.contains("Simulated"));
+    setup.setDeviceId(DEVICE);
     QCOMPARE(setup.driverDevices().size(), 1);
 
     m_app->context().audio().addPlugin(QSharedPointer<NamedPlugin>::create("ASIO", "second"));
-    QTRY_COMPARE(setup.drivers().size(), 2);
+    QTRY_COMPARE(setup.drivers().size(), own.size() + 1);
     QVERIFY(setup.drivers().contains("Simulated") && setup.drivers().contains("ASIO"));
     QVERIFY(setup.driverNames().contains(QString("ASIO\u00AE")));
     QVERIFY(!setup.driverNames().contains(QString("ASIO")));
@@ -1722,6 +1757,58 @@ void TestViewModels::setupTuneSystem()
 }
 
 // §6, "Just measure": no reference, no test signal, no delay step.
+// DESIGN.md §6.1: "Test signal to" starts at Same interface. The generator
+// starts on the system's default output, which is no choice of the user's:
+// on a computer with speakers, picking the interface must send the test
+// signal to the interface, not the speakers (macOS CI, whose runners have
+// audio devices, found it). An output chosen in Setup is kept when Setup
+// opens again on the measurement it made.
+void TestViewModels::setupSignalFollowsTheInterface()
+{
+    QTemporaryDir dir;
+    auto app = makeApp(dir.path(), plainMic());
+    app->context().audio().addPlugin(QSharedPointer<BuiltInPlugin>::create());
+    auto &setup = *app->setup();
+    QTRY_VERIFY(setup.outputDevices()->indexOf(BuiltInPlugin::SPEAKERS) >= 0);
+    app->generator()->setDeviceId(BuiltInPlugin::SPEAKERS);   // where it starts on a computer
+
+    app->startUp();   // first launch
+    QVERIFY(setup.isOpen());
+    QCOMPARE(setup.outputDeviceId(), QString());   // Same interface
+    setup.next();
+    setup.setDeviceId(DEVICE);
+    QCOMPARE(setup.outputDeviceId(), QString());
+    setup.next();
+    setup.setMicChannel(1);
+    setup.setReferenceChannel(0);
+    setup.setOutputs({true, false});
+    setup.next();   // ② applies the channels and the output
+    QCOMPARE(setup.step(), 3);
+    QCOMPARE(app->generator()->deviceId(), DEVICE);
+    QCOMPARE(app->generator()->outputChannels(), QList<int>{0});
+    setup.close();
+
+    // the speakers, chosen this time, for the measurement Setup made
+    setup.start();   // again: at ① (§6)
+    QCOMPARE(setup.step(), 1);
+    QCOMPARE(setup.deviceId(), DEVICE);
+    QCOMPARE(setup.outputDeviceId(), QString());
+    setup.setOutputDeviceId(BuiltInPlugin::SPEAKERS);
+    setup.next();
+    setup.setOutputs({false, true});
+    setup.next();
+    QCOMPARE(setup.step(), 3);
+    QCOMPARE(app->generator()->deviceId(), BuiltInPlugin::SPEAKERS);
+    QCOMPARE(app->generator()->outputChannels(), QList<int>{1});
+    setup.close();
+
+    setup.start();
+    QCOMPARE(setup.deviceId(), DEVICE);
+    QCOMPARE(setup.outputDeviceId(), BuiltInPlugin::SPEAKERS);
+    QCOMPARE(setup.outputs(), (QVariantList{false, true}));
+    setup.close();
+}
+
 void TestViewModels::setupMeasureOnly()
 {
     auto &setup = *m_app->setup();

@@ -224,7 +224,11 @@ void SetupViewModel::start(bool firstRun)
     if (m_deviceId.isEmpty() || m_inputs.indexOf(m_deviceId) < 0) {
         chooseDefaultDevice();
     }
-    if (m_outputs.indexOf(m_generator.deviceId()) >= 0) {
+    // The test signal's output as Setup left it for that measurement.
+    // Without one, Same interface (DESIGN.md §6.1): the generator starts on
+    // the system's default output, which is nobody's choice.
+    m_outputDeviceId.clear();
+    if (!m_measurement.isNull() && m_outputs.indexOf(m_generator.deviceId()) >= 0) {
         m_outputDeviceId = m_generator.deviceId() == m_deviceId ? QString{} : m_generator.deviceId();
         const auto channels = m_generator.outputChannels();
         m_outputChannels.clear();

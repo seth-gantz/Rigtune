@@ -72,7 +72,10 @@ and for Diff, so `tst_union` has 8 pass and no XFAIL: 926 pass, 8 XFAIL,
 (18 pass, 1 skip): 927 pass, 7 XFAIL, 3 skips. The Driver choice (D80)
 adds `setupDrivers` to `tst_viewmodels` (35 pass) and `test_driver` to
 `tst_setupflow` (19 pass, 1 skip): 929 pass, 7 XFAIL, 3 skips. Both add a
-second backend from `tests/common/namedplugin.h`.
+second backend from `tests/common/namedplugin.h`. The test signal's output
+(D84) adds `setupSignalFollowsTheInterface` to `tst_viewmodels` (36 pass),
+with a computer's own backend whose speakers are the default output:
+930 pass, 7 XFAIL, 3 skips.
 `tst_simulated` and
 `tst_inputmonitor` run the simulated interface in real time and take about
 10 s each, `tst_viewmodels` about 45 s and `tst_setupflow` about 75 s;

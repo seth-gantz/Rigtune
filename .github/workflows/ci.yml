@@ -25,6 +25,11 @@ concurrency:
 env:
   # Tests never open a window; some link QtGui, which needs a platform plugin.
   QT_QPA_PLATFORM: offscreen
+  # Qt Test's results and Qt's messages go to stderr. Without it, a Windows
+  # process with no console window (as in CI) sends them to the debugger
+  # with OutputDebugString, and the log shows nothing (Qt 5.15's
+  # QPlainTestLogger::outputMessage); Linux and macOS write there anyway.
+  QT_FORCE_STDERR_LOGGING: '1'
   # Qt 5.15 development packages from Ubuntu 24.04 (Qt 5.15.13).
   # qtbase5-dev also provides QtTest.
   UBUNTU_QT_PACKAGES: >-

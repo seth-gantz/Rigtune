@@ -75,7 +75,11 @@ for lib in "$appdir"/usr/lib/*.so*; do
     [ -e "$qt_lib/$base" ] && continue           # Qt's own: in the Qt section
     system="$(ldconfig -p | awk -v n="$base" '$1 == n {print $NF; exit}')"
     [ -n "$system" ] || { echo "package.sh: no system copy of $base" >&2; exit 1; }
-    package="$(dpkg -S "$(readlink -f "$system")" 2>/dev/null | head -1 | cut -d: -f1)"
+    # Ubuntu 22.04's packages list their libraries under /lib, which is a
+    # link to /usr/lib, so the resolved path is not found there: then the
+    # path ldconfig gave. "|| true" keeps pipefail from ending the script
+    # before that second try.
+    package="$(dpkg -S "$(readlink -f "$system")" 2>/dev/null | head -1 | cut -d: -f1 || true)"
     [ -n "$package" ] || package="$(dpkg -S "$system" | head -1 | cut -d: -f1)"
     package_version="$(dpkg-query -W -f='${Version}' "$package")"
     source_package="$(dpkg-query -W -f='${source:Package}' "$package")"
